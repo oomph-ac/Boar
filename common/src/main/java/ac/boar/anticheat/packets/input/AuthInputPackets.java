@@ -67,6 +67,7 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
         if (claimedTick < 0) { // Impossible, no way this can happen.
             player.getCheckHolder().manuallyFail(BadPacketA.class, "impossible tick=" + claimedTick);
             player.kick("Impossible tick id=" + claimedTick);
+            event.setCancelled(true);
             return;
         }
 
