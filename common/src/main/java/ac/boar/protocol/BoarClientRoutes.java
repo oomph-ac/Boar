@@ -1,0 +1,50 @@
+package ac.boar.protocol;
+
+import ac.boar.anticheat.packets.other.PacketCheckRunner;
+import ac.boar.anticheat.packets.other.VehiclePackets;
+import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
+import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ContainerClosePacket;
+import org.cloudburstmc.protocol.bedrock.packet.InteractPacket;
+import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
+import org.cloudburstmc.protocol.bedrock.packet.MobEquipmentPacket;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+// What Boar does with each packet from the client, in order. A packet type with no route goes through the listeners of PacketEvents.
+public final class BoarClientRoutes {
+    private static final Map<Class<?>, BoarRoute<?>> ROUTES = new IdentityHashMap<>();
+
+    static {
+        client(InventoryTransactionPacket.class)
+                .step("inventory", PlayerInventoryPackets::onTransaction)
+                .always("checks", PacketCheckRunner::fromClient);
+        client(ItemStackRequestPacket.class)
+                .step("inventory", PlayerInventoryPackets::onItemStackRequest)
+                .always("checks", PacketCheckRunner::fromClient);
+        client(InteractPacket.class)
+                .step("vehicle", VehiclePackets::onInteract)
+                .always("checks", PacketCheckRunner::fromClient);
+        client(ContainerClosePacket.class)
+                .step("inventory", PlayerInventoryPackets::onContainerClose)
+                .always("checks", PacketCheckRunner::fromClient);
+        client(MobEquipmentPacket.class)
+                .step("inventory", PlayerInventoryPackets::onMobEquipment)
+                .always("checks", PacketCheckRunner::fromClient);
+    }
+
+    private BoarClientRoutes() {
+    }
+
+    private static <P extends BedrockPacket> BoarRoute<P> client(Class<P> type) {
+        final BoarRoute<P> route = new BoarRoute<>("from the client");
+        ROUTES.put(type, route);
+        return route;
+    }
+
+    static BoarRoute<?> get(Class<? extends BedrockPacket> type) {
+        return ROUTES.get(type);
+    }
+}

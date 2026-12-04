@@ -7,6 +7,7 @@ import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.protocol.BoarPacketContext;
 import ac.boar.protocol.api.CloudburstPacketEvent;
 import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
@@ -15,11 +16,8 @@ import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityLinkPacket;
 
 public class VehiclePackets implements PacketListener {
-    @Override
-    public void onPacketReceived(CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
-
-        if (event.getPacket() instanceof InteractPacket packet && packet.getAction() == InteractPacket.Action.LEAVE_VEHICLE) {
+    public static void onInteract(final BoarPlayer player, final BoarPacketContext context, final InteractPacket packet) {
+        if (packet.getAction() == InteractPacket.Action.LEAVE_VEHICLE) {
             if (player.staticSeat != null) {
                 player.staticSeat.leaveRequested = true;
             }

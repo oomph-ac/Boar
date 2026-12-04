@@ -13,6 +13,7 @@ import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.check.impl.inventory.Inventory;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
+import ac.boar.protocol.BoarPacketContext;
 import ac.boar.protocol.api.CloudburstPacketEvent;
 import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerId;
@@ -30,92 +31,84 @@ import org.cloudburstmc.protocol.bedrock.packet.*;
 import java.util.ArrayList;
 
 public class PlayerInventoryPackets implements PacketListener {
-    @Override
-    public void onPacketReceived(final CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
+    public static void onTransaction(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet) {
         final CompensatedInventory inventory = player.compensatedInventory;
+        try { // In case I messed up.
+            boolean cancelled = !player.transactionValidator.handle(packet);
+            if (cancelled) {
+                final String details = "invalid transaction: " + player.transactionValidator.getFailReason()
+                        + " | type=" + packet.getTransactionType()
+                        + ", action=" + packet.getActionType()
+                        + ", hotbarSlot=" + packet.getHotbarSlot()
+                        + ", heldSlot=" + inventory.heldItemSlot
+                        + ", blockPos=" + packet.getBlockPosition()
+                        + ", blockFace=" + packet.getBlockFace()
+                        + ", clickPos=" + packet.getClickPosition()
+                        + ", itemInHand=" + ItemTransactionValidator.describe(packet.getItemInHand())
+                        + ", actions=" + packet.getActions().size()
+                        + ", gameType=" + player.gameType;
 
-        switch (event.getPacket()) {
-            case InventoryTransactionPacket packet -> {
-                try { // In case I messed up.
-                    boolean cancelled = !player.transactionValidator.handle(packet);
-                    if (cancelled) {
-                        final String details = "invalid transaction: " + player.transactionValidator.getFailReason()
-                                + " | type=" + packet.getTransactionType()
-                                + ", action=" + packet.getActionType()
-                                + ", hotbarSlot=" + packet.getHotbarSlot()
-                                + ", heldSlot=" + inventory.heldItemSlot
-                                + ", blockPos=" + packet.getBlockPosition()
-                                + ", blockFace=" + packet.getBlockFace()
-                                + ", clickPos=" + packet.getClickPosition()
-                                + ", itemInHand=" + ItemTransactionValidator.describe(packet.getItemInHand())
-                                + ", actions=" + packet.getActions().size()
-                                + ", gameType=" + player.gameType;
-
-                        if (player.disableMitigations()) {
-                            player.getCheckHolder().manuallyFail(Inventory.class, details);
-                        } else {
-                            Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
-                        }
-                    }
-                    event.setCancelled((cancelled || player.transactionValidator.isShouldDropPacket()) && !player.disableMitigations());
-                } catch (Exception exception) {
-                    player.fault("inventory transaction", "type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition(), exception);
+                if (player.disableMitigations()) {
+                    player.getCheckHolder().manuallyFail(Inventory.class, details);
+                } else {
+                    Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
                 }
             }
-            case ItemStackRequestPacket packet -> {
-                final boolean skipped = inventory.openContainer == null;
-                for (final ItemStackRequest request : packet.getRequests()) {
-                    Boar.debug(player.getSession().name() + ": item stack " + describeRequest(request)
-                            + " | openContainer=" + (inventory.openContainer == null ? "none"
-                                    : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
-                            + ", validated=" + !skipped
-                            + ", gameType=" + player.gameType, Boar.DebugMessage.INFO);
-                }
-
-                // TODO: Reverse engineer the 1.26.30 client and compare against other server software(s) to make sure inventory handling is matching.
-                // Also should look into why certain actions are failing to be validated.
-                if (!player.transactionValidator.handle(packet)) {
-                    final String details = "invalid item stack request: " + player.transactionValidator.getFailReason()
-                            + " | requests=" + packet.getRequests().size()
-                            + ", openContainer=" + (inventory.openContainer == null ? "none"
-                                    : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
-                            + ", gameType=" + player.gameType;
-
-                    if (player.disableMitigations()) {
-                        player.getCheckHolder().manuallyFail(Inventory.class, details);
-                    } else {
-                        Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
-                    }
-                }
+            if ((cancelled || player.transactionValidator.isShouldDropPacket()) && !player.disableMitigations()) {
+                context.cancel(cancelled ? "invalid transaction" : "valid, but not for the server");
             }
-            case InteractPacket packet -> {
-                if (player.runtimeEntityId != packet.getRuntimeEntityId()) {
-                    return;
-                }
+        } catch (Exception exception) {
+            player.fault("inventory transaction", "type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition(), exception);
+        }
+    }
 
-                // This is controlled by server as Geyser use server auth.
-                if (packet.getAction() == InteractPacket.Action.OPEN_INVENTORY) {
-                    // player.compensatedInventory.openContainer = player.compensatedInventory.inventoryContainer;
-                }
-            }
-            case ContainerClosePacket packet -> {
-                if (inventory.openContainer == null) {
-                    return;
-                }
+    public static void onItemStackRequest(final BoarPlayer player, final BoarPacketContext context, final ItemStackRequestPacket packet) {
+        final CompensatedInventory inventory = player.compensatedInventory;
+        final boolean skipped = inventory.openContainer == null;
+        for (final ItemStackRequest request : packet.getRequests()) {
+            Boar.debug(player.getSession().name() + ": item stack " + describeRequest(request)
+                    + " | openContainer=" + (inventory.openContainer == null ? "none"
+                            : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
+                    + ", validated=" + !skipped
+                    + ", gameType=" + player.gameType, Boar.DebugMessage.INFO);
+        }
 
-                if (packet.getId() != inventory.openContainer.getId() && packet.getId() != -1) {
-                    return;
-                }
+        // TODO: Reverse engineer the 1.26.30 client and compare against other server software(s) to make sure inventory handling is matching.
+        // Also should look into why certain actions are failing to be validated.
+        if (!player.transactionValidator.handle(packet)) {
+            final String details = "invalid item stack request: " + player.transactionValidator.getFailReason()
+                    + " | requests=" + packet.getRequests().size()
+                    + ", openContainer=" + (inventory.openContainer == null ? "none"
+                            : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
+                    + ", gameType=" + player.gameType;
 
-                inventory.openContainer = null;
+            if (player.disableMitigations()) {
+                player.getCheckHolder().manuallyFail(Inventory.class, details);
+            } else {
+                Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
             }
-            case MobEquipmentPacket packet when player.runtimeEntityId == packet.getRuntimeEntityId() && packet.getContainerId() == ContainerId.INVENTORY -> {
-                if (!inventory.switchHeldSlot(packet.getHotbarSlot())) {
-                    event.setCancelled(true);
-                }
-            }
-            default -> {}
+        }
+    }
+
+    public static void onContainerClose(final BoarPlayer player, final BoarPacketContext context, final ContainerClosePacket packet) {
+        final CompensatedInventory inventory = player.compensatedInventory;
+        if (inventory.openContainer == null) {
+            return;
+        }
+
+        if (packet.getId() != inventory.openContainer.getId() && packet.getId() != -1) {
+            return;
+        }
+
+        inventory.openContainer = null;
+    }
+
+    public static void onMobEquipment(final BoarPlayer player, final BoarPacketContext context, final MobEquipmentPacket packet) {
+        if (player.runtimeEntityId != packet.getRuntimeEntityId() || packet.getContainerId() != ContainerId.INVENTORY) {
+            return;
+        }
+        if (!player.compensatedInventory.switchHeldSlot(packet.getHotbarSlot())) {
+            context.cancel("hotbar slot out of range");
         }
     }
 
