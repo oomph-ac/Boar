@@ -1,6 +1,7 @@
 package ac.boar.anticheat.alert;
 
 import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.util.OnceLogger;
 import ac.boar.api.anticheat.model.ConsoleViewer;
 import ac.boar.api.anticheat.model.Identifiable;
 import ac.boar.api.anticheat.model.MessageRecipient;
@@ -14,13 +15,23 @@ public class AlertManager {
     public final static UUID CONSOLE_UUID = new UUID(0, 0);
 
     private final Map<UUID, MessageRecipient> sources = new ConcurrentHashMap<>();
+    private final OnceLogger thrown = new OnceLogger();
 
     public void alert(String verbose) {
-        sources.values().forEach(source -> source.sendMessage(getPrefix() + "§3" + verbose));
+        sources.values().forEach(source -> this.send(source, verbose));
     }
 
     public void alertToPlayers(final List<MessageRecipient> sources, String verbose) {
-        sources.forEach(source -> source.sendMessage(getPrefix() + "§3" + verbose));
+        sources.forEach(source -> this.send(source, verbose));
+    }
+
+    private void send(MessageRecipient source, String verbose) {
+        try {
+            source.sendMessage(getPrefix() + "§3" + verbose);
+        } catch (Throwable t) {
+            // Only logged, and once for each error of a recipient class: a fault would be alerted too, to the recipient that threw.
+            this.thrown.error(source.getClass().getName(), "alert recipient " + source.getClass().getName() + " threw", t);
+        }
     }
 
     public String getPrefix() {
