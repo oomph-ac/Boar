@@ -121,10 +121,6 @@ public class ServerBreakBlockValidator extends BaseCheck {
             validActions.add(action);
         }
 
-        if (player.disableMitigations()) {
-            return;
-        }
-
         packet.getPlayerActions().clear();
         packet.getPlayerActions().addAll(validActions);
 

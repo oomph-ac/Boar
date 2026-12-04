@@ -30,7 +30,7 @@ public final class BoatTopRetry {
     }
 
     public static void attempt(final BoarPlayer player, final PredictionState start) {
-        if (player.vehicleData != null || player.disableMitigations() || player.bestPossibility.getType() == VectorType.VELOCITY) {
+        if (player.vehicleData != null || player.bestPossibility.getType() == VectorType.VELOCITY) {
             return;
         }
         final boolean claimedVertical = player.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION);

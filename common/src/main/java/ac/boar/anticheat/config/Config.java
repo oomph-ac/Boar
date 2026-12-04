@@ -52,9 +52,6 @@ public final class Config {
     @JsonProperty("disabled-checks")
     @JsonSetter(nulls = Nulls.SKIP)
     private List<String> disabledChecks = new ArrayList<>();
-    @JsonProperty("disable-mitigations")
-    @JsonSetter(nulls = Nulls.SKIP)
-    private boolean disableMitigations;
     @JsonProperty("max-latency-wait")
     @JsonSetter(nulls = Nulls.SKIP)
     private long maxLatencyWait = 15000L;
@@ -125,10 +122,6 @@ public final class Config {
 
     public List<String> disabledChecks() {
         return disabledChecks;
-    }
-
-    public boolean disableMitigations() {
-        return disableMitigations;
     }
 
     public long maxLatencyWait() {

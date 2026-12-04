@@ -37,7 +37,7 @@ public final class CollisionRetry {
     public static void attempt(final BoarPlayer player, final PredictionState start) {
         final Config config = Boar.getConfig();
         final float maxOffset = config.retryMaxOffset();
-        if (!config.retryEnabled() || maxOffset <= 0 || player.disableMitigations() || player.getFlagTracker().has(EntityFlag.GLIDING)) {
+        if (!config.retryEnabled() || maxOffset <= 0 || player.getFlagTracker().has(EntityFlag.GLIDING)) {
             return;
         }
 

@@ -30,9 +30,6 @@ public class BadPacketB extends BaseCheck implements PacketCheck {
             return;
         }
 
-        // Should be safe to kick?
-        if (!player.disableMitigations()) {
-            player.kick("Invalid auth input packet!");
-        }
+        player.kick("Invalid auth input packet!");
     }
 }

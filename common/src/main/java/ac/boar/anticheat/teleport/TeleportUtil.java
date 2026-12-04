@@ -235,10 +235,6 @@ public class TeleportUtil {
     }
 
     public void correct() {
-        if (player.disableMitigations()) {
-            return;
-        }
-
         if (this.isTeleporting()) {
             Boar.debug(player.getSession().name() + ": [movement-debug] skipped correction reason=already-teleporting pending=" + this.pendingTeleports + " tick=" + player.tick, Boar.DebugMessage.WARNING);
             return;

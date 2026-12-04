@@ -51,9 +51,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         }
         if (!staticSeatMismatch && posDiff < alertThreshold) {
             // The difference is above the acceptance threshold but below the alert threshold.
-            if (!player.disableMitigations()) {
-                this.driftTowardsClient();
-            }
+            this.driftTowardsClient();
             return;
         }
 

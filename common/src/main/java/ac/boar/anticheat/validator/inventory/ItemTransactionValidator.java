@@ -48,7 +48,6 @@ import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -56,7 +55,7 @@ import java.util.Set;
 public final class ItemTransactionValidator {
     private final BoarPlayer player;
 
-    // Holds the reason of the last failed validation. Used for debug output when mitigations are off.
+    // Why the last validation failed, or null if it passed.
     @Getter
     private String failReason;
 
@@ -565,28 +564,13 @@ public final class ItemTransactionValidator {
 
         player.doingInventoryAction = true;
 
-        final List<ItemStackRequest> clone = new ArrayList<>(packet.getRequests());
-        final boolean mitigate = !player.disableMitigations();
-        if (mitigate) {
-            packet.getRequests().clear();
-        }
-
         final ItemRequestProcessor processor = new ItemRequestProcessor(player);
-        for (final ItemStackRequest request : clone) {
+        for (final ItemStackRequest request : packet.getRequests()) {
             if (request.getActions().length == 0) {
-                if (mitigate) {
-                    packet.getRequests().add(request);
-                }
                 continue;
             }
 
-            // Failures do not drop the request. We process everything like before,
-            // collect every fail reason, and report them all after the loop.
             processor.processAll(request);
-
-            if (mitigate) {
-                packet.getRequests().add(request);
-            }
         }
 
         final List<String> skipped = processor.getSkippedReasons();
@@ -596,7 +580,7 @@ public final class ItemTransactionValidator {
 
         final List<String> reasons = processor.getFailReasons();
         if (!reasons.isEmpty()) {
-            return fail("requests=" + clone.size() + ", failed actions=" + reasons.size()
+            return fail("requests=" + packet.getRequests().size() + ", failed actions=" + reasons.size()
                     + " [" + String.join(" | ", reasons) + "]");
         }
 

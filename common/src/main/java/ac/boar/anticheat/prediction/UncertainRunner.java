@@ -83,9 +83,6 @@ public class UncertainRunner {
         if (!entity.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
             return "first-passenger";
         }
-        if (this.player.disableMitigations()) {
-            return "mitigations-disabled";
-        }
         if (this.player.dead) {
             return "dead";
         }
