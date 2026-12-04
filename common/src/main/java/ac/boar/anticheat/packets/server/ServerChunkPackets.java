@@ -12,6 +12,7 @@ import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.DimensionUtil;
 import ac.boar.anticheat.util.geyser.BoarChunkSection;
 import ac.boar.anticheat.util.geyser.ChunkDecoder;
+import ac.boar.protocol.BoarPacketContext;
 import ac.boar.protocol.api.CloudburstPacketEvent;
 import ac.boar.protocol.api.PacketListener;
 import io.netty.buffer.ByteBuf;
@@ -217,11 +218,8 @@ public class ServerChunkPackets implements PacketListener {
         }
     }
 
-    @Override
-    public void onPacketReceived(CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
-
-        if (event.getPacket() instanceof ServerboundLoadingScreenPacket packet && packet.getType() == ServerboundLoadingScreenPacketType.END_LOADING_SCREEN) {
+    public static void onLoadingScreen(final BoarPlayer player, final BoarPacketContext context, final ServerboundLoadingScreenPacket packet) {
+        if (packet.getType() == ServerboundLoadingScreenPacketType.END_LOADING_SCREEN) {
             if (Objects.equals(player.currentLoadingScreen, packet.getLoadingScreenId()) && player.inLoadingScreen) {
                 player.currentLoadingScreen = null;
                 player.inLoadingScreen = false;

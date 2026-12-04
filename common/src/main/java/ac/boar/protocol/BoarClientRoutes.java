@@ -1,14 +1,18 @@
 package ac.boar.protocol;
 
+import ac.boar.anticheat.packets.other.NetworkLatencyPackets;
 import ac.boar.anticheat.packets.other.PacketCheckRunner;
 import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
+import ac.boar.anticheat.packets.server.ServerChunkPackets;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ContainerClosePacket;
 import org.cloudburstmc.protocol.bedrock.packet.InteractPacket;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MobEquipmentPacket;
+import org.cloudburstmc.protocol.bedrock.packet.NetworkStackLatencyPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ServerboundLoadingScreenPacket;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -32,6 +36,13 @@ public final class BoarClientRoutes {
                 .always("checks", PacketCheckRunner::fromClient);
         client(MobEquipmentPacket.class)
                 .step("inventory", PlayerInventoryPackets::onMobEquipment)
+                .always("checks", PacketCheckRunner::fromClient);
+        // The first steps of these two routes record what the client did, so they run also for a cancelled packet.
+        client(NetworkStackLatencyPacket.class)
+                .always("latency", NetworkLatencyPackets::onAnswer)
+                .always("checks", PacketCheckRunner::fromClient);
+        client(ServerboundLoadingScreenPacket.class)
+                .always("loading screen", ServerChunkPackets::onLoadingScreen)
                 .always("checks", PacketCheckRunner::fromClient);
     }
 

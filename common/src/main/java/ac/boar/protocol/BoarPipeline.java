@@ -65,7 +65,7 @@ public final class BoarPipeline {
                 context.cancel("listener " + name(listener), "set the cancel flag of the event");
             }
         }
-        if (context.cancelled() && Boar.getConfig().debugMode()) {
+        if (context.cancelled() && !context.consumed && Boar.getConfig().debugMode()) {
             Boar.debug(context.player().getSession().name() + ": [packet-debug] cancelled " + event.getPacket().getClass().getSimpleName() + " from the client step=" + context.cancelStep()
                     + " reason=" + context.cancelReason(), Boar.DebugMessage.INFO);
         }

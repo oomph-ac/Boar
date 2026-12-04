@@ -10,6 +10,7 @@ import java.util.List;
 public final class BoarPacketContext {
     final CloudburstPacketEvent event;
     boolean cancelled;
+    boolean consumed;
     // The name of the step that runs now.
     String step;
     private String cancelStep;
@@ -33,6 +34,14 @@ public final class BoarPacketContext {
 
     // Drops the packet. No call can take a cancel back.
     public void cancel(String reason) {
+        this.cancel(this.step, reason);
+    }
+
+    // Drops a packet that was meant for Boar and not for the server, as cancel does, but writes no line to the debug log.
+    public void consume(String reason) {
+        if (!this.cancelled) {
+            this.consumed = true;
+        }
         this.cancel(this.step, reason);
     }
 
