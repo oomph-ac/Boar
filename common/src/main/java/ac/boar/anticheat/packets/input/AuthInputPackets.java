@@ -66,8 +66,10 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
 
         if (claimedTick < 0) { // Impossible, no way this can happen.
             player.getCheckHolder().manuallyFail(BadPacketA.class, "impossible tick=" + claimedTick);
-            player.kick("Impossible tick id=" + claimedTick);
-            event.setCancelled(true);
+            if (!player.disableMitigations()) {
+                player.kick("Impossible tick id=" + claimedTick);
+                event.setCancelled(true);
+            }
             return;
         }
 
@@ -78,12 +80,14 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
         final Timer timer = (Timer) player.getCheckHolder().get(Timer.class);
         final Reach reach = (Reach) player.getCheckHolder().get(Reach.class);
         if (timer != null && timer.isInvalid()) {
-            event.setCancelled(true);
-            if (reach != null) {
-                reach.invalidatePending();
+            if (!player.disableMitigations()) {
+                event.setCancelled(true);
+                if (reach != null) {
+                    reach.invalidatePending();
+                }
+                Boar.debug(player.getSession().name() + ": [movement-debug] cancelled auth-input reason=timer tick=" + player.tick + " packetTick=" + packet.getTick() + " pos=" + packet.getPosition() + " delta=" + packet.getDelta(), Boar.DebugMessage.WARNING);
+                return;
             }
-            Boar.debug(player.getSession().name() + ": [movement-debug] cancelled auth-input reason=timer tick=" + player.tick + " packetTick=" + packet.getTick() + " pos=" + packet.getPosition() + " delta=" + packet.getDelta(), Boar.DebugMessage.WARNING);
-            return;
         }
 
         // Timer check end here.

@@ -35,6 +35,9 @@ public class ItemRequestProcessor {
 
     private final List<ItemCache> queuedItems = new ArrayList<>();
 
+    // Collects the reason of every failed action across the whole packet.
+    // Used for debug output when mitigations are off. Failures do not stop
+    // processing, so the compensated inventory keeps tracking like before.
     @Getter
     private final List<String> failReasons = new ArrayList<>();
 

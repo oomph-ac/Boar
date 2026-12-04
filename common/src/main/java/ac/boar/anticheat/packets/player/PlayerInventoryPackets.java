@@ -10,6 +10,7 @@ import ac.boar.anticheat.ack.types.InventorySlotAck;
 import ac.boar.anticheat.ack.types.ItemStackResponseAck;
 import ac.boar.anticheat.ack.types.UpdateTradeAck;
 import ac.boar.anticheat.compensated.CompensatedInventory;
+import ac.boar.anticheat.check.impl.inventory.Inventory;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import ac.boar.protocol.api.CloudburstPacketEvent;
@@ -51,9 +52,13 @@ public class PlayerInventoryPackets implements PacketListener {
                                 + ", actions=" + packet.getActions().size()
                                 + ", gameType=" + player.gameType;
 
-                        Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
+                        if (player.disableMitigations()) {
+                            player.getCheckHolder().manuallyFail(Inventory.class, details);
+                        } else {
+                            Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
+                        }
                     }
-                    event.setCancelled(cancelled || player.transactionValidator.isShouldDropPacket());
+                    event.setCancelled((cancelled || player.transactionValidator.isShouldDropPacket()) && !player.disableMitigations());
                 } catch (Exception exception) {
                     player.fault("inventory transaction", "type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition(), exception);
                 }
@@ -77,7 +82,11 @@ public class PlayerInventoryPackets implements PacketListener {
                                     : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
                             + ", gameType=" + player.gameType;
 
-                    Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
+                    if (player.disableMitigations()) {
+                        player.getCheckHolder().manuallyFail(Inventory.class, details);
+                    } else {
+                        Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
+                    }
                 }
             }
             case InteractPacket packet -> {

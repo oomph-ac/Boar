@@ -170,8 +170,8 @@ public class VehicleData {
                 || player.tick <= this.matchedClaimBlockedUntilTick || player.tick < 10) {
             return null;
         }
-        // The Prediction check could flag this input, and the player is alive.
-        if (prediction == null || !prediction.shouldDoFail() || player.dead) {
+        // The Prediction check could flag this input (shouldDoFail), mitigations are on, and the player is alive.
+        if (prediction == null || !prediction.shouldDoFail() || player.disableMitigations() || player.dead) {
             return null;
         }
         // The ride: no parked teleport or restart, the client says it predicts this vehicle,

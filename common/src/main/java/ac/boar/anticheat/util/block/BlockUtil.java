@@ -23,6 +23,10 @@ public final class BlockUtil {
     }
 
     public static void restoreCorrectBlock(BoarPlayer player, Vector3i vector, BoarBlockState blockState) {
+        if (player.disableMitigations()) {
+            return;
+        }
+
         syncBlock(player, vector, blockState);
         // Reset the item in hand to prevent "missing" blocks, needs more testing
         player.getInventoryAccessor().updateSlot(player.getInventoryAccessor().heldItemSlot());

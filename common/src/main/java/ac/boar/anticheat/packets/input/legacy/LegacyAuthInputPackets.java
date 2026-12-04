@@ -101,54 +101,61 @@ public class LegacyAuthInputPackets {
             vehicle.acceptMatchedClaim(player, packet, rawOffset, acceptPosition);
         }
 
-        final boolean acceptVelocity = canAcceptClient
-                && player.velocity.distanceTo(player.unvalidatedTickEnd) - extraOffset < player.getPosAcceptanceThreshold();
-
-        // Have to do this due to loss precision, especially elytra!
-        if (acceptVelocity) {
-            player.getMovementTrace().log("post: accepted client velocity " + player.unvalidatedTickEnd);
+        if (player.disableMitigations()) {
             player.velocity = player.unvalidatedTickEnd.clone();
-        }
-
-        if (acceptPosition) {
-            player.getMovementTrace().log("post: accepted client position " + player.unvalidatedPosition);
+            player.lastTickFinalVelocity = player.unvalidatedTickEnd.clone();
             player.setPos(player.unvalidatedPosition.clone(), false);
             player.nativeOriginY = player.unvalidatedNativeOriginY;
+        } else {
+            final boolean acceptVelocity = canAcceptClient
+                    && player.velocity.distanceTo(player.unvalidatedTickEnd) - extraOffset < player.getPosAcceptanceThreshold();
+
+            // Have to do this due to loss precision, especially elytra!
+            if (acceptVelocity) {
+                player.getMovementTrace().log("post: accepted client velocity " + player.unvalidatedTickEnd);
+                player.velocity = player.unvalidatedTickEnd.clone();
+            }
+
+            if (acceptPosition) {
+                player.getMovementTrace().log("post: accepted client position " + player.unvalidatedPosition);
+                player.setPos(player.unvalidatedPosition.clone(), false);
+                player.nativeOriginY = player.unvalidatedNativeOriginY;
+            }
+
+            // A zero threshold never accepts velocity, even an exact one, so finishing the repair needs an exact match.
+            // An accepted velocity is a copy of the client's, so it matches.
+            // Compare each component. Do not test for a zero distance: squaring a tiny difference can underflow (round down) to zero.
+            final boolean repairVelocityMatches = player.velocity.x == player.unvalidatedTickEnd.x && player.velocity.y == player.unvalidatedTickEnd.y
+                    && player.velocity.z == player.unvalidatedTickEnd.z;
+
+            if (vehicle != null && vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.inputClaimsClientPrediction
+                    && vehicle.predictedVehicleUniqueId == vehicle.vehicleUniqueId && !vehicle.invalidVehicleInput && acceptPosition
+                    && repairVelocityMatches) {
+                // End the repair only after we accept the boat-format result. The input flag arriving is not enough.
+                vehicle.awaitingBoatFormatInput = false;
+                vehicle.riderCoordinates = false;
+                vehicle.boatActorState = null;
+                player.getMovementTrace().log("boat: accepted vehicle-format state, boat-format input arrived");
+            }
+
+            if (!canAcceptClient) {
+                player.getMovementTrace().log("post: kept prediction (pendingCorrection=" + hasPendingCorrection
+                        + " correctionCooldown=" + inCorrectionCooldown + ")");
+            }
+
+            if (!hasPendingCorrection && inCorrectionCooldown) {
+                player.getTeleportUtil().setCorrectionCooldown(false);
+            }
         }
 
-        // A zero threshold never accepts velocity, even an exact one, so finishing the repair needs an exact match.
-        // An accepted velocity is a copy of the client's, so it matches.
-        // Compare each component. Do not test for a zero distance: squaring a tiny difference can underflow (round down) to zero.
-        final boolean repairVelocityMatches = player.velocity.x == player.unvalidatedTickEnd.x && player.velocity.y == player.unvalidatedTickEnd.y
-                && player.velocity.z == player.unvalidatedTickEnd.z;
-
-        if (vehicle != null && vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.inputClaimsClientPrediction
-                && vehicle.predictedVehicleUniqueId == vehicle.vehicleUniqueId && !vehicle.invalidVehicleInput && acceptPosition
-                && repairVelocityMatches) {
-            // End the repair only after we accept the boat-format result. The input flag arriving is not enough.
-            vehicle.awaitingBoatFormatInput = false;
-            vehicle.riderCoordinates = false;
-            vehicle.boatActorState = null;
-            player.getMovementTrace().log("boat: accepted vehicle-format state, boat-format input arrived");
-        }
-
-        if (!canAcceptClient) {
-            player.getMovementTrace().log("post: kept prediction (pendingCorrection=" + hasPendingCorrection
-                    + " correctionCooldown=" + inCorrectionCooldown + ")");
-        }
-
-        if (!hasPendingCorrection && inCorrectionCooldown) {
-            player.getTeleportUtil().setCorrectionCooldown(false);
-        }
-
-        if (heldStaticSeat) {
+        if (heldStaticSeat && !player.disableMitigations()) {
             player.staticSeat.hold(player);
         }
         correctInputData(player, packet);
     }
 
     public static void correctInputData(final BoarPlayer player, final PlayerAuthInputPacket packet) {
-        if (player.isMovementExempted()) {
+        if (player.isMovementExempted() || player.disableMitigations()) {
             return;
         }
 
@@ -209,7 +216,9 @@ public class LegacyAuthInputPackets {
             // as-per SwimTriggerSystem::doTick
             if (player.input.z <= 0 && player.getFlagTracker().has(EntityFlag.SPRINTING) && !player.getFlagTracker().has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
                 player.getFlagTracker().set(EntityFlag.SPRINTING, false);
-                packet.getInputData().add(PlayerAuthInputData.STOP_SPRINTING);
+                if (!player.disableMitigations()) { // tell the server that the player "wants" to stop sprinting.
+                    packet.getInputData().add(PlayerAuthInputData.STOP_SPRINTING);
+                }
             }
         }
     }
@@ -283,7 +292,7 @@ public class LegacyAuthInputPackets {
 
                     // Prevent player from spoofing elytra gliding, could false, considering that the compensated inventory is a bit half-baked but should works in most case.
                     player.getFlagTracker().set(EntityFlag.GLIDING, BoarItemStack.of(player.getSession(), cache.get(1).getData()).is(Items.ELYTRA));
-                    if (!player.getFlagTracker().has(EntityFlag.GLIDING)) {
+                    if (!player.getFlagTracker().has(EntityFlag.GLIDING) && !player.disableMitigations()) {
                         iterator.remove();
                     }
                 }
@@ -297,7 +306,7 @@ public class LegacyAuthInputPackets {
 
                     // Don't let player send an START_SPRINTING to force server to send back a sprinting attribute or allow the
                     // client to trick the server into letting it get sprinting speed while not moving forward.
-                    if (!forwardMovement) {
+                    if (!forwardMovement && !player.disableMitigations()) {
                         iterator.remove();
                     }
                 }
@@ -320,7 +329,7 @@ public class LegacyAuthInputPackets {
                     if (player.dirtySpinStop) {
                         player.stopRiptide();
                         player.velocity = player.velocity.multiply(-0.2F);
-                    } else {
+                    } else if (!player.disableMitigations()) {
                         iterator.remove();
                     }
                 }
@@ -337,7 +346,7 @@ public class LegacyAuthInputPackets {
                     }
 
                     // Still keep the server from starting a use with an item that can't be used
-                    if (!player.getItemUseTracker().canBeUsed(itemData, itemStack.item())) {
+                    if (!player.getItemUseTracker().canBeUsed(itemData, itemStack.item()) && !player.disableMitigations()) {
                         iterator.remove();
                         continue;
                     }

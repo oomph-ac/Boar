@@ -59,6 +59,9 @@ public final class Timer extends BaseCheck implements PingBasedCheck {
             }
 
             Boar.debug(player.getSession().name() + ": [timer-debug] invalid tick=" + player.tick + " balance=" + this.balance + " loseBalance=" + this.loseBalance + " distanceNs=" + distance + " neededNs=" + neededDistance + " teleporting=" + player.getTeleportUtil().isTeleporting(), Boar.DebugMessage.WARNING);
+            /* if (!player.disableMitigations()) {
+                player.getTeleportUtil().teleport(player.getTeleportUtil().getLastKnownValid());
+            } */
             this.balance -= AVERAGE_DISTANCE;
             valid = false;
         } else {
