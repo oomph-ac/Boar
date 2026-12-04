@@ -1,6 +1,5 @@
 package ac.boar.anticheat.compensated.world;
 
-import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.CollisionRecord;
 import org.cloudburstmc.math.GenericMath;
 import ac.boar.anticheat.collision.util.CuboidBlockIterator;
@@ -211,7 +210,7 @@ public class CompensatedWorldImpl extends CompensatedWorld {
                 }
             }
         } catch (Exception e) {
-            Boar.getInstance().getPlatform().logger().error(getPlayer().getSession().name() + ": failed to collect entity collisions", e);
+            getPlayer().fault("entity collisions", e);
         }
         return entities;
     }

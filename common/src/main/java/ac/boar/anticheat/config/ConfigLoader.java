@@ -1,6 +1,8 @@
 package ac.boar.anticheat.config;
 
+import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.BoarPlatform;
+import ac.boar.anticheat.fault.Fault;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
@@ -31,7 +33,7 @@ public class ConfigLoader {
 
         // Create the config file if it doesn't exist
         if (!configFile.exists()) {
-            if (writeConfigFile(configFile, extensionClass, platform, null)) {
+            if (writeConfigFile(configFile, extensionClass, null)) {
                 return defaultConfig;
             }
         }
@@ -44,7 +46,7 @@ public class ConfigLoader {
                     .disable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
                     .readValue(configFile, configClass);
         } catch (Exception e) {
-            platform.logger().error("Failed to load config (possible update?), loading the default config...");
+            Boar.getInstance().getFaultRegistry().dispatch(Fault.of(null, "config load, default config used", null, e));
             return defaultConfig;
         }
     }
@@ -52,11 +54,11 @@ public class ConfigLoader {
     public static void save(BoarPlatform platform, Class<?> extensionClass, Config config) {
         File configFile = platform.dataFolder().resolve("config.yml").toFile();
         // Well in case the old config file the server have is outdated.
-        writeConfigFile(configFile, extensionClass, platform, config);
+        writeConfigFile(configFile, extensionClass, config);
     }
 
     @SuppressWarnings("ResultOfMethodCallIgnored")
-    private static boolean writeConfigFile(File configFile, Class<?> extensionClass, BoarPlatform platform, Config config) {
+    private static boolean writeConfigFile(File configFile, Class<?> extensionClass, Config config) {
         try (FileWriter writer = new FileWriter(configFile)) {
             try (FileSystem fileSystem = FileSystems.newFileSystem(new File(extensionClass.getProtectionDomain().getCodeSource().getLocation().toURI()).toPath(), Collections.emptyMap())) {
                 try (InputStream input = Files.newInputStream(fileSystem.getPath("config.yml"))) {
@@ -89,7 +91,7 @@ public class ConfigLoader {
                 }
             }
         } catch (IOException | URISyntaxException e) {
-            platform.logger().error("Failed to create config", e);
+            Boar.getInstance().getFaultRegistry().dispatch(Fault.of(null, "config write", null, e));
             return false;
         }
 

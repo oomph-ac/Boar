@@ -1,6 +1,5 @@
 package ac.boar.anticheat.data;
 
-import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.StringUtil;
 import ac.boar.mappings.item.Item;
@@ -168,7 +167,7 @@ public class ItemUseTracker {
                 }
             }
         } catch (Exception e) {
-            Boar.getInstance().getPlatform().logger().error(player.getSession().name() + ": failed to read use_duration components", e);
+            player.fault("use duration read", e);
         }
 
         // some items may not always carry a readable use_duration component?
@@ -209,11 +208,12 @@ public class ItemUseTracker {
         return this.player.tick - this.useStartTick >= duration - 1;
     }
 
-    private static String identifier(final ItemData item) {
+    private String identifier(final ItemData item) {
         try {
             final String identifier = item.getDefinition().getIdentifier();
             return identifier == null ? null : StringUtil.sanitizePrefix(identifier);
         } catch (Exception e) {
+            this.player.fault("item identifier read", e);
             return null;
         }
     }
@@ -241,6 +241,7 @@ public class ItemUseTracker {
             }
             return CONSUMABLE_IDENTIFIERS.contains(StringUtil.sanitizePrefix(identifier));
         } catch (Exception e) {
+            this.player.fault("item identifier read", e);
             return false;
         }
     }

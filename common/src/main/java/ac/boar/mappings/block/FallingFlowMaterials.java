@@ -1,5 +1,7 @@
 package ac.boar.mappings.block;
 
+import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.fault.Fault;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -162,6 +164,7 @@ public final class FallingFlowMaterials {
                 return Map.copyOf(states);
             }
         } catch (IOException | NoSuchAlgorithmException | RuntimeException exception) {
+            Boar.getInstance().getFaultRegistry().dispatch(Fault.of(null, "falling-flow material data", null, exception));
             throw new IllegalStateException("The falling-flow material data is invalid.", exception);
         }
     }

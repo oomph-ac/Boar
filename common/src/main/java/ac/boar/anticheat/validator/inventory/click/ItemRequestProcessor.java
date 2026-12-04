@@ -96,7 +96,7 @@ public class ItemRequestProcessor {
                 // got the motivation to finish it, if you want to, feel free to PR. But for now
                 // I'm just going to leave it as it is, it's good enough *for now*.
                 this.failReasons.add(action.getType() + ": threw " + exception.getClass().getSimpleName() + ": " + exception.getMessage());
-                Boar.getInstance().getPlatform().logger().error(player.getSession().name() + ": item stack action " + action.getType() + " threw", exception);
+                player.fault("item stack action " + action.getType(), exception);
             }
 
             // Tag reasons from this action with the request id and action index for the log.

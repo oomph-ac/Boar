@@ -55,13 +55,7 @@ public class PlayerInventoryPackets implements PacketListener {
                     }
                     event.setCancelled(cancelled || player.transactionValidator.isShouldDropPacket());
                 } catch (Exception exception) {
-                    Boar.getInstance().getPlatform().logger().error(
-                            "Failed to validate inventory transaction for player " + player.getSession().name()
-                                    + ": type=" + packet.getTransactionType()
-                                    + ", action=" + packet.getActionType()
-                                    + ", slot=" + packet.getHotbarSlot()
-                                    + ", blockPosition=" + packet.getBlockPosition(),
-                            exception);
+                    player.fault("inventory transaction", "type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition(), exception);
                 }
             }
             case ItemStackRequestPacket packet -> {

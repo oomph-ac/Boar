@@ -89,7 +89,7 @@ public class ServerChunkPackets implements PacketListener {
                     // Ignore the rest, I only need the chunk data.
                 } catch (Exception e) {
                     // Bedrock just ignore and use whatever they were able to read.
-                    Boar.getInstance().getPlatform().logger().error(player.getSession().name() + ": failed to decode chunk " + packet.getChunkX() + "," + packet.getChunkZ(), e);
+                    player.fault("chunk decode", "chunk " + packet.getChunkX() + "," + packet.getChunkZ(), e);
                 } finally {
                     buf.release();
                 }
@@ -143,7 +143,7 @@ public class ServerChunkPackets implements PacketListener {
                                 try {
                                     return ChunkDecoder.readSubChunk(dup, airId, sectionY, dimension.minY()).section();
                                 } catch (Exception ex) {
-                                    Boar.getInstance().getPlatform().logger().error(player.getSession().name() + ": failed to decode sub-chunk section " + sectionY, ex);
+                                    player.fault("sub-chunk decode", "chunk " + chunkX + "," + chunkZ + " section " + sectionY, ex);
                                     return null;
                                 } finally {
                                     dup.release();

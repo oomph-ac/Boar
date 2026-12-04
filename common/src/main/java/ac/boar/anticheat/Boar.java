@@ -1,10 +1,13 @@
 package ac.boar.anticheat;
 
 import ac.boar.anticheat.ack.BoarAcknowledgmentRegistry;
+import ac.boar.anticheat.alert.AlertFaultListener;
 import ac.boar.anticheat.alert.AlertManager;
 import ac.boar.anticheat.alert.AlertViolationListener;
 import ac.boar.anticheat.check.api.BoarCheckRegistry;
 import ac.boar.anticheat.compensated.world.cache.ChunkSectionCache;
+import ac.boar.anticheat.fault.BoarFaultRegistry;
+import ac.boar.anticheat.fault.LogFaultListener;
 import ac.boar.anticheat.violation.BoarViolationRegistry;
 import ac.boar.anticheat.config.Config;
 import ac.boar.anticheat.config.ConfigLoader;
@@ -17,8 +20,13 @@ import ac.boar.mappings.block.BlockMappingsInst;
 import ac.boar.mappings.entity.EntityMappingsInst;
 import ac.boar.mappings.item.ItemMappingsInst;
 import ac.boar.protocol.PacketEvents;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @Getter
 public class Boar {
@@ -34,12 +42,33 @@ public class Boar {
     private final BoarCheckRegistry checkRegistry = new BoarCheckRegistry();
     private final BoarAcknowledgmentRegistry acknowledgmentRegistry = new BoarAcknowledgmentRegistry();
     private final BoarViolationRegistry violationRegistry = new BoarViolationRegistry();
+    private final BoarFaultRegistry faultRegistry = new BoarFaultRegistry();
     private final ChunkSectionCache chunkCache = new ChunkSectionCache();
 
     private BoarPlatform platform;
+    // The default listeners, and the thread that writes the counts of faults that no later fault of their kind would write. Null before init and after terminate.
+    @Getter(AccessLevel.NONE)
+    private Defaults defaults;
+
+    private record Defaults(AlertViolationListener violations, LogFaultListener faultLog, AlertFaultListener faultAlerts, ScheduledExecutorService faultFlusher) {
+    }
 
     public void init(BoarPlatform platform) {
         this.platform = platform;
+
+        // A second init must not add the listeners again, which would double each line, nor drop the staff who have alerts on.
+        if (this.defaults == null) {
+            this.alertManager = new AlertManager();
+            this.defaults = new Defaults(new AlertViolationListener(), new LogFaultListener(), new AlertFaultListener(), Executors.newSingleThreadScheduledExecutor(task -> {
+                final Thread thread = new Thread(task, "Boar fault counts");
+                thread.setDaemon(true);
+                return thread;
+            }));
+            this.violationRegistry.register(this.defaults.violations());
+            this.faultRegistry.register(this.defaults.faultLog());
+            this.faultRegistry.register(this.defaults.faultAlerts());
+            this.defaults.faultFlusher().scheduleWithFixedDelay(this::flushFaultCounts, 10, 10, TimeUnit.SECONDS);
+        }
 
         config = ConfigLoader.load(platform, platform.getClass(), Config.class, Config.DEFAULT_CONFIG);
 
@@ -53,17 +82,37 @@ public class Boar {
         EnchantmentInst.init(platform);
 
         this.playerManager = platform.playerManager();
-        this.alertManager = new AlertManager();
-        // default alert listener, you can clear the registry and register custom listeners instead
-        this.violationRegistry.register(new AlertViolationListener());
     }
 
     public void terminate(BoarPlatform platform) {
-        PacketEvents.getApi().terminate();
-        this.chunkCache.clear();
-        this.playerManager.clear();
+        // The fault listeners go last, also when a step before them throws, since each step may still report a fault.
+        try {
+            PacketEvents.getApi().terminate();
+            this.chunkCache.clear();
+            // Null when init failed before it set it.
+            if (this.playerManager != null) {
+                this.playerManager.clear();
+            }
 
-        ConfigLoader.save(this.platform, platform.getClass(), config);
+            ConfigLoader.save(this.platform, platform.getClass(), config);
+        } finally {
+            this.faultRegistry.flush(true);
+            if (this.defaults != null) {
+                this.defaults.faultFlusher().shutdown();
+                this.violationRegistry.unregister(this.defaults.violations());
+                this.faultRegistry.unregister(this.defaults.faultLog());
+                this.faultRegistry.unregister(this.defaults.faultAlerts());
+                this.defaults = null;
+            }
+        }
+    }
+
+    private void flushFaultCounts() {
+        try {
+            this.faultRegistry.flush(false);
+        } catch (Throwable ignored) {
+            // A task that throws would never run again.
+        }
     }
 
     public static boolean DEBUG_CHUNKS = false;

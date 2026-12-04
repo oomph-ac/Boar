@@ -16,6 +16,7 @@ import ac.boar.anticheat.data.ItemUseTracker;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.enchantment.Enchantment;
+import ac.boar.anticheat.fault.Fault;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.accessor.EntityAccessor;
@@ -240,10 +241,19 @@ public final class BoarPlayer extends PlayerData {
                 return true;
             }
         } catch (Exception e) {
-            Boar.getInstance().getPlatform().logger().error(getSession().name() + ": permission check for boar.exempt threw", e);
+            this.fault("exempt permission check", e);
         }
 
         return this.abilities.contains(Ability.MAY_FLY) || this.getFlagTracker().isFlying() || this.getFlagTracker().isWasFlying();
+    }
+
+    public void fault(String place, Throwable cause) {
+        this.fault(place, null, cause);
+    }
+
+    // detail tells more about this one fault. Faults with different details are still counted together.
+    public void fault(String place, String detail, Throwable cause) {
+        Boar.getInstance().getFaultRegistry().dispatch(Fault.of(this, place, detail, cause));
     }
 
     public void kick(String reason) {
@@ -276,7 +286,7 @@ public final class BoarPlayer extends PlayerData {
                 }
             }
         } catch (Exception e) {
-            Boar.getInstance().getPlatform().logger().error(getSession().name() + ": entity tick threw", e);
+            this.fault("entity tick", e);
         }
 
         this.getItemUseTracker().preTick();
@@ -313,7 +323,7 @@ public final class BoarPlayer extends PlayerData {
                 }
             }
         } catch (Exception e) {
-            Boar.getInstance().getPlatform().logger().error(getSession().name() + ": follower history tick threw", e);
+            this.fault("follower history tick", e);
         }
     }
 

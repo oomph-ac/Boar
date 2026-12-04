@@ -306,8 +306,7 @@ public final class LatencyUtil {
                         try {
                             registry.dispatch(player, dispatched);
                         } catch (Throwable t) {
-                            Boar.getInstance().getPlatform().logger().error(player.getSession().name() + ": acknowledgment "
-                                    + ack.getClass().getSimpleName() + " threw", t);
+                            player.fault("acknowledgment " + ack.getClass().getSimpleName(), t);
                         }
                         if (boatAtListStart != null && ack instanceof VehicleClearAck && rideBeforeAck == rideAtListStart
                                 && player.vehicleData != rideAtListStart) {

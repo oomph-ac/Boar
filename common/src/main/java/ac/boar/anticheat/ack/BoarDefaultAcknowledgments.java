@@ -601,7 +601,7 @@ public final class BoarDefaultAcknowledgments {
         try {
             inv.openContainer = new TradeContainerCache(inv, ack.offers(), ack.containerId(), ack.containerType(), Vector3i.ZERO, ack.traderUniqueEntityId());
         } catch (Exception e) {
-            Boar.getInstance().getPlatform().logger().error(player.getSession().name() + ": failed to build trade container cache", e);
+            player.fault("trade container", e);
         }
     }
 

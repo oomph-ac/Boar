@@ -1,6 +1,5 @@
 package ac.boar.protocol;
 
-import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.protocol.api.CloudburstPacketEvent;
 import ac.boar.protocol.api.PacketListener;
@@ -76,11 +75,11 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
                 try {
                     listener.onPacketSend(event);
                 } catch (Throwable t) {
-                    Boar.getInstance().getPlatform().logger().error(this.player.getSession().name() + ": onPacketSend listener " + listener.getClass().getSimpleName() + " threw for packet " + event.getPacket().getClass().getSimpleName(), t);
+                    this.player.fault("listener " + listener.getClass().getSimpleName() + " on " + event.getPacket().getClass().getSimpleName() + " to the client", t);
                 }
             }
         } catch (Exception e) {
-            Boar.getInstance().getPlatform().logger().error(this.player.getSession().name() + ": onPacketSend listener loop threw for packet " + event.getPacket().getClass().getSimpleName(), e);
+            this.player.fault("listeners on " + event.getPacket().getClass().getSimpleName() + " to the client", e);
         }
 
         if (event.isCancelled()) {
@@ -100,7 +99,7 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
             out.add(msg.retain());
         } catch (Exception e) {
             // The packet is dropped when encoding fails.
-            Boar.getInstance().getPlatform().logger().error(this.player.getSession().name() + ": failed to encode packet " + event.getPacket().getClass().getSimpleName(), e);
+            this.player.fault("encode of " + event.getPacket().getClass().getSimpleName() + " to the client", e);
         } finally {
             buf.release();
         }
@@ -120,11 +119,11 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
                 try {
                     listener.onPacketReceived(event);
                 } catch (Throwable t) {
-                    Boar.getInstance().getPlatform().logger().error(this.player.getSession().name() + ": onPacketReceived listener " + listener.getClass().getSimpleName() + " threw for packet " + event.getPacket().getClass().getSimpleName(), t);
+                    this.player.fault("listener " + listener.getClass().getSimpleName() + " on " + event.getPacket().getClass().getSimpleName() + " from the client", t);
                 }
             }
         } catch (Exception e) {
-            Boar.getInstance().getPlatform().logger().error(this.player.getSession().name() + ": onPacketReceived listener loop threw for packet " + event.getPacket().getClass().getSimpleName(), e);
+            this.player.fault("listeners on " + event.getPacket().getClass().getSimpleName() + " from the client", e);
         }
 
         if (event.isCancelled()) {

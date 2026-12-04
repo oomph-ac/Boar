@@ -1,6 +1,5 @@
 package ac.boar.anticheat.compensated.world.base;
 
-import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.compensated.cache.entity.ClientActorOffset;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.EntityDimensions;
@@ -405,6 +404,7 @@ public class CompensatedWorld {
             final int id = section.getFullBlock(x & 15, y & 15, z & 15, layer);
             return id == Integer.MIN_VALUE ? OptionalInt.empty() : OptionalInt.of(id);
         } catch (Exception e) {
+            this.player.fault("known block read", "block " + x + "," + y + "," + z + " layer " + layer, e);
             return OptionalInt.empty();
         }
     }
@@ -436,7 +436,7 @@ public class CompensatedWorld {
                 int id = chunk.getFullBlock(x & 0xF, y & 0xF, z & 0xF, layer);
                 return id == Integer.MIN_VALUE ? player.mappingInfo.airId() : id;
             } catch (Exception e) {
-                Boar.getInstance().getPlatform().logger().error(player.getSession().name() + ": failed to read block at " + x + "," + y + "," + z + " layer=" + layer, e);
+                player.fault("block read", "block " + x + "," + y + "," + z + " layer " + layer, e);
                 return player.mappingInfo.airId();
             }
         }
