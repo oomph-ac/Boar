@@ -49,7 +49,7 @@ public final class BoatTakeoverTransition {
         }
         this.spent = true;
         // historyStartTick == player.tick also means player.tick >= armTick. The mark comes after arm(), and player.tick only goes up
-        // (AuthInputPackets.onPacketReceived).
+        // (AuthInputPackets.onInput).
         return player.tick - this.armTick <= INPUT_WINDOW && this.historyStartTick == player.tick;
     }
 }

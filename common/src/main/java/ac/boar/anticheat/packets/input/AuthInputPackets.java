@@ -29,6 +29,7 @@ import ac.boar.anticheat.util.geyser.BoarChunk;
 import ac.boar.anticheat.util.geyser.BoarChunkSection;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
+import ac.boar.protocol.BoarPacketContext;
 import ac.boar.protocol.api.CloudburstPacketEvent;
 import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.math.GenericMath;
@@ -41,21 +42,14 @@ import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 
 public class AuthInputPackets extends TeleportHandler implements PacketListener {
 
-    @Override
-    public void onPacketReceived(final CloudburstPacketEvent event) {
-        // Clear the last input's matched claim first, even if this input is cancelled below. A claim is valid for one input only.
-        if (event.getPacket() instanceof PlayerAuthInputPacket && event.getPlayer().vehicleData != null) {
-            event.getPlayer().vehicleData.beginMatchedClaimAttempt();
+    public static void resetMatchedClaim(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
+        // Clear the last input's matched claim, even if this input is cancelled. A claim is valid for one input only.
+        if (player.vehicleData != null) {
+            player.vehicleData.beginMatchedClaimAttempt();
         }
-        if (event.isCancelled()) {
-            return;
-        }
+    }
 
-        final BoarPlayer player = event.getPlayer();
-        if (!(event.getPacket() instanceof PlayerAuthInputPacket packet)) {
-            return;
-        }
-
+    public void onInput(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
         player.sinceLoadingScreen++;
         player.inputArrivalNs = System.nanoTime();
         player.getLatencyUtil().observeInputArrival(player.inputArrivalNs);
@@ -68,7 +62,7 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
             player.getCheckHolder().manuallyFail(BadPacketA.class, "impossible tick=" + claimedTick);
             if (!player.disableMitigations()) {
                 player.kick("Impossible tick id=" + claimedTick);
-                event.setCancelled(true);
+                context.cancel("impossible tick");
             }
             return;
         }
@@ -81,7 +75,7 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
         final Reach reach = (Reach) player.getCheckHolder().get(Reach.class);
         if (timer != null && timer.isInvalid()) {
             if (!player.disableMitigations()) {
-                event.setCancelled(true);
+                context.cancel("timer");
                 if (reach != null) {
                     reach.invalidatePending();
                 }
@@ -325,7 +319,7 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
     // - The first input closer to the exit start ends the ride there. Normal on-foot prediction then judges that input.
     // - A tie keeps the ride.
     private static ExitStart followerDeathExitStart(final BoarPlayer player, final PlayerAuthInputPacket packet) {
-        // Not null: the only caller runs inside onPacketReceived's player.vehicleData != null block.
+        // Not null: the only caller runs inside onInput's player.vehicleData != null block.
         final VehicleData vehicle = player.vehicleData;
         if (!vehicle.followerDeathAuthorized) {
             return null;
@@ -404,7 +398,7 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
      * - The legacy actor pattern, used for worlds older than NetherUpdate_U3 (VehicleUtils::getActorExitPatternStrategy).
      */
     private static ExitStart localExitStart(final BoarPlayer player) {
-        // Not null: the only caller runs inside onPacketReceived's player.vehicleData != null block.
+        // Not null: the only caller runs inside onInput's player.vehicleData != null block.
         final VehicleData vehicle = player.vehicleData;
         if (!vehicle.pendingLeave || vehicle.inputClaimsClientPrediction || vehicle.localExitDecided) {
             return null;

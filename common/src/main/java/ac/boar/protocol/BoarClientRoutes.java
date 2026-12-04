@@ -1,5 +1,7 @@
 package ac.boar.protocol;
 
+import ac.boar.anticheat.packets.input.AuthInputPackets;
+import ac.boar.anticheat.packets.input.PostAuthInputPackets;
 import ac.boar.anticheat.packets.other.NetworkLatencyPackets;
 import ac.boar.anticheat.packets.other.PacketCheckRunner;
 import ac.boar.anticheat.packets.other.VehiclePackets;
@@ -12,6 +14,7 @@ import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MobEquipmentPacket;
 import org.cloudburstmc.protocol.bedrock.packet.NetworkStackLatencyPacket;
+import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ServerboundLoadingScreenPacket;
 
 import java.util.IdentityHashMap;
@@ -44,6 +47,12 @@ public final class BoarClientRoutes {
         client(ServerboundLoadingScreenPacket.class)
                 .always("loading screen", ServerChunkPackets::onLoadingScreen)
                 .always("checks", PacketCheckRunner::fromClient);
+        final AuthInputPackets input = new AuthInputPackets();
+        client(PlayerAuthInputPacket.class)
+                .always("checks", PacketCheckRunner::fromClient)
+                .always("claim reset", AuthInputPackets::resetMatchedClaim)
+                .step("tick", input::onInput)
+                .always("end", PostAuthInputPackets::onInputEnd);
     }
 
     private BoarClientRoutes() {

@@ -1,7 +1,6 @@
 package ac.boar.protocol;
 
 import ac.boar.anticheat.packets.input.AuthInputPackets;
-import ac.boar.anticheat.packets.input.PostAuthInputPackets;
 import ac.boar.anticheat.packets.other.NetworkLatencyPackets;
 import ac.boar.anticheat.packets.other.PacketCheckRunner;
 import ac.boar.anticheat.packets.other.VehiclePackets;
@@ -41,8 +40,7 @@ public final class BoarDefaultPacketListeners {
                 new PlayerInventoryPackets(),
                 new VehiclePackets(),
                 new PacketCheckRunner(),
-                new AuthInputPackets(),
-                new PostAuthInputPackets()
+                new AuthInputPackets()
         };
     }
 
