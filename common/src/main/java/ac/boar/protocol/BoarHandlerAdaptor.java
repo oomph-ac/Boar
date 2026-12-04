@@ -1,7 +1,6 @@
 package ac.boar.protocol;
 
 import ac.boar.anticheat.player.BoarPlayer;
-import ac.boar.protocol.api.CloudburstPacketEvent;
 import ac.boar.protocol.api.PacketListener;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
@@ -69,20 +68,14 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
             return;
         }
 
-        final CloudburstPacketEvent event = new CloudburstPacketEvent(this.player, msg.getPacket());
+        final BoarPacketContext context = new BoarPacketContext(this.player, msg.getPacket());
         try {
-            for (final PacketListener listener : PacketEvents.getApi().getListeners()) {
-                try {
-                    listener.onPacketSend(event);
-                } catch (Throwable t) {
-                    this.player.fault("listener " + listener.getClass().getSimpleName() + " on " + event.getPacket().getClass().getSimpleName() + " to the client", t);
-                }
-            }
+            BoarPipeline.fromServer(context);
         } catch (Exception e) {
-            this.player.fault("listeners on " + event.getPacket().getClass().getSimpleName() + " to the client", e);
+            this.player.fault("listeners on " + context.packet().getClass().getSimpleName() + " to the client", e);
         }
 
-        if (event.isCancelled()) {
+        if (context.cancelled()) {
             return;
         }
 
@@ -90,7 +83,7 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
 
         ByteBuf buf = ctx.alloc().buffer(128);
         try {
-            BedrockPacket packet = event.getPacket();
+            BedrockPacket packet = context.packet();
             msg.setPacketId(this.codec.getPacketId(packet));
             this.codec.encodeHeader(buf, msg);
             this.codec.getCodec().tryEncode(this.codec.getHelper(), buf, packet);
@@ -99,12 +92,12 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
             out.add(msg.retain());
         } catch (Exception e) {
             // The packet is dropped when encoding fails.
-            this.player.fault("encode of " + event.getPacket().getClass().getSimpleName() + " to the client", e);
+            this.player.fault("encode of " + context.packet().getClass().getSimpleName() + " to the client", e);
         } finally {
             buf.release();
         }
 
-        event.getPostTasks().forEach(Runnable::run);
+        context.postTasks().forEach(Runnable::run);
     }
 
     @Override
@@ -113,26 +106,20 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
             return;
         }
 
-        final CloudburstPacketEvent event = new CloudburstPacketEvent(this.player, msg.getPacket());
+        final BoarPacketContext context = new BoarPacketContext(this.player, msg.getPacket());
         try {
-            for (final PacketListener listener : PacketEvents.getApi().getListeners()) {
-                try {
-                    listener.onPacketReceived(event);
-                } catch (Throwable t) {
-                    this.player.fault("listener " + listener.getClass().getSimpleName() + " on " + event.getPacket().getClass().getSimpleName() + " from the client", t);
-                }
-            }
+            BoarPipeline.fromClient(context);
         } catch (Exception e) {
-            this.player.fault("listeners on " + event.getPacket().getClass().getSimpleName() + " from the client", e);
+            this.player.fault("listeners on " + context.packet().getClass().getSimpleName() + " from the client", e);
         }
 
-        if (event.isCancelled()) {
+        if (context.cancelled()) {
             return;
         }
 
-        msg.setPacket(event.getPacket());
+        msg.setPacket(context.packet());
         out.add(msg.retain());
 
-        event.getPostTasks().forEach(Runnable::run);
+        context.postTasks().forEach(Runnable::run);
     }
 }

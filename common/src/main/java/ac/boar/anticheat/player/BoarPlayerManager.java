@@ -52,7 +52,7 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
      * pipeline, just after the {@link BedrockPacketCodec}.
      *
      * <p>A platform that already exposes its own packet-event stream can override this to bridge
-     * that stream into {@link ac.boar.protocol.PacketEvents} instead, so it doesn't run a second
+     * that stream into {@link ac.boar.protocol.BoarPipeline} instead, so it doesn't run a second
      * netty codec on the same channel.
      */
     protected void installHandlers(BoarPlayer player, Channel channel) {
