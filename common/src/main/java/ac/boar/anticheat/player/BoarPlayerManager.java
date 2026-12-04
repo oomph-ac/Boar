@@ -66,14 +66,7 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
     }
 
     /**
-     * Decides whether the player being added starts with mitigations suppressed — checks still run and
-     * violations are still reported, but Boar won't cancel packets, correct blocks, rewind movement or
-     * kick. The default reads the global {@code disable-mitigations} config value, so every player gets
-     * the same arm.
-     *
-     * <p>A platform that wants to split players (A/B testing corrections, per-rank exemptions, a staged
-     * rollout) can override this to decide per session. The value is only a starting point —
-     * {@link BoarPlayer#setDisableMitigations(boolean)} can move a player between arms afterwards.
+     * Whether the player being added starts with mitigations off. The default is the {@code disable-mitigations} config value.
      */
     protected boolean shouldDisableMitigations(T session) {
         return Boar.getConfig().disableMitigations();

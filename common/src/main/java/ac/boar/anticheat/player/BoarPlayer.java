@@ -141,10 +141,7 @@ public final class BoarPlayer extends PlayerData {
     @Getter
     private final Map<UUID, MessageRecipient> trackedDebugPlayers = new ConcurrentHashMap<>();
 
-    // Whether mitigations are suppressed for this player: checks still run and violations are still
-    // reported, but nothing is cancelled, corrected, rewound or kicked. Seeded per-player at
-    // construction (see BoarPlayerManager#shouldDisableMitigations) and mutable afterwards, so an
-    // integration can move a single player between arms at runtime without touching the config.
+    // With mitigations off, Boar still runs its checks and reports violations, but does not correct, set back or kick the player for what it finds. It still cancels or holds a few packets.
     @Setter
     private volatile boolean disableMitigations;
 

@@ -71,11 +71,9 @@ differ-till-alert: 0.0
 # Check name should be in format "Name-Type" and if there is no type then "Name", ex: Reach-A (don't actually disable reach check lol).
 disabled-checks: []
 
-# Disable every anti-cheat mitigation while continuing to run checks and report violations.
-# This allows detected actions to reach the server without Boar cancelling packets, correcting blocks, rewinding movement, or kicking players.
-# This is the default each player starts with; mitigations are tracked per-player, so an integration can override
-# BoarPlayerManager#shouldDisableMitigations to split players into arms (ex: A/B testing corrections) or flip a single
-# player at runtime with BoarPlayer#setDisableMitigations.
+# Turn off Boar's mitigations while it continues to run checks and report violations.
+# Detected actions then reach the server: Boar does not correct blocks, set back movement or kick players for what it finds. It still cancels or holds a few packets.
+# This is what each player starts with. A platform can choose differently for a player.
 disable-mitigations: false
 
 # How long do we wait for player to respond to latency confirmation/acknowledgements till we kicked the player for timed out.
