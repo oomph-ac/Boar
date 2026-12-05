@@ -71,14 +71,14 @@ public class ServerDataPackets {
     }
 
     public static void onUpdateGameType(final BoarPlayer player, final BoarPacketContext context, final UpdatePlayerGameTypePacket packet) {
-        if (packet.getEntityId() != player.runtimeEntityId) {
+        if (packet.getEntityId() != player.uniqueEntityId) {
             return;
         }
         player.sendLatencyStack(new GameTypeAck(packet.getGameType()));
     }
 
     public static void onAbilities(final BoarPlayer player, final BoarPacketContext context, final UpdateAbilitiesPacket packet) {
-        if (packet.getUniqueEntityId() != player.runtimeEntityId) {
+        if (packet.getUniqueEntityId() != player.uniqueEntityId) {
             return;
         }
         player.queueAcknowledgment(new UpdateAbilitiesAck(packet.getAbilityLayers()));

@@ -123,7 +123,8 @@ public class PlayerInventoryPackets {
     }
 
     public static void onTrade(final BoarPlayer player, final BoarPacketContext context, final UpdateTradePacket packet) {
-        if (!(packet.getPlayerUniqueEntityId() == player.runtimeEntityId && packet.getContainerType() == ContainerType.TRADE)) {
+        // The client opens the trade for its own player and does not read the packet's player ID.
+        if (packet.getContainerType() != ContainerType.TRADE) {
             return;
         }
         player.sendLatencyStack(new UpdateTradeAck((byte) packet.getContainerId(), packet.getContainerType(), packet.getOffers(), packet.getTraderUniqueEntityId()));
