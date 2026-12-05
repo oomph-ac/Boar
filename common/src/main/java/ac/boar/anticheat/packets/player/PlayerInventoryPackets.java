@@ -157,10 +157,7 @@ public class PlayerInventoryPackets {
 
     public static void onTrade(final BoarPlayer player, final BoarPacketContext context, final UpdateTradePacket packet) {
         // The client opens the trade for its own player and does not read the packet's player ID.
-        if (packet.getContainerType() != ContainerType.TRADE) {
-            return;
-        }
-        player.sendLatencyStack(new UpdateTradeAck((byte) packet.getContainerId(), packet.getContainerType(), packet.getOffers(), packet.getTraderUniqueEntityId()));
+        player.sendLatencyStack(new UpdateTradeAck((byte) packet.getContainerId(), packet.getOffers(), packet.getTraderUniqueEntityId()));
     }
 
     public static void onSlot(final BoarPlayer player, final BoarPacketContext context, final InventorySlotPacket packet) {
@@ -302,7 +299,8 @@ public class PlayerInventoryPackets {
     public static void applyUpdateTrade(final BoarPlayer player, final UpdateTradeAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
         try {
-            inv.openContainer = new TradeContainerCache(inv, ack.offers(), ack.containerId(), ack.containerType(), Vector3i.ZERO, ack.traderUniqueEntityId());
+            // The client opens a trade whatever the packet's container type.
+            inv.openContainer = new TradeContainerCache(inv, ack.offers(), ack.containerId(), ContainerType.TRADE, Vector3i.ZERO, ack.traderUniqueEntityId());
         } catch (Exception e) {
             player.fault("trade container", e);
         }
