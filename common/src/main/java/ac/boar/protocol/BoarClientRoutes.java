@@ -49,11 +49,15 @@ public final class BoarClientRoutes {
                 .always("loading screen", ServerChunkPackets::onLoadingScreen)
                 .always("checks", PacketCheckRunner::fromClient);
         final AuthInputPackets input = new AuthInputPackets();
+        // An input Boar refused does not count down the placement timers or move the flying state, so a client cannot run them faster by sending inputs faster than time allows.
+        // An input whose vehicle is gone ran its tick, so it is cancelled after that step.
         client(PlayerAuthInputPacket.class)
                 .always("checks", PacketCheckRunner::fromClient)
                 .always("claim reset", AuthInputPackets::resetMatchedClaim)
                 .step("tick", input::onInput)
-                .always("end", PostAuthInputPackets::onInputEnd);
+                .always("end", PostAuthInputPackets::onInputEnd)
+                .step("placements and flying", PostAuthInputPackets::tickPlacementsAndFlying)
+                .always("vehicle gone", PostAuthInputPackets::cancelIfVehicleGone);
     }
 
     private BoarClientRoutes() {

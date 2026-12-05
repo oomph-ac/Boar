@@ -11,11 +11,6 @@ public class PostAuthInputPackets {
         player.thisTickSpinAttack = false;
         player.doingInventoryAction = false;
 
-        // While leaving, the platform can drop the vehicle before we get the link removal ack.
-        if (player.vehicleData != null && !player.vehicleData.pendingLeave && player.getEntity().vehicle() == null && !player.disableMitigations()) {
-            context.cancel("vehicle gone");
-        }
-
         // Although I'd like to avoid to do this at all times, it's justttt to be safe.
         // Shouldn't desync, since we already set it to be the unvalidated position if offset is close enough
         // Look at LegacyAuthInputPackets#doPostPrediction line 58
@@ -29,8 +24,17 @@ public class PostAuthInputPackets {
             }
         }
         LegacyAuthInputPackets.correctInputData(player, packet);
+    }
 
+    public static void tickPlacementsAndFlying(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
         player.blockPlacements.tick();
         player.getFlagTracker().tickFlying();
+    }
+
+    public static void cancelIfVehicleGone(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
+        // While leaving, the platform can drop the vehicle before we get the link removal ack.
+        if (player.vehicleData != null && !player.vehicleData.pendingLeave && player.getEntity().vehicle() == null && !player.disableMitigations()) {
+            context.cancel("vehicle gone");
+        }
     }
 }
