@@ -2,7 +2,6 @@ package ac.boar.anticheat.util;
 
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.Acknowledgment;
-import ac.boar.anticheat.ack.BoarAcknowledgmentRegistry;
 import ac.boar.anticheat.ack.types.EntityInterpolateAck;
 import ac.boar.anticheat.ack.types.FollowerMoveAck;
 import ac.boar.anticheat.ack.types.PlayerMetadataAck;
@@ -263,7 +262,6 @@ public final class LatencyUtil {
                 this.acknowledgments = null;
             }
             if (snapshot != null) {
-                final BoarAcknowledgmentRegistry registry = Boar.getInstance().getAcknowledgmentRegistry();
                 final VehicleData rideAtListStart = player.vehicleData;
                 final EntityCache boatAtListStart = boatWithPlayerFirstPassenger(player, rideAtListStart);
                 boolean rideClearedInList = false;
@@ -304,7 +302,7 @@ public final class LatencyUtil {
                         }
                         // A handler that throws must not skip the rest of the list. Each ack is independent; later teleport or velocity updates must still run.
                         try {
-                            registry.dispatch(player, dispatched);
+                            dispatched.apply(player);
                         } catch (Throwable t) {
                             player.fault("acknowledgment " + ack.getClass().getSimpleName(), t);
                         }

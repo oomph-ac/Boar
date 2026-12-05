@@ -215,7 +215,7 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public void dispatchAcknowledgment(Acknowledgment ack) {
-        Boar.getInstance().getAcknowledgmentRegistry().dispatch(this, ack);
+        ack.apply(this);
     }
 
     /**

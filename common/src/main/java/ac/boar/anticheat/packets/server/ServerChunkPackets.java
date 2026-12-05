@@ -10,8 +10,11 @@ import ac.boar.anticheat.compensated.world.cache.ChunkSectionCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.DimensionUtil;
+import ac.boar.anticheat.util.geyser.BlockEntityInfo;
+import ac.boar.anticheat.util.geyser.BoarChunk;
 import ac.boar.anticheat.util.geyser.BoarChunkSection;
 import ac.boar.anticheat.util.geyser.ChunkDecoder;
+import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
 import io.netty.buffer.ByteBuf;
 import org.cloudburstmc.math.vector.Vector3i;
@@ -225,5 +228,46 @@ public class ServerChunkPackets {
                 player.sinceLoadingScreen = 0;
             }
         }
+    }
+
+    public static void applyChunkRadiusUpdate(final BoarPlayer player, final ChunkRadiusUpdateAck ack) {
+        player.compensatedWorld.setViewDistance(ack.radius());
+    }
+
+    public static void applyChunkLoad(final BoarPlayer player, final ChunkLoadAck ack) {
+        if (ack.dimension() != player.compensatedWorld.getDimension()) {
+            return;
+        }
+        player.compensatedWorld.put(ack.chunkX(), ack.chunkZ(), ack.sections(), ack.knownSections());
+    }
+
+    public static void applySubChunkLoad(final BoarPlayer player, final SubChunkLoadAck ack) {
+        if (ack.dimension() != player.compensatedWorld.getDimension()) {
+            return;
+        }
+        player.compensatedWorld.updateSection(ack.chunkX(), ack.chunkZ(), ack.sectionY(), ack.section(), ack.known());
+    }
+
+    public static void applyBlockUpdate(final BoarPlayer player, final BlockUpdateAck ack) {
+        final Vector3i pos = ack.position();
+        if (Boar.getConfig().debugMode() && player.position.distanceTo(new Vec3(pos.getX() + 0.5F, pos.getY() + 0.5F, pos.getZ() + 0.5F)) <= 4.0F) {
+            final int oldId = player.compensatedWorld.getRawBlockAt(pos.getX(), pos.getY(), pos.getZ(), ack.layer());
+            Boar.debug(player.getSession().name() + ": [placement-debug] tick=" + player.tick + " server block update pos=" + pos
+                    + " layer=" + ack.layer() + " runtimeId " + oldId + " -> " + ack.runtimeId()
+                    + " wasOurPlacement=" + player.blockPlacements.isUnansweredPlacement(pos), Boar.DebugMessage.INFO);
+        }
+
+        player.blockPlacements.onServerUpdateReceived(ack.position(), ack.layer());
+        player.compensatedWorld.updateBlock(ack.position(), ack.layer(), ack.runtimeId());
+    }
+
+    public static void applyBlockEntityUpdate(final BoarPlayer player, final BlockEntityUpdateAck ack) {
+        final BoarChunk chunk = player.compensatedWorld.getChunk(ack.position().getX() >> 4, ack.position().getZ() >> 4);
+        if (chunk == null) {
+            return;
+        }
+        final Vector3i pos = ack.position();
+        chunk.blockEntities().removeIf(b -> b.x() == pos.getX() && b.y() == pos.getY() && b.z() == pos.getZ());
+        chunk.blockEntities().add(new BlockEntityInfo(pos.getX(), pos.getY(), pos.getZ(), ack.data()));
     }
 }
