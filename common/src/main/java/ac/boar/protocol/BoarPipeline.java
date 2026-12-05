@@ -1,6 +1,9 @@
 package ac.boar.protocol;
 
 import ac.boar.anticheat.Boar;
+import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
+
+import java.util.Set;
 
 // Where a platform gives Boar each packet between the client and the server.
 public final class BoarPipeline {
@@ -13,6 +16,16 @@ public final class BoarPipeline {
 
     public static void fromServer(BoarPacketContext context) {
         run(context, BoarServerRoutes.get(context.packet().getClass()), false);
+    }
+
+    // The packet types that have a route in Boar, from the client.
+    public static Set<Class<? extends BedrockPacket>> fromClientTypes() {
+        return BoarClientRoutes.types();
+    }
+
+    // The same, to the client.
+    public static Set<Class<? extends BedrockPacket>> fromServerTypes() {
+        return BoarServerRoutes.types();
     }
 
     private static void run(BoarPacketContext context, BoarRoute<?> route, boolean fromClient) {
