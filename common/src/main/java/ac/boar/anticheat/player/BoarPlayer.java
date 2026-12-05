@@ -221,8 +221,8 @@ public final class BoarPlayer extends PlayerData {
     /**
      * Replay a Bedrock packet inbound as if the client had just sent it. Used to forward
      * an attack (or any other inbound packet) that was previously cancelled by a check.
-     * The synthetic packet skips Boar's listener chain on its way downstream, so the
-     * caller is responsible for any prior listener-side processing.
+     * The synthetic packet skips Boar's pipeline on its way downstream, so the
+     * caller is responsible for any prior processing in the pipeline.
      */
     public void injectClientPacket(BedrockPacket packet) {
         if (this.packetInjector == null) {

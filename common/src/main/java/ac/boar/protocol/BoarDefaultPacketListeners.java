@@ -1,9 +1,6 @@
 package ac.boar.protocol;
 
-import ac.boar.anticheat.packets.other.NetworkLatencyPackets;
 import ac.boar.anticheat.packets.other.PacketCheckRunner;
-import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
-import ac.boar.anticheat.packets.server.ServerChunkPackets;
 import ac.boar.protocol.api.PacketListener;
 
 import java.util.Arrays;
@@ -20,12 +17,8 @@ public final class BoarDefaultPacketListeners {
         PacketEvents.getApi().register(listeners());
     }
 
-    // Boar's own listeners, in the order in which they run.
     private static PacketListener[] listeners() {
         return new PacketListener[]{
-                new NetworkLatencyPackets(),
-                new ServerChunkPackets(),
-                new PlayerInventoryPackets(),
                 new PacketCheckRunner()
         };
     }

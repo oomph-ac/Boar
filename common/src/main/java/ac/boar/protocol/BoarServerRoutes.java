@@ -1,24 +1,38 @@
 package ac.boar.protocol;
 
 import ac.boar.anticheat.packets.input.AuthInputPackets;
+import ac.boar.anticheat.packets.other.NetworkLatencyPackets;
 import ac.boar.anticheat.packets.other.PacketCheckRunner;
 import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.packets.player.PlayerEffectPackets;
+import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
 import ac.boar.anticheat.packets.player.PlayerVelocityPackets;
+import ac.boar.anticheat.packets.server.ServerChunkPackets;
 import ac.boar.anticheat.packets.server.ServerDataPackets;
 import ac.boar.anticheat.packets.server.ServerEntityPackets;
 import ac.boar.anticheat.packets.server.ServerRewindPackets;
 import org.cloudburstmc.protocol.bedrock.packet.AddEntityPacket;
 import org.cloudburstmc.protocol.bedrock.packet.AddPlayerPacket;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
+import org.cloudburstmc.protocol.bedrock.packet.BlockEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ChangeDimensionPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ChunkRadiusUpdatedPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ContainerOpenPacket;
+import org.cloudburstmc.protocol.bedrock.packet.CraftingDataPacket;
+import org.cloudburstmc.protocol.bedrock.packet.CreativeContentPacket;
 import org.cloudburstmc.protocol.bedrock.packet.EntityEventPacket;
+import org.cloudburstmc.protocol.bedrock.packet.InventoryContentPacket;
+import org.cloudburstmc.protocol.bedrock.packet.InventorySlotPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ItemStackResponsePacket;
+import org.cloudburstmc.protocol.bedrock.packet.LevelChunkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MobEffectPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MotionPredictionHintsPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MoveEntityAbsolutePacket;
 import org.cloudburstmc.protocol.bedrock.packet.MoveEntityDeltaPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MovePlayerPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MovementEffectPacket;
+import org.cloudburstmc.protocol.bedrock.packet.NetworkStackLatencyPacket;
+import org.cloudburstmc.protocol.bedrock.packet.PlayerHotbarPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
 import org.cloudburstmc.protocol.bedrock.packet.RemoveEntityPacket;
 import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
@@ -27,9 +41,13 @@ import org.cloudburstmc.protocol.bedrock.packet.SetEntityLinkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityMotionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetPlayerGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
+import org.cloudburstmc.protocol.bedrock.packet.SubChunkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateAbilitiesPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
+import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdatePlayerGameTypePacket;
+import org.cloudburstmc.protocol.bedrock.packet.UpdateSubChunkBlocksPacket;
+import org.cloudburstmc.protocol.bedrock.packet.UpdateTradePacket;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -113,6 +131,51 @@ public final class BoarServerRoutes {
                 .always("checks", PacketCheckRunner::toClient);
         server(SetEntityLinkPacket.class)
                 .always("vehicle", VehiclePackets::onLink)
+                .always("checks", PacketCheckRunner::toClient);
+        server(NetworkStackLatencyPacket.class)
+                .always("latency", NetworkLatencyPackets::onPing)
+                .always("checks", PacketCheckRunner::toClient);
+        server(ChunkRadiusUpdatedPacket.class)
+                .always("world", ServerChunkPackets::onChunkRadius)
+                .always("checks", PacketCheckRunner::toClient);
+        server(LevelChunkPacket.class)
+                .always("world", ServerChunkPackets::onLevelChunk)
+                .always("checks", PacketCheckRunner::toClient);
+        server(SubChunkPacket.class)
+                .always("world", ServerChunkPackets::onSubChunk)
+                .always("checks", PacketCheckRunner::toClient);
+        server(UpdateBlockPacket.class)
+                .always("world", ServerChunkPackets::onBlockUpdate)
+                .always("checks", PacketCheckRunner::toClient);
+        server(UpdateSubChunkBlocksPacket.class)
+                .always("world", ServerChunkPackets::onSubChunkBlocks)
+                .always("checks", PacketCheckRunner::toClient);
+        server(BlockEntityDataPacket.class)
+                .always("world", ServerChunkPackets::onBlockEntity)
+                .always("checks", PacketCheckRunner::toClient);
+        server(CreativeContentPacket.class)
+                .always("inventory", PlayerInventoryPackets::onCreativeContent)
+                .always("checks", PacketCheckRunner::toClient);
+        server(CraftingDataPacket.class)
+                .always("inventory", PlayerInventoryPackets::onCraftingData)
+                .always("checks", PacketCheckRunner::toClient);
+        server(ContainerOpenPacket.class)
+                .always("inventory", PlayerInventoryPackets::onContainerOpen)
+                .always("checks", PacketCheckRunner::toClient);
+        server(UpdateTradePacket.class)
+                .always("inventory", PlayerInventoryPackets::onTrade)
+                .always("checks", PacketCheckRunner::toClient);
+        server(InventorySlotPacket.class)
+                .always("inventory", PlayerInventoryPackets::onSlot)
+                .always("checks", PacketCheckRunner::toClient);
+        server(InventoryContentPacket.class)
+                .always("inventory", PlayerInventoryPackets::onContent)
+                .always("checks", PacketCheckRunner::toClient);
+        server(ItemStackResponsePacket.class)
+                .always("inventory", PlayerInventoryPackets::onStackResponse)
+                .always("checks", PacketCheckRunner::toClient);
+        server(PlayerHotbarPacket.class)
+                .always("inventory", PlayerInventoryPackets::onHotbar)
                 .always("checks", PacketCheckRunner::toClient);
     }
 

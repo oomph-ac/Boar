@@ -1,7 +1,6 @@
 package ac.boar.protocol;
 
 import ac.boar.anticheat.player.BoarPlayer;
-import ac.boar.protocol.api.PacketListener;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.MessageToMessageCodec;
@@ -34,8 +33,8 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
     /**
      * Push a synthetic Bedrock packet downstream as if the client had just sent it.
      *
-     * The packet is fired from this handler's context, so it skips the {@link PacketListener}
-     * chain on its way to the next handler. Callers that buffer a packet for replay must
+     * The packet is fired from this handler's context, so it skips {@link BoarPipeline}
+     * on its way to the next handler. Callers that buffer a packet for replay must
      * retain any reference-counted payload before caching — the wrapper built here releases
      * the packet when its own refcount drops to zero.
      */

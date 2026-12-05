@@ -14,8 +14,6 @@ import ac.boar.anticheat.check.impl.inventory.Inventory;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import ac.boar.protocol.BoarPacketContext;
-import ac.boar.protocol.api.CloudburstPacketEvent;
-import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerId;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequest;
@@ -30,7 +28,7 @@ import org.cloudburstmc.protocol.bedrock.packet.*;
 
 import java.util.ArrayList;
 
-public class PlayerInventoryPackets implements PacketListener {
+public class PlayerInventoryPackets {
     public static void onTransaction(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet) {
         final CompensatedInventory inventory = player.compensatedInventory;
         try { // In case I messed up.
@@ -112,28 +110,45 @@ public class PlayerInventoryPackets implements PacketListener {
         }
     }
 
-    @Override
-    public void onPacketSend(final CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
-        final CompensatedInventory inventory = player.compensatedInventory;
+    public static void onCreativeContent(final BoarPlayer player, final BoarPacketContext context, final CreativeContentPacket packet) {
+        player.queueAcknowledgment(new CreativeContentAck(packet.getContents()));
+    }
 
-        switch (event.getPacket()) {
-            case CreativeContentPacket packet -> player.queueAcknowledgment(new CreativeContentAck(packet.getContents()));
-            case CraftingDataPacket packet -> player.queueAcknowledgment(new CraftingDataAck(packet.getCraftingData(), packet.getPotionMixData()));
-            case ContainerOpenPacket packet -> player.queueAcknowledgment(new ContainerOpenAck(packet.getId(), packet.getType(), packet.getBlockPosition(), packet.getUniqueEntityId()));
-            case UpdateTradePacket packet when packet.getPlayerUniqueEntityId() == player.runtimeEntityId && packet.getContainerType() == ContainerType.TRADE -> {
-                player.sendLatencyStack(new UpdateTradeAck((byte) packet.getContainerId(), packet.getContainerType(), packet.getOffers(), packet.getTraderUniqueEntityId()));
-            }
-            case InventorySlotPacket packet -> player.sendLatencyStack(new InventorySlotAck(packet.getContainerId(), packet.getSlot(), packet.getItem(), packet.getStorageItem()));
-            case InventoryContentPacket packet -> player.sendLatencyStack(new InventoryContentAck(packet.getContainerId(), packet.getContents(), packet.getStorageItem()));
-            case ItemStackResponsePacket packet -> player.sendLatencyStack(new ItemStackResponseAck(new ArrayList<>(packet.getEntries())));
-            case PlayerHotbarPacket packet when packet.getContainerId() == inventory.inventoryContainer.getId() && packet.isSelectHotbarSlot() -> {
-                final int slot = packet.getSelectedHotbarSlot();
-                if (slot >= 0 && slot < 9) {
-                    player.sendLatencyStack(new HotbarSlotAck(slot));
-                }
-            }
-            default -> {}
+    public static void onCraftingData(final BoarPlayer player, final BoarPacketContext context, final CraftingDataPacket packet) {
+        player.queueAcknowledgment(new CraftingDataAck(packet.getCraftingData(), packet.getPotionMixData()));
+    }
+
+    public static void onContainerOpen(final BoarPlayer player, final BoarPacketContext context, final ContainerOpenPacket packet) {
+        player.queueAcknowledgment(new ContainerOpenAck(packet.getId(), packet.getType(), packet.getBlockPosition(), packet.getUniqueEntityId()));
+    }
+
+    public static void onTrade(final BoarPlayer player, final BoarPacketContext context, final UpdateTradePacket packet) {
+        if (!(packet.getPlayerUniqueEntityId() == player.runtimeEntityId && packet.getContainerType() == ContainerType.TRADE)) {
+            return;
+        }
+        player.sendLatencyStack(new UpdateTradeAck((byte) packet.getContainerId(), packet.getContainerType(), packet.getOffers(), packet.getTraderUniqueEntityId()));
+    }
+
+    public static void onSlot(final BoarPlayer player, final BoarPacketContext context, final InventorySlotPacket packet) {
+        player.sendLatencyStack(new InventorySlotAck(packet.getContainerId(), packet.getSlot(), packet.getItem(), packet.getStorageItem()));
+    }
+
+    public static void onContent(final BoarPlayer player, final BoarPacketContext context, final InventoryContentPacket packet) {
+        player.sendLatencyStack(new InventoryContentAck(packet.getContainerId(), packet.getContents(), packet.getStorageItem()));
+    }
+
+    public static void onStackResponse(final BoarPlayer player, final BoarPacketContext context, final ItemStackResponsePacket packet) {
+        player.sendLatencyStack(new ItemStackResponseAck(new ArrayList<>(packet.getEntries())));
+    }
+
+    public static void onHotbar(final BoarPlayer player, final BoarPacketContext context, final PlayerHotbarPacket packet) {
+        final CompensatedInventory inventory = player.compensatedInventory;
+        if (!(packet.getContainerId() == inventory.inventoryContainer.getId() && packet.isSelectHotbarSlot())) {
+            return;
+        }
+        final int slot = packet.getSelectedHotbarSlot();
+        if (slot >= 0 && slot < 9) {
+            player.sendLatencyStack(new HotbarSlotAck(slot));
         }
     }
 

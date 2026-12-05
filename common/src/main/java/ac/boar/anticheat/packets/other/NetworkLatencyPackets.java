@@ -2,25 +2,18 @@ package ac.boar.anticheat.packets.other;
 
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.protocol.BoarPacketContext;
-import ac.boar.protocol.api.CloudburstPacketEvent;
-import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.protocol.bedrock.packet.NetworkStackLatencyPacket;
 
 /**
- * As a listener, watches the NetworkStackLatency packets sent to the client. {@link #onAnswer} gives the client's answers
+ * {@link #onPing} gives a NetworkStackLatency packet on its way to the client, and {@link #onAnswer} an answer of the client,
  * to the player's {@link ac.boar.anticheat.ack.BoarAcknowledgmentTransport}, which decides what each one does.
  */
-public class NetworkLatencyPackets implements PacketListener {
+public class NetworkLatencyPackets {
     public final static long LATENCY_MAGNITUDE = 1000000L;
     public final static long PS5_LATENCY_MAGNITUDE = 1000L;
 
-    @Override
-    public void onPacketSend(final CloudburstPacketEvent event) {
-        if (!(event.getPacket() instanceof NetworkStackLatencyPacket packet)) {
-            return;
-        }
-
-        event.getPlayer().getAckTransport().onPingSent(packet.getTimestamp(), !packet.isFromServer());
+    public static void onPing(final BoarPlayer player, final BoarPacketContext context, final NetworkStackLatencyPacket packet) {
+        player.getAckTransport().onPingSent(packet.getTimestamp(), !packet.isFromServer());
         packet.setFromServer(true);
     }
 

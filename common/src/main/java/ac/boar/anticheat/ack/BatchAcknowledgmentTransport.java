@@ -41,7 +41,7 @@ public class BatchAcknowledgmentTransport implements BoarBatchedAcknowledgmentTr
         // BoarBatchAcknowledger.flush appends NSL_batch, leaving the keepalive mid-batch.
         this.player.getConnection().getChannel().flush();
 
-        // fromServer=false marks this NSL as Boar's own for the NetworkLatencyPackets listener observation - the listener flips it to true before it leaves the wire.
+        // fromServer=false marks this NSL as Boar's own for NetworkLatencyPackets.onPing, which flips it to true before it leaves the wire.
         final NetworkStackLatencyPacket packet = new NetworkStackLatencyPacket();
         packet.setTimestamp(nextId());
         packet.setFromServer(false);
