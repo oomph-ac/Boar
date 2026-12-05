@@ -3,6 +3,7 @@ package ac.boar.anticheat.packets.player;
 import ac.boar.anticheat.ack.types.MobEffectAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.effect.Effect;
+import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.protocol.BoarPacketContext;
@@ -23,6 +24,32 @@ public class PlayerEffectPackets {
                 player.sendLatencyStack(new MobEffectAck(effect, packet.getEvent(), packet.getAmplifier(), packet.getDuration(), horse,
                         player.acceptedInputCount, player.acceptedInputEpoch));
             }
+        }
+    }
+
+    public static void applyMobEffect(final BoarPlayer player, final MobEffectAck ack) {
+        if (ack.horse() != null) {
+            // The ACK holds the exact horse that was sent. A new entity may have reused its runtime ID, so compare the cached actor by identity.
+            // The effect is always jump boost: PlayerEffectPackets only makes a horse effect ack for it.
+            if (player.compensatedWorld.getEntity(ack.horse().getRuntimeId()) == ack.horse()) {
+                if (ack.event() == MobEffectPacket.Event.ADD || ack.event() == MobEffectPacket.Event.MODIFY) {
+                    ack.horse().getHorseJumpEffect().update(ack.amplifier(), ack.duration(),
+                            ack.sentInputEpoch() == player.acceptedInputEpoch ? ack.sentInput() : -1, player.acceptedInputCount);
+                } else if (ack.event() == MobEffectPacket.Event.REMOVE) {
+                    ack.horse().getHorseJumpEffect().remove();
+                }
+            }
+            return;
+        }
+        if (ack.event() == MobEffectPacket.Event.ADD || ack.event() == MobEffectPacket.Event.MODIFY) {
+            if (ack.effect().equals(Effect.SPEED) || ack.effect().equals(Effect.SLOWNESS)) {
+                player.clientNeedsMovementSpeedAttributeUpdate = true;
+            }
+            final int raw = ack.duration();
+            final int duration = raw < 0 || raw == Integer.MAX_VALUE ? Integer.MAX_VALUE : raw + 1;
+            player.getActiveEffects().put(ack.effect(), new StatusEffect(ack.effect(), ack.amplifier(), duration));
+        } else if (ack.event() == MobEffectPacket.Event.REMOVE) {
+            player.getActiveEffects().remove(ack.effect());
         }
     }
 }

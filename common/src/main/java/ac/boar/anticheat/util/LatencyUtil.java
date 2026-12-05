@@ -29,7 +29,7 @@ public final class LatencyUtil {
     // Users: the FollowerMove/Motion handlers stamp FollowerHistory with them (the best-guess vehicle pose for rider seats and boat control).
     // The early guess only feeds FollowerHistory's timing copies (stationary death-exit check).
     // FollowerEnvelope uses the send time and the reply time as bounds. The one exception: a new FollowerHistory starts its envelope
-    // at estimatedHandleNs (handleFollowerMove in BoarDefaultAcknowledgments).
+    // at estimatedHandleNs (applyFollowerMove in ServerEntityPackets).
     //
     // Model (we only see our own times: sends, input arrivals, reply arrivals; never the client's clock):
     // - Base stamp: max(list sent, last input).

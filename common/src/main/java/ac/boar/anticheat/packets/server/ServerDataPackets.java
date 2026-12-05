@@ -9,14 +9,19 @@ import ac.boar.anticheat.ack.types.SeatOffsetAck;
 import ac.boar.anticheat.ack.types.UpdateAbilitiesAck;
 import ac.boar.anticheat.ack.types.UpdateAttributesAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.VehicleData;
+import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.util.DimensionUtil;
 import ac.boar.anticheat.util.VanillaOffsetUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.validator.blockbreak.ServerBreakBlockValidator;
 import ac.boar.protocol.BoarPacketContext;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
+import org.cloudburstmc.protocol.bedrock.data.AbilityLayer;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
 import org.cloudburstmc.protocol.bedrock.data.AuthoritativeMovementMode;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
@@ -34,6 +39,10 @@ import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdatePlayerGameTypePacket;
 
 import java.util.*;
+
+import static ac.boar.anticheat.packets.other.VehiclePackets.updateDriver;
+import static ac.boar.anticheat.packets.server.ServerEntityPackets.authorizeFollowerDeath;
+import static ac.boar.anticheat.packets.server.ServerEntityPackets.authorizeHorseDeath;
 
 public class ServerDataPackets {
     public static void onStartGame(final BoarPlayer player, final BoarPacketContext context, final StartGamePacket start) {
@@ -244,6 +253,157 @@ public class ServerDataPackets {
                 data.getDefaultMinimum(), data.getDefaultMaximum(), boundedBase,
                 modifiers
         );
+    }
+
+    public static void applySeatOffset(final BoarPlayer player, final SeatOffsetAck ack) {
+        player.seatOffset = ack.seatOffset();
+    }
+
+    public static void applyEntityMetadata(final BoarPlayer player, final EntityMetadataAck ack) {
+        final EntityCache cache = player.compensatedWorld.getEntity(ack.runtimeEntityId());
+        if (cache != null) {
+            final var flags = ack.metadata().getFlags();
+            final VehicleData vehicle = player.vehicleData;
+            // After a local landing, only an incoming flag word that contains Standing can set it again.
+            if (vehicle != null && vehicle.type == VehicleType.HORSE && vehicle.matchesMountedEntity(cache) && flags != null
+                    && flags.containsKey(EntityFlag.STANDING)) {
+                vehicle.horseStanding = flags.get(EntityFlag.STANDING);
+            }
+            cache.setMetadata(ack.metadata());
+            cache.getHorseGround().controlTransition();
+            updateDriver(player, cache);
+        }
+    }
+
+    public static void applyEntityAttributes(final BoarPlayer player, final EntityAttributesAck ack) {
+        final EntityCache cache = player.compensatedWorld.getEntity(ack.entity().getRuntimeId());
+        // ack.entity() is never null: ServerDataPackets only builds this ack for a tracked entity. So this also rejects a null cache.
+        if (cache != ack.entity()) {
+            return;
+        }
+        cache.setAttributes(ack.attributes());
+        for (final AttributeData attribute : ack.attributes()) {
+            if (!"minecraft:health".equals(attribute.getName())) {
+                continue;
+            }
+            final VehicleData vehicle = player.vehicleData;
+            if (attribute.getValue() <= 0) {
+                authorizeHorseDeath(player, cache, "health");
+                authorizeFollowerDeath(player, cache, "health");
+                continue;
+            }
+            if (attribute.getValue() > 0 && vehicle != null && vehicle.isHorseDeathExitMount(player, cache) && vehicle.horseDeathAuthorized) {
+                vehicle.horseDeathAuthorized = false;
+                vehicle.logHorseDeath(player, "decline reason=revived decided=" + vehicle.horseDeathDecided);
+            }
+            // Match by actor only, like the authorization we cancel. The saddle state at this ack must not keep an old authorization alive.
+            if (attribute.getValue() > 0 && vehicle != null && vehicle.followerDeathAuthorized && cache == vehicle.mountedEntity) {
+                vehicle.followerDeathAuthorized = false;
+                vehicle.followerDeathDeadline = Long.MIN_VALUE;
+                vehicle.followerDeathPosition = null;
+                vehicle.followerDeathPositionChanged = false;
+                vehicle.invalidateMatchedClaim(player.tick);
+                vehicle.logFollowerDeath(player, "decline reason=revived");
+            }
+        }
+    }
+
+    public static void applyGameType(final BoarPlayer player, final GameTypeAck ack) {
+        player.gameType = ack.gameType();
+    }
+
+    public static void applyUpdateAbilities(final BoarPlayer player, final UpdateAbilitiesAck ack) {
+        player.abilities.clear();
+        for (AbilityLayer layer : ack.layers()) {
+            player.abilities.addAll(layer.getAbilityValues());
+        }
+        player.getFlagTracker().setFlying(player.abilities.contains(Ability.FLYING) || player.abilities.contains(Ability.MAY_FLY) && player.getFlagTracker().isFlying());
+    }
+
+    public static void applyPlayerMetadata(final BoarPlayer player, final PlayerMetadataAck ack) {
+        if (Boar.getConfig().debugMode()) {
+            player.getMovementTrace().log("metadata apply before: ack=" + System.identityHashCode(ack)
+                    + " playerTick=" + player.tick + " sentTick=" + ack.sentTick()
+                    + " swimming=" + ack.swimming() + " flags=" + ack.flags()
+                    + " current=" + player.getFlagTracker().cloneFlags());
+        }
+        if (ack.flags() != null) {
+            if (ack.flags().contains(EntityFlag.USING_ITEM)) {
+                player.getItemUseTracker().onServerUsingAcked(ack.sentTick());
+            }
+            player.getFlagTracker().set(player, ack.flags(), ack.sentTick());
+        }
+        if (ack.swimming() != null) {
+            player.getFlagTracker().set(EntityFlag.SWIMMING, ack.swimming());
+        }
+        if (Boar.getConfig().debugMode()) {
+            player.getMovementTrace().log("metadata apply after: ack=" + System.identityHashCode(ack) + " playerTick=" + player.tick + " current=" + player.getFlagTracker().cloneFlags());
+        }
+
+        if (ack.width() != null) {
+            player.setDimensions(EntityDimensions.fixed(ack.width(), player.dimensions.height()).withEyeHeight(player.dimensions.eyeHeight()));
+            player.setBoundingBox(player.position);
+        }
+
+        if (ack.height() != null) {
+            float eyeHeight = 1.62F;
+            if (Math.abs(ack.height() - 0.2F) <= 1.0E-3) {
+                eyeHeight = 0.2F;
+            } else if (Math.abs(ack.height() - 0.6F) <= 1.0E-3) {
+                eyeHeight = 0.4F;
+            } else if (Math.abs(ack.height() - 1.5F) <= 1.0E-3) {
+                eyeHeight = 1.27F;
+            }
+            player.setDimensions(EntityDimensions.fixed(player.dimensions.width(), ack.height()).withEyeHeight(eyeHeight));
+            player.setBoundingBox(player.position);
+        }
+
+        if (ack.scale() != null) {
+            player.setDimensions(player.dimensions.hardScaled(ack.scale()));
+        }
+
+        if (ack.bedPosition() != null) {
+            player.bedPosition = ack.bedPosition().equals(Vector3i.ZERO) ? null : ack.bedPosition();
+        }
+
+        if (ack.flags() != null && !ack.flags().contains(EntityFlag.SLEEPING)) {
+            player.bedPosition = null;
+        }
+    }
+
+    public static void applyUpdateAttributes(final BoarPlayer player, final UpdateAttributesAck ack) {
+        if (player.vehicleData != null) {
+            return;
+        }
+
+        for (final AttributeData data : ack.attributes()) {
+            if (data.getName().equals("minecraft:movement")) {
+                player.clientNeedsMovementSpeedAttributeUpdate = false;
+            }
+            if (data.getName().equals("minecraft:player.hunger")) {
+                player.hunger = data.getValue();
+            }
+
+            final AttributeInstance attribute = player.attributes.get(data.getName());
+            if (attribute == null) {
+                continue;
+            }
+
+            // MCBE: `BaseAttributeMap::updateAttribute` replaces the modifiers before reconciling the packet's current value and applying its bounds.
+            attribute.clearModifiers();
+            attribute.setBaseValue(data.getDefaultValue());
+            for (AttributeModifierData mod : data.getModifiers()) {
+                attribute.addTemporaryModifier(mod);
+            }
+
+            attribute.setValue(data.getValue(), data.getMinimum(), data.getMaximum());
+
+            if (Boar.getConfig().debugMode() && data.getName().equals("minecraft:movement")) {
+                Boar.debug(player.getSession().name() + ": [speed-debug] tick=" + player.tick + " speed ack applied value=" + data.getValue()
+                        + " base=" + data.getDefaultValue() + " boarSpeed=" + player.getSpeed()
+                        + " boarSprinting=" + player.getFlagTracker().has(EntityFlag.SPRINTING), Boar.DebugMessage.INFO);
+            }
+        }
     }
 
 }

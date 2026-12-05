@@ -1,6 +1,8 @@
 package ac.boar.anticheat.ack.types;
 
 import ac.boar.anticheat.ack.Acknowledgment;
+import ac.boar.anticheat.packets.input.AuthInputPackets;
+import ac.boar.anticheat.player.BoarPlayer;
 import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 
 /**
@@ -8,4 +10,8 @@ import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
  * SERVER_READY marks it as alive again.
  */
 public record RespawnStateAck(RespawnPacket.State state) implements Acknowledgment {
+    @Override
+    public void apply(BoarPlayer player) {
+        AuthInputPackets.applyRespawnState(player, this);
+    }
 }

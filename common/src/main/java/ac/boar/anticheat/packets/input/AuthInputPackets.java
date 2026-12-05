@@ -383,7 +383,7 @@ public class AuthInputPackets extends TeleportHandler {
      * Where the client puts itself when it leaves a vehicle on its own, after it sent InteractPacket LEAVE_VEHICLE (pendingLeave).
      * The client does not wait for the server: ExitVehicleSystemImpl::_tickExitVehicle (0x10519c508) runs for every vehicle without the
      * server-only dismount flag (DoesServerAuthOnlyDismountFlagComponent, actor flag 123). Its next input has no IN_CLIENT_PREDICTED_IN_VEHICLE
-     * and is on foot. If the server refuses the leave, it sends the link again, which is a new mount (handleVehicleSet).
+     * and is on foot. If the server refuses the leave, it sends the link again, which is a new mount (applyVehicleSet).
      * <p>
      * Modeled: only the first candidate of the leave exit pattern (VehicleUtils::testPosFollowingEjectPattern). For a still vehicle
      * (horizontal move squared at most 9.801e-05) the directions are (-1,0,0) and (0,0,-1). The first try is (0,0,-1), no vertical offset.
@@ -615,5 +615,31 @@ public class AuthInputPackets extends TeleportHandler {
                     + packet.getRuntimeEntityId() + " pos=" + packet.getPosition() + " tick=" + player.tick, Boar.DebugMessage.WARNING);
             player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), true, TeleportData.Source.RESPAWN));
         }
+    }
+
+    public static void applyDimensionSwitch(final BoarPlayer player, final DimensionSwitchAck ack) {
+        if (player.vehicleData != null) {
+            player.vehicleData.invalidateMatchedClaim(player.tick + 1);
+        }
+        player.pendingDimensionSwitches = Math.max(0, player.pendingDimensionSwitches - 1);
+        if (player.compensatedWorld.getDimension() != ack.dimension()) {
+            player.currentLoadingScreen = ack.loadingScreenId();
+            player.inLoadingScreen = true;
+            player.loadingScreenStartMs = System.currentTimeMillis();
+        }
+        player.compensatedWorld.clearChunks();
+        player.compensatedWorld.setDimension(ack.dimension());
+        player.blockPlacements.clearPlacements();
+        player.getFlagTracker().clear();
+        player.getFlagTracker().flying(false);
+    }
+
+    public static void applyRespawnState(final BoarPlayer player, final RespawnStateAck ack) {
+        if (player.vehicleData != null) {
+            player.vehicleData.invalidateMatchedClaim(player.tick + 1);
+            player.vehicleData.boatTakeover = null;
+        }
+        // SERVER_SEARCHING is sent on death. SERVER_READY is sent once the client asked to respawn.
+        player.dead = ack.state() == RespawnPacket.State.SERVER_SEARCHING;
     }
 }

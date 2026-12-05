@@ -1,6 +1,5 @@
 package ac.boar.anticheat;
 
-import ac.boar.anticheat.ack.BoarAcknowledgmentRegistry;
 import ac.boar.anticheat.alert.AlertFaultListener;
 import ac.boar.anticheat.alert.AlertManager;
 import ac.boar.anticheat.alert.AlertViolationListener;
@@ -40,7 +39,6 @@ public class Boar {
     private AlertManager alertManager;
 
     private final BoarCheckRegistry checkRegistry = new BoarCheckRegistry();
-    private final BoarAcknowledgmentRegistry acknowledgmentRegistry = new BoarAcknowledgmentRegistry();
     private final BoarViolationRegistry violationRegistry = new BoarViolationRegistry();
     private final BoarFaultRegistry faultRegistry = new BoarFaultRegistry();
     private final BoarPacketHookRegistry packetHookRegistry = new BoarPacketHookRegistry();

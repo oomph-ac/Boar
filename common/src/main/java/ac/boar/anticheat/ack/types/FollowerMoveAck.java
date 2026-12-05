@@ -2,6 +2,8 @@ package ac.boar.anticheat.ack.types;
 
 import ac.boar.anticheat.ack.Acknowledgment;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.packets.server.ServerEntityPackets;
+import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
 
 // A vehicle position for the follower history, in wire coordinates, with the time it was sent.
@@ -27,5 +29,10 @@ public record FollowerMoveAck(
     // The entity when it is a boat, else null. The vehicle type comes from the entity's fixed definition.
     public EntityCache boat() {
         return this.entity.getVehicleType() == VehicleType.BOAT ? this.entity : null;
+    }
+
+    @Override
+    public void apply(BoarPlayer player) {
+        ServerEntityPackets.applyFollowerMove(player, this);
     }
 }

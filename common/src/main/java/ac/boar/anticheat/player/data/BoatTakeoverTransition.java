@@ -33,7 +33,7 @@ public final class BoatTakeoverTransition {
     }
 
     // No check that player.vehicleData is the armed ride. Each arm() result is stored on the ride it was armed for
-    // (BoarDefaultAcknowledgments: attachLateVehicle, updateDriver, handleVehicleSet). Both callers reach this object
+    // (ServerEntityPackets.attachLateVehicle, VehiclePackets.updateDriver, VehiclePackets.applyVehicleSet). Both callers reach this object
     // through player.vehicleData.boatTakeover (EntityCache.captureBoatControlStartPose, UncertainRunner.boatTakeoverStart).
     // A mark after tryUse changes nothing: tryUse returns false once spent.
     public void markHistoryStart(final BoarPlayer player, final EntityCache entity, final FollowerHistory history) {

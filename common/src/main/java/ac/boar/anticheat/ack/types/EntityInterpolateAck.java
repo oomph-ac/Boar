@@ -2,6 +2,8 @@ package ac.boar.anticheat.ack.types;
 
 import ac.boar.anticheat.ack.Acknowledgment;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.packets.server.ServerEntityPackets;
+import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
 
 public record EntityInterpolateAck(
@@ -36,5 +38,10 @@ public record EntityInterpolateAck(
 
     public boolean ordinaryActorMove() {
         return this.fromMoveActorPacket && !this.teleport && !this.forceMoveLocal;
+    }
+
+    @Override
+    public void apply(BoarPlayer player) {
+        ServerEntityPackets.applyEntityInterpolate(player, this);
     }
 }

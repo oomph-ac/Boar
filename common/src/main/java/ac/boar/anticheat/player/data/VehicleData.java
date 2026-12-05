@@ -27,7 +27,7 @@ public class VehicleData {
     // The physics outcome (horsePhysicsOutcome) is our committed physics result for the input. The claim is kept only if it matches it.
     // Both are a TickPosition: player.tick, the input frame and a position.
     // TickPosition and FrozenCamelExitPose do not copy the ride, its actor or its IDs. Each lives in a private field of the ride that made it,
-    // only for that ride's actor (isMountedEntity). Those ride fields are written once (BoarDefaultAcknowledgments.handleVehicleSet makes a new
+    // only for that ride's actor (isMountedEntity). Those ride fields are written once (VehiclePackets.applyVehicleSet makes a new
     // VehicleData per ride, and attachLateVehicle only fills a null mountedEntity), so a copy would always equal them.
     private record TickPosition(long tick, long frame, float x, float y, float z) {}
 
@@ -71,7 +71,7 @@ public class VehicleData {
 
     public VehicleType type = VehicleType.OTHER;
     // True when the player is the rider in the controlling seat (EntityCache.isControlledBy). No link type is read.
-    // Set at the mount (handleVehicleSet, attachLateVehicle), then by the passenger-link and metadata acks (BoarDefaultAcknowledgments.updateDriver).
+    // Set at the mount (applyVehicleSet, attachLateVehicle), then by the passenger-link and metadata acks (VehiclePackets.updateDriver).
     public boolean driver;
     public BoatTakeoverTransition boatTakeover;
 
@@ -202,7 +202,7 @@ public class VehicleData {
     }
 
     // Call with the first death snapshot (firstAck), or with a later accepted input (acceptMatchedClaim). A repeated ack cannot fix missing or old data.
-    // entity is always this.mountedEntity and never null. The first ack (BoarDefaultAcknowledgments.authorizeFollowerDeath) passes an actor
+    // entity is always this.mountedEntity and never null. The first ack (ServerEntityPackets.authorizeFollowerDeath) passes an actor
     // that passed isFollowerDeathExitMount (isMountedEntity). acceptMatchedClaim passes this.mountedEntity, only while followerDeathAuthorized
     // is set, which needs that same check first. mountedEntity never changes once set.
     public void freezeFollowerDeathClaim(final BoarPlayer player, final EntityCache entity, final boolean firstAck) {
@@ -226,7 +226,7 @@ public class VehicleData {
                 : "camel frozen exit pose=no reason=" + reason);
     }
 
-    // Reached only from BoarDefaultAcknowledgments.authorizeFollowerDeath, after isFollowerDeathExitMount passed for this ride (player.vehicleData) and entity.
+    // Reached only from ServerEntityPackets.authorizeFollowerDeath, after isFollowerDeathExitMount passed for this ride (player.vehicleData) and entity.
     private String freezeStationaryCamelExitCandidate(final BoarPlayer player, final EntityCache entity) {
         if (player.tick <= this.matchedClaimBlockedUntilTick) {
             return "matched-claim-blocked";
@@ -330,7 +330,7 @@ public class VehicleData {
     // At decision time, only a server-driven ride counts. A donkey or mule the client still simulates (saddle kept) is not this exit.
     // No followerDeathDecided check: the only caller (AuthInputPackets.followerDeathExitStart) runs only while followerDeathAuthorized is set.
     // The two are never both set: every write that sets followerDeathDecided clears followerDeathAuthorized,
-    // and BoarDefaultAcknowledgments.authorizeFollowerDeath returns once decided.
+    // and ServerEntityPackets.authorizeFollowerDeath returns once decided.
     public boolean canEndFollowerDeath(final BoarPlayer player, final EntityCache entity) {
         return isFollowerDeathExitMount(player, entity) && !VehicleTicker.clientSimulates(player, this) && this.ticks > 0;
     }

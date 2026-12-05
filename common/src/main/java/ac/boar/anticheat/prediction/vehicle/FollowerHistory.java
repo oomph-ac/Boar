@@ -449,8 +449,8 @@ public final class FollowerHistory {
     // The ride ended this tick. The normal entity interpolation already took a step before we saw that control changed.
     // Keep the pose from before that step (for collision) and any steps left, until the history can pick a pair.
     // Only called on a boat whose history is locally predicted (BoarPlayer.tickRemoteFollowerHistory). So there are no timing copies:
-    // resetForLocalControl cleared them, and the follower acks add nothing to a locally predicted boat (BoarDefaultAcknowledgments.handleFollowerMove
-    // and handleFollowerMotion).
+    // resetForLocalControl cleared them, and the follower acks add nothing to a locally predicted boat (ServerEntityPackets.applyFollowerMove
+    // and applyFollowerMotion).
     public void resumeRemoteTick(final long nowNs, final long nowLowerNs, final long tick, final ActorPose before, final ActorPose after,
             final ActorPose pendingTarget, final int pendingSteps) {
         // The envelope reads only x, y, z of before. The control-end entry gets the same byte-rounded yaw as ours (addControlEndEntry).

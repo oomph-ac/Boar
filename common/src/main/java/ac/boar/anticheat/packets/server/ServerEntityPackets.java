@@ -10,21 +10,32 @@ import ac.boar.anticheat.ack.types.FollowerMoveAck;
 import ac.boar.anticheat.ack.types.PassengerLinkAck;
 import ac.boar.anticheat.ack.types.VehicleMotionAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
+import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.EntityMovementFlags;
+import ac.boar.anticheat.util.LatencyUtil;
+import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.entity.EntityTypes;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.math.vector.Vector3f;
+import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityEventType;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.*;
 
+import java.util.OptionalInt;
 import java.util.Set;
+
+import static ac.boar.anticheat.packets.other.VehiclePackets.endRide;
 
 public class ServerEntityPackets {
     public void onEntityEvent(final BoarPlayer player, final BoarPacketContext context, final EntityEventPacket packet) {
@@ -307,6 +318,268 @@ public class ServerEntityPackets {
         entity.setServerPosition(newPos);
         player.queueAcknowledgment(new EntityInterpolateAck(entity, posX, posY, posZ, pitch, yaw, headYaw, lerp, false, fromMoveActorPacket, teleport,
                 forceMoveLocal, forceCompletion, onGround));
+    }
+
+    static void authorizeHorseDeath(final BoarPlayer player, final EntityCache entity, final String source) {
+        final VehicleData vehicle = player.vehicleData;
+        if (vehicle == null || !vehicle.isHorseDeathExitMount(player, entity)) {
+            return;
+        }
+        if (!vehicle.canEndHorseDeath(player, entity)) {
+            vehicle.logHorseDeath(player, "decline source=" + source + " reason=ride-authority seen=" + vehicle.horseDeathInputSeen
+                    + " predicted=" + vehicle.inputClaimsClientPrediction + " decided=" + vehicle.horseDeathDecided);
+            return;
+        }
+        vehicle.horseDeathAuthorized = true;
+        vehicle.logHorseDeath(player, "authorize source=" + source);
+    }
+
+    static void authorizeFollowerDeath(final BoarPlayer player, final EntityCache entity, final String source) {
+        final VehicleData vehicle = player.vehicleData;
+        if (vehicle == null || !vehicle.isFollowerDeathExitMount(player, entity)) {
+            return;
+        }
+        if (vehicle.followerDeathDecided) {
+            vehicle.logFollowerDeath(player, "decline source=" + source + " reason=decided");
+            return;
+        }
+        if (vehicle.followerDeathDeadline == Long.MIN_VALUE) {
+            vehicle.followerDeathDeadline = player.tick + VehicleData.FOLLOWER_DEATH_EXIT_INPUTS;
+            vehicle.followerDeathPosition = entity.getAcknowledgedPositionTarget();
+            vehicle.freezeFollowerDeathClaim(player, entity, true);
+        }
+        vehicle.followerDeathAuthorized = true;
+        vehicle.logFollowerDeath(player, "authorize source=" + source);
+    }
+
+    public static void applyEntityDeath(final BoarPlayer player, final EntityDeathAck ack) {
+        authorizeHorseDeath(player, ack.entity(), "event-3");
+        authorizeFollowerDeath(player, ack.entity(), "event-3");
+    }
+
+    public static void applyAddEntity(final BoarPlayer player, final AddEntityAck ack) {
+        // ack.entity() is never null: ServerEntityPackets.handleEntityAdd returns before it sends this ack when addToCache gives null.
+        ack.entity().getHorseImmobility().acceptSpawn();
+        player.compensatedWorld.promoteEntity(ack.entity());
+        attachLateVehicle(player, ack.entity());
+    }
+
+    // A ride can start before Boar has its vehicle. VehiclePackets only sends the link ack for an actor it tracks, so the actor is missing
+    // at that ack only when its removal was acked first. applyVehicleSet then makes a ride with no vehicle (type OTHER, no driver).
+    // When a new actor with the same runtime and unique IDs arrives, fill in the vehicle, type and driver, and restart the vehicle
+    // simulation like a new mount.
+    // The only caller (applyAddEntity) passes the non-null actor that promoteEntity just made visible under its own runtime ID.
+    private static void attachLateVehicle(final BoarPlayer player, final EntityCache entity) {
+        final VehicleData ride = player.vehicleData;
+        if (ride == null || ride.mountedEntity != null || entity.getRuntimeId() != ride.vehicleRuntimeId || entity.getUniqueId() != ride.vehicleUniqueId) {
+            return;
+        }
+        ride.mountedEntity = entity;
+        ride.lastKnownEntity = entity;
+        ride.type = entity.getVehicleType();
+        ride.driver = entity.isControlledBy(player.uniqueEntityId);
+        ride.needsVehicleRestart = true;
+        ride.boatTakeover = BoatTakeoverTransition.arm(player, ride, entity);
+        final String line = "ride: vehicle arrived after the mount, attached type=" + ride.type + " driver=" + ride.driver
+                + " runtime=" + entity.getRuntimeId();
+        player.getMovementTrace().log(line);
+        Boar.debug(player.getSession().name() + ": [movement-debug] " + line, Boar.DebugMessage.INFO);
+    }
+
+    public static void applyEntityRemove(final BoarPlayer player, final EntityRemoveAck ack) {
+        final VehicleData vehicle = player.vehicleData;
+        if (ack.entity() != null && vehicle != null && vehicle.vehicleUniqueId == ack.uniqueEntityId()
+                && player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId) == ack.entity()) {
+            player.horseJumpInput.invalidate();
+            // Decide the exit before endRide. It reads the ride and the seat.
+            final RemovedVehicleExit exit = removedVehicleExit(player, vehicle, ack.entity());
+            // A removal ends the ride like a link removal, so apply the dismount teleport the same way as in applyVehicleClear.
+            final boolean teleported = endRide(player, vehicle, ack.lastTeleport());
+            if (exit != null && !teleported) {
+                player.setPos(exit.feet());
+                // Store the client's float, like AuthInputPackets.leaveRide.
+                player.nativeOriginY = exit.actorY();
+                player.getMovementTrace().log("ride: vehicle removed, exit at the rider's body point feet=" + exit.feet() + " actorY=" + exit.actorY());
+            }
+        }
+        player.compensatedWorld.removeEntity(ack.uniqueEntityId(), ack.entity());
+    }
+
+    // The rider's exit pose after the server removed the ridden vehicle: feet position and the actor (eye) Y the client stores.
+    private record RemovedVehicleExit(Vec3 feet, float actorY) {}
+
+    /**
+     * Where the client puts the rider when the server removes the vehicle under it, or null when we cannot tell.
+     * Client: ExitVehicleSystemImpl::_tickExitVehicle, for a vehicle with ActorIsBeingDestroyedFlagComponent. Without
+     * ExitFromPassengerFlagComponent it uses VehicleUtils::testPosFollowingLegacyActorPattern: it tries the vehicle's cell
+     * plus (0,0,0), (0,1,0), (0,2,0). A try fails when VehicleUtils::calculateBlockFloorHeight finds no floor.
+     * When all tries fail, the rider goes to its Body attach point (GetAttachPositionUtility::getAttachPosition),
+     * plus its height offset, plus 0.001 on Y.
+     */
+    private static RemovedVehicleExit removedVehicleExit(final BoarPlayer player, final VehicleData vehicle, final EntityCache entity) {
+        final var current = entity.getCurrent();
+        if (current == null || vehicle.ticks == 0 || VehicleTicker.clientSimulates(player, vehicle)
+                || entity.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT) || current.getPos().distanceTo(current.getPrevPos()) != 0) {
+            return null;
+        }
+        final float y = current.getPos().y + entity.getYOffset();
+        final int cellX = (int) ((float) (int) current.getPos().x + 0.5F), cellY = (int) y, cellZ = (int) ((float) (int) current.getPos().z + 0.5F);
+        for (int dy = -1; dy <= 2; dy++) {
+            if (!knownAir(player, cellX, cellY + dy, cellZ)) {
+                return null;
+            }
+        }
+        final float riderOffset = player.getPlayerYOffset();
+        final float bodyY = player.nativeOriginY - riderOffset + player.dimensions.height() * 0.5F;
+        final float actorY = riderOffset + bodyY + 0.001F;
+        return new RemovedVehicleExit(new Vec3(player.position.x, actorY - riderOffset, player.position.z), actorY);
+    }
+
+    private static boolean knownAir(final BoarPlayer player, final int x, final int y, final int z) {
+        for (int layer = 0; layer <= 1; layer++) {
+            final OptionalInt raw = player.compensatedWorld.getKnownMappedRawBlockAt(x, y, z, layer);
+            if (raw.isEmpty() || !BoarBlockState.create(player.fromRawBlockId(raw.getAsInt()), Vector3i.from(x, y, z), layer).isAir()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // An ordinary move (not a teleport or forced move) of this boat while the player is its first passenger.
+    // Also true after an earlier ack in the same list ended that ride (afterRideClearedInList, set by LatencyUtil for the boat at the list start).
+    private static boolean ordinaryMoveOfPlayerBoat(final BoarPlayer player, final VehicleData vehicle, final EntityCache entity,
+            final boolean ordinaryActorMove, final EntityCache boat, final boolean afterRideClearedInList) {
+        return ordinaryActorMove && boat == entity && (afterRideClearedInList || VehicleData.isFirstPassengerOfBoat(player, vehicle, entity));
+    }
+
+    public static void applyEntityInterpolate(final BoarPlayer player, final EntityInterpolateAck ack) {
+        final EntityCache entity = player.compensatedWorld.getEntity(ack.entity().getRuntimeId());
+        if (entity != null && (ack.boat() == null || ack.boat() == entity)) {
+            final VehicleData vehicle = player.vehicleData;
+            if (ack.teleport() && vehicle != null && vehicle.mountedEntity == entity) {
+                vehicle.boatTakeover = null;
+            }
+            final boolean playerBoatMove = ordinaryMoveOfPlayerBoat(player, vehicle, entity, ack.ordinaryActorMove(), ack.boat(), ack.afterRideClearedInList());
+            boolean lerp = ack.lerp();
+            Float posX = ack.posX(), posY = ack.posY(), posZ = ack.posZ();
+            if (ack.fromMoveActorPacket()) {
+                // Fill in axes the packet left out, using the last acknowledged position. Do this even if an old lerp target survived a snap.
+                final Vec3 destination = entity.getAcknowledgedPositionTarget();
+                if (posX != null) {
+                    destination.x = posX;
+                }
+                if (posY != null) {
+                    destination.y = posY;
+                }
+                if (posZ != null) {
+                    destination.z = posZ;
+                }
+                posX = destination.x;
+                posY = destination.y;
+                posZ = destination.z;
+                // Standard non-player actors have a predicted movement component, so they skip the client's snap fallback.
+                final boolean playerActor = entity.getType() != null && entity.getType().is(EntityTypes.PLAYER);
+                lerp = !playerActor || ack.lerp() && !(ack.teleport() && entity.getCurrent().getPos().squaredDistanceTo(destination) >= .25F);
+                // Not handled yet: player differences that depend on chunks. For now, ack.lerp keeps the choice made when the packet was sent.
+            }
+            // The client keeps the last server packet to decode deltas (changes from the last position).
+            // But it ignores ordinary moves while it controls the boat itself.
+            entity.interpolate(posX, posY, posZ, lerp, !playerBoatMove);
+            if (vehicle != null && vehicle.followerDeathAuthorized && entity == vehicle.mountedEntity && vehicle.followerDeathPosition != null
+                    && vehicle.followerDeathPosition.distanceTo(entity.getAcknowledgedPositionTarget()) != 0) {
+                // Keep this set, even if another position packet moves the actor back to the death position in the same batch.
+                vehicle.followerDeathPositionChanged = true;
+            }
+            // These fields keep the server rotation the client acknowledged. The rotation of the driven actor lives in VehicleData.
+            entity.applyRotation(ack.pitch(), ack.yaw(), ack.headYaw());
+            if (ack.fromMoveActorPacket() && ack.horse() == entity && vehicle != null && vehicle.matchesForcedHorseEntity(entity)) {
+                if (ack.forceCompletion()) {
+                    vehicle.horseForcedCompletionSeen = true;
+                    vehicle.horseForcedMove = null;
+                    player.getMovementTrace().log("horse forced move: declined force-completion for this ride");
+                } else if (ack.forceMoveLocal() && !ack.teleport()) {
+                    vehicle.horseForcedMove = null;
+                    player.getMovementTrace().log("horse forced move: declined non-teleport local move");
+                } else if (ack.teleport()) {
+                    if (vehicle.horseForcedCompletionSeen || vehicle.ticks <= 0 || !VehicleTicker.clientSimulates(player, vehicle)
+                            || !entity.hasFirstPlayerPassenger(player.uniqueEntityId)) {
+                        vehicle.horseForcedMove = null;
+                        player.getMovementTrace().log("horse forced move: declined control, mount phase or completion");
+                    } else {
+                        vehicle.horseForcedMove = new VehicleData.HorseForcedMove(entity.getAcknowledgedPositionTarget().clone(), entity.getYaw(),
+                                ack.onGround());
+                    }
+                }
+            }
+            if (!playerBoatMove && ack.boat() == entity && lerp && entity.isLocallySimulatedBoat()) {
+                // A direct replacement sets position and rotation together.
+                // This old boat path does not copy the client's force-completion queued-target branch.
+                entity.setPendingServerAngles(new EntityCache.ServerAngles(entity.getPitch(), entity.getYaw(), entity.getHeadYaw()));
+            }
+            // The server's ground flag for the ack's own horse, still cached under its runtime ID. A teleport or force move sets it directly.
+            if (ack.fromMoveActorPacket() && ack.horse() == entity) {
+                entity.getHorseGround().serverMove(ack.onGround(), ack.teleport() || ack.forceMoveLocal());
+            }
+        }
+    }
+
+    // A server move of a vehicle the server drives. It feeds FollowerHistory (the best guess) and FollowerEnvelope (the set limit).
+    // The history stamp is estimatedHandleNs, our guess of when the client handled the packet: max(list sent, last input),
+    // moved later toward the reply in replies-alone mode (see LatencyUtil).
+    // acknowledgmentReplyNs (when the latency reply reached us) only goes to FollowerEnvelope, as the upper bound of the stamp.
+    public static void applyFollowerMove(final BoarPlayer player, final FollowerMoveAck ack) {
+        final EntityCache cache = player.compensatedWorld.getEntity(ack.entity().getRuntimeId());
+        if (cache == null || ack.boat() != null && ack.boat() != cache) {
+            return;
+        }
+
+        final VehicleData vehicle = player.vehicleData;
+        if (ordinaryMoveOfPlayerBoat(player, vehicle, cache, ack.ordinaryActorMove(), ack.boat(), ack.afterRideClearedInList())) {
+            return;
+        }
+
+        cache.setActorOnGround(ack.onGround());
+
+        final LatencyUtil latency = player.getLatencyUtil();
+        final long now = latency.estimatedHandleNs();
+        if (cache.getFollowerHistory() == null) {
+            cache.setFollowerHistory(new FollowerHistory(now, ack.x(), ack.y(), ack.z(), ack.pitch(), ack.yaw(), player.followerArrivalClock));
+        }
+        if (ack.addedActor()) {
+            cache.setActorPitch(ack.pitch());
+            cache.setActorYaw(ack.yaw());
+            cache.setActorHeadYaw(ack.headYaw());
+        }
+        // The client's "predicted" bit stays set until its first tick without control. Moves in that gap use the ordinary lerp.
+        if (cache.getVehicleType() == VehicleType.BOAT && cache.getFollowerHistory().isLocallyPredicted()) {
+            cache.setPendingServerAngles(new EntityCache.ServerAngles(ack.pitch(), ack.yaw(), ack.headYaw()));
+            return;
+        }
+        cache.getFollowerHistory().addMove(now, latency.estimatedEarlyHandleNs(), latency.acknowledgmentGroup(), ack.sentNs(), latency.acknowledgmentReplyNs(),
+                ack.x(), ack.y(), ack.z(), ack.pitch(), ack.yaw(), ack.onGround(), ack.addedActor());
+    }
+
+    public static void applyFollowerMotion(final BoarPlayer player, final FollowerMotionAck ack) {
+        final EntityCache cache = player.compensatedWorld.getEntity(ack.entity().getRuntimeId());
+        // ack.entity() is never null (ServerEntityPackets only builds this ack for a non-null entity), so this also rejects a null cache.
+        if (cache != ack.entity() || cache.getFollowerHistory() == null || cache.getFollowerHistory().isLocallyPredicted()) {
+            return;
+        }
+
+        final LatencyUtil latency = player.getLatencyUtil();
+        final long now = latency.estimatedHandleNs();
+        cache.getFollowerHistory().addMotion(now, latency.estimatedEarlyHandleNs(), latency.acknowledgmentGroup(), ack.sentNs(), latency.acknowledgmentReplyNs(),
+                ack.onGround());
+    }
+
+    public static void applyVehicleMotion(final BoarPlayer player, final VehicleMotionAck ack) {
+        if (player.compensatedWorld.getEntity(ack.entity().getRuntimeId()) == ack.entity()) {
+            ack.entity().setAcknowledgedMotion(ack.motion().clone());
+            ack.entity().setAcknowledgedMotionTick(player.tick);
+            if (ack.entity().getVehicleType() == VehicleType.BOAT && MathUtil.finite(ack.motion())) {
+                ack.entity().setBoatVelocity(ack.motion().clone());
+            }
+        }
     }
 
 }

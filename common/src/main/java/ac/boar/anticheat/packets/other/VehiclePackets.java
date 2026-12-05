@@ -1,12 +1,16 @@
 package ac.boar.anticheat.packets.other;
 
+import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.types.PassengerLinkAck;
 import ac.boar.anticheat.ack.types.VehicleClearAck;
 import ac.boar.anticheat.ack.types.VehicleSetAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.teleport.data.TeleportData;
+import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.InteractPacket;
@@ -94,5 +98,152 @@ public class VehiclePackets {
         }
 
         player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, player.tick, System.nanoTime()));
+    }
+
+    // Ends the ride and applies its dismount teleport, if there is one. Without it, the position stays in the seat's coordinates.
+    // Callers reset the jump input first. Each caller has its own rule for that.
+    // Returns true when it applied a dismount teleport.
+    public static boolean endRide(final BoarPlayer player, final VehicleData vehicle, final TeleportData lastTeleport) {
+        player.vehicleData = null;
+        // While riding, player.velocity was the controlled vehicle's velocity. The rider has its own frozen velocity.
+        player.velocity = Vec3.ZERO.clone();
+        // While riding, setPos does not move the box (PlayerData.setPos), so it is still where the ride started. Move it to the position,
+        // and drop the cached block at the old position, like setPos does. A dismount teleport below moves both again.
+        player.setBoundingBox(player.position);
+        player.inBlockState = null;
+
+        // A teleport accepted while riding only counts if it is the one the server sent right before the dismount.
+        final TeleportData accepted = player.getTeleportUtil().takeAcceptedTeleport();
+        final TeleportData candidate = accepted != null ? accepted : vehicle.parkedTeleport;
+        if (candidate != null && candidate == lastTeleport) {
+            player.getTeleportUtil().apply(candidate);
+            return true;
+        }
+        return false;
+    }
+
+    public static void applyPassengerLink(final BoarPlayer player, final PassengerLinkAck ack) {
+        final EntityCache cache = player.compensatedWorld.getEntity(ack.vehicleRuntimeId());
+        if (cache == null) {
+            return;
+        }
+
+        if (ack.remove()) {
+            cache.removePassenger(ack.riderUniqueId());
+        } else {
+            final boolean newRider = cache.addPassenger(ack.riderUniqueId(), ack.riderIsPlayer());
+            if (newRider && cache.getVehicleType() == VehicleType.BOAT && Float.isFinite(ack.angularVelocity())) {
+                cache.setBoatAngularVelocity(ack.angularVelocity());
+                // The client also gives the boat it drives this angular velocity when another rider gets on.
+                // In-game testing showed the driver's next turn step was this tick's torque on a zero angular velocity, not the old turn speed.
+                // Only tested for a rider getting on.
+                final VehicleData ride = player.vehicleData;
+                if (ride != null && ride.vehicleRuntimeId == cache.getRuntimeId() && ride.driver && ride.type == VehicleType.BOAT
+                        && ack.riderUniqueId() != player.uniqueEntityId) {
+                    ride.yawVelocity = ack.angularVelocity();
+                }
+            }
+        }
+
+        cache.getHorseGround().controlTransition();
+        // A back seat rider moves to the front when the rider in front leaves, without a new link.
+        updateDriver(player, cache);
+    }
+
+    public static void updateDriver(BoarPlayer player, EntityCache cache) {
+        final VehicleData vehicle = player.vehicleData;
+        if (vehicle == null || vehicle.vehicleRuntimeId != cache.getRuntimeId()) {
+            return;
+        }
+
+        final boolean driver = cache.isControlledBy(player.uniqueEntityId);
+        if (driver != vehicle.driver) {
+            // If the player left on their own, the client already reset the rider state, and the link removal only confirms it.
+            // Only a seat change we did not expect clears the saved jump input.
+            if (!vehicle.pendingLeave || driver) {
+                player.horseJumpInput.invalidate();
+            }
+            vehicle.invalidateHorseJump();
+            vehicle.driver = driver;
+            vehicle.boatTakeover = BoatTakeoverTransition.arm(player, vehicle, cache);
+            vehicle.invalidateHorseStand();
+            final boolean boatDriver = driver && vehicle.type == VehicleType.BOAT;
+            vehicle.awaitingBoatFormatInput = boatDriver;
+            if (boatDriver) {
+                // Use ACK order, not input ticks, to tell the old passenger teleport from one accepted after the player became driver.
+                // An input may not have parked it yet.
+                final TeleportData accepted = player.getTeleportUtil().takeAcceptedTeleport();
+                if (accepted != null) {
+                    vehicle.parkedTeleport = accepted;
+                }
+                vehicle.preDriverSwitchTeleport = vehicle.parkedTeleport;
+            }
+            vehicle.armDriverSwitchTick(vehicle.awaitingBoatFormatInput);
+            vehicle.boatActorState = null;
+            vehicle.riderCoordinates = false;
+            // The client switches between steering the vehicle and following it: start the other way like a mount.
+            vehicle.ticks = 0;
+            vehicle.stillTicks = 0;
+            // The tick counter starts again, so state that is kept across ticks of the old way must go too.
+            vehicle.horseJumping = false;
+            vehicle.serverMotionActive = false;
+        }
+    }
+
+    public static void applyVehicleClear(final BoarPlayer player, final VehicleClearAck ack) {
+        final VehicleData vehicle = player.vehicleData;
+        // We already ended this ride when the client left with the dismount teleport.
+        if (vehicle == null) {
+            return;
+        }
+        vehicle.invalidateJumpInputUnlessLeaving(player);
+        endRide(player, vehicle, ack.lastTeleport());
+    }
+
+    public static void applyVehicleSet(final BoarPlayer player, final VehicleSetAck ack) {
+        final EntityCache cache = player.compensatedWorld.getEntity(ack.vehicleRuntimeId());
+        // This acknowledged link replaces the older static seat (staticSeat). Clear it even if the vehicle is not in the cache.
+        // Otherwise the static seat stays active while this link starts a ride for a player who was not seated.
+        player.staticSeat = null;
+        final VehicleData current = player.vehicleData;
+        // A repeat link to the same actor does not restart the ride. A change in passenger order updates control elsewhere.
+        if (current != null && current.vehicleRuntimeId == ack.vehicleRuntimeId() && current.vehicleUniqueId == ack.vehicleUniqueId() && cache != null
+                && current.mountedEntity == cache) {
+            // The server sent this link after it got our leave request, so it refused the leave.
+            // A link sent before the request says nothing about the leave.
+            if (current.pendingLeave && ack.sentNs() - current.pendingLeaveNs > 0) {
+                current.pendingLeave = false;
+                cache.getHorseGround().remount();
+                Boar.debug(player.getSession().name() + ": [movement-debug] ride: leave refused, the server linked the same vehicle again runtime="
+                        + ack.vehicleRuntimeId(), Boar.DebugMessage.INFO);
+            }
+            return;
+        }
+
+        if (current != null) {
+            player.horseJumpInput.invalidate();
+        }
+        if (cache != null) {
+            // After a local exit (AuthInputPackets.localExitStart) a refusal link starts a new ride here, like the client's own new mount.
+            cache.getHorseGround().remount();
+        }
+        final VehicleData data = new VehicleData();
+        data.vehicleRuntimeId = ack.vehicleRuntimeId();
+        data.vehicleUniqueId = ack.vehicleUniqueId();
+        data.mountedEntity = cache;
+        data.mountTick = ack.sentTick();
+
+        if (cache != null) {
+            data.type = cache.getVehicleType();
+            data.driver = cache.isControlledBy(player.uniqueEntityId);
+            data.lastKnownEntity = cache;
+        } else {
+            // The vehicle's removal was acked before this link. Filled in if an actor with the same IDs arrives (attachLateVehicle).
+            Boar.debug(player.getSession().name() + ": [movement-debug] ride: mounted after the vehicle's removal was acked, runtime="
+                    + ack.vehicleRuntimeId(), Boar.DebugMessage.INFO);
+        }
+
+        player.vehicleData = data;
+        data.boatTakeover = BoatTakeoverTransition.arm(player, data, cache);
     }
 }

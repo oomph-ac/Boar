@@ -158,14 +158,14 @@ public final class FollowerEnvelope {
     }
 
     // addMove and addMotion never run while locally predicted. Only FollowerHistory.addMove/addMotion call them, and the acks skip those for a
-    // locally predicted history (BoarDefaultAcknowledgments.handleFollowerMove and handleFollowerMotion).
+    // locally predicted history (ServerEntityPackets.applyFollowerMove and applyFollowerMotion).
     // Only boats are reset (BoarPlayer.tickFollowerHistories, BoatTicker.mountActor).
     public void addMove(final long sentNs, final long replyNs, final float x, final float y, final float z, final float yaw, final boolean onGround) {
         this.addEntry(sentNs, replyNs, x, y, z, yaw, true, onGround, true);
     }
 
     // A motion entry (SetActorMotion and the like) copies the newest move's position and does not change the move period.
-    // latestMove is never null here. The history is made on a move ack, which then adds that move (BoarDefaultAcknowledgments.handleFollowerMove).
+    // latestMove is never null here. The history is made on a move ack, which then adds that move (ServerEntityPackets.applyFollowerMove).
     // Only reset clears latestMove, and while the history is locally predicted the motion ack adds nothing. That ends only in resumeRemoteTick,
     // which adds the control-end entry as a move first.
     public void addMotion(final long sentNs, final long replyNs, final boolean onGround) {

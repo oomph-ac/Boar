@@ -3,6 +3,8 @@ package ac.boar.anticheat.packets.player;
 import ac.boar.anticheat.ack.types.GlideBoostAck;
 import ac.boar.anticheat.ack.types.VelocityAck;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.engine.data.Vector;
+import ac.boar.anticheat.prediction.engine.data.VectorType;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.protocol.bedrock.data.MovementEffectType;
@@ -25,5 +27,17 @@ public class PlayerVelocityPackets {
         // Well anyway.... if you just send a valid tick id or send an invalid id it works fine :D
         packet.setTick(Integer.MIN_VALUE);
         player.sendLatencyStack(new GlideBoostAck(packet.getDuration()));
+    }
+
+    public static void applyVelocity(final BoarPlayer player, final VelocityAck ack) {
+        player.certainVelocity = new Vector(VectorType.VELOCITY, ack.motion());
+    }
+
+    public static void applyGlideBoost(final BoarPlayer player, final GlideBoostAck ack) {
+        if (player.glideBoostTicks == 0 && ack.duration() == 0 || ack.duration() == Integer.MAX_VALUE) {
+            player.glideBoostTicks = 1;
+            return;
+        }
+        player.glideBoostTicks = Math.max(1, ack.duration() / 2);
     }
 }

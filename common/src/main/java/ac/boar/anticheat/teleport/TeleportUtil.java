@@ -110,7 +110,7 @@ public class TeleportUtil {
 
     public void apply(TeleportData data) {
         // No ride here, so no matched claim to clear. accept calls this only when there is no ride.
-        // The other callers end the ride (player.vehicleData = null) first: the LEFT path in AuthInputPackets and BoarDefaultAcknowledgments.endRide.
+        // The other callers end the ride (player.vehicleData = null) first: the LEFT path in AuthInputPackets and VehiclePackets.endRide.
         this.acceptedTeleport = data;
         player.onGround = data.isOnGround();
         if (data.getSource() == TeleportData.Source.MOVE_PLAYER_NORMAL) {
@@ -378,5 +378,14 @@ public class TeleportUtil {
 
         player.correctionAttributesPacket = packet;
         this.player.getConnection().sendPacket(packet);
+    }
+
+    public static void applyTeleportAccept(BoarPlayer player, TeleportAcceptAck ack) {
+        player.getTeleportUtil().accept(ack.data(), ack.generation());
+    }
+
+    public static void applyMovementCorrection(BoarPlayer player, MovementCorrectionAck ack) {
+        player.getTeleportUtil().removePendingCorrection();
+        player.getTeleportUtil().markCorrected();
     }
 }
