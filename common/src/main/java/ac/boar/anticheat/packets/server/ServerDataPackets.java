@@ -17,8 +17,6 @@ import ac.boar.anticheat.util.VanillaOffsetUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.validator.blockbreak.ServerBreakBlockValidator;
 import ac.boar.protocol.BoarPacketContext;
-import ac.boar.protocol.api.CloudburstPacketEvent;
-import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
 import org.cloudburstmc.protocol.bedrock.data.AuthoritativeMovementMode;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
@@ -37,46 +35,53 @@ import org.cloudburstmc.protocol.bedrock.packet.UpdatePlayerGameTypePacket;
 
 import java.util.*;
 
-public class ServerDataPackets implements PacketListener {
-    @Override
-    public void onPacketSend(final CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
+public class ServerDataPackets {
+    public static void onStartGame(final BoarPlayer player, final BoarPacketContext context, final StartGamePacket start) {
+        player.runtimeEntityId = start.getRuntimeEntityId();
+        player.uniqueEntityId = start.getUniqueEntityId();
+        player.sneakingEyeHeightReduction = VanillaOffsetUtil.sneakingEyeHeightReduction(start.getVanillaVersion());
 
-        switch (event.getPacket()) {
-            case StartGamePacket start -> {
-                player.runtimeEntityId = start.getRuntimeEntityId();
-                player.uniqueEntityId = start.getUniqueEntityId();
-                player.sneakingEyeHeightReduction = VanillaOffsetUtil.sneakingEyeHeightReduction(start.getVanillaVersion());
+        final Vec3 wirePosition = new Vec3(start.getPlayerPosition());
+        final Vec3 playerPosition = wirePosition.down(player.getYOffset());
+        player.compensatedWorld.clearChunks();
+        player.compensatedWorld.setDimension(DimensionUtil.dimensionFromId(start.getDimensionId()));
+        player.setPos(playerPosition, false);
+        player.prevPosition = playerPosition.clone();
+        player.unvalidatedPosition = playerPosition.clone();
+        player.unvalidatedNativeOriginY = player.nativeOriginY;
+        player.prevUnvalidatedPosition = playerPosition.clone();
+        player.velocity = Vec3.ZERO.clone();
+        player.lastTickFinalVelocity = Vec3.ZERO.clone();
+        player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
+        player.insideUnloadedChunk = true;
+        player.getTeleportUtil().reset(wirePosition);
+        player.currentLoadingScreen = null;
+        player.inLoadingScreen = true;
+        player.loadingScreenStartMs = System.currentTimeMillis();
 
-                final Vec3 wirePosition = new Vec3(start.getPlayerPosition());
-                final Vec3 playerPosition = wirePosition.down(player.getYOffset());
-                player.compensatedWorld.clearChunks();
-                player.compensatedWorld.setDimension(DimensionUtil.dimensionFromId(start.getDimensionId()));
-                player.setPos(playerPosition, false);
-                player.prevPosition = playerPosition.clone();
-                player.unvalidatedPosition = playerPosition.clone();
-                player.unvalidatedNativeOriginY = player.nativeOriginY;
-                player.prevUnvalidatedPosition = playerPosition.clone();
-                player.velocity = Vec3.ZERO.clone();
-                player.lastTickFinalVelocity = Vec3.ZERO.clone();
-                player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
-                player.insideUnloadedChunk = true;
-                player.getTeleportUtil().reset(wirePosition);
-                player.currentLoadingScreen = null;
-                player.inLoadingScreen = true;
-                player.loadingScreenStartMs = System.currentTimeMillis();
+        start.setAuthoritativeMovementMode(AuthoritativeMovementMode.SERVER_WITH_REWIND);
+        start.setRewindHistorySize(Boar.getConfig().rewindHistory());
+        player.serverBreakBlockValidator = (ServerBreakBlockValidator) player.getCheckHolder().get(ServerBreakBlockValidator.class);
 
-                start.setAuthoritativeMovementMode(AuthoritativeMovementMode.SERVER_WITH_REWIND);
-                start.setRewindHistorySize(Boar.getConfig().rewindHistory());
-                player.serverBreakBlockValidator = (ServerBreakBlockValidator) player.getCheckHolder().get(ServerBreakBlockValidator.class);
+        player.sendLatencyStack(new GameTypeAck(start.getPlayerGameType()));
+    }
 
-                player.sendLatencyStack(new GameTypeAck(start.getPlayerGameType()));
-            }
-            case SetPlayerGameTypePacket packet -> player.sendLatencyStack(new GameTypeAck(GameType.from(packet.getGamemode())));
-            case UpdatePlayerGameTypePacket packet when packet.getEntityId() == player.runtimeEntityId -> player.sendLatencyStack(new GameTypeAck(packet.getGameType()));
-            case UpdateAbilitiesPacket packet when packet.getUniqueEntityId() == player.runtimeEntityId -> player.queueAcknowledgment(new UpdateAbilitiesAck(packet.getAbilityLayers()));
-            default -> {}
+    public static void onSetGameType(final BoarPlayer player, final BoarPacketContext context, final SetPlayerGameTypePacket packet) {
+        player.sendLatencyStack(new GameTypeAck(GameType.from(packet.getGamemode())));
+    }
+
+    public static void onUpdateGameType(final BoarPlayer player, final BoarPacketContext context, final UpdatePlayerGameTypePacket packet) {
+        if (packet.getEntityId() != player.runtimeEntityId) {
+            return;
         }
+        player.sendLatencyStack(new GameTypeAck(packet.getGameType()));
+    }
+
+    public static void onAbilities(final BoarPlayer player, final BoarPacketContext context, final UpdateAbilitiesPacket packet) {
+        if (packet.getUniqueEntityId() != player.runtimeEntityId) {
+            return;
+        }
+        player.queueAcknowledgment(new UpdateAbilitiesAck(packet.getAbilityLayers()));
     }
 
     public static void onEntityData(final BoarPlayer player, final BoarPacketContext context, final SetEntityDataPacket packet) {
@@ -186,40 +191,6 @@ public class ServerDataPackets implements PacketListener {
         }
         player.sendLatencyStack(new UpdateAttributesAck(packet.getAttributes()));
     }
-
-    /* @Override
-    public void onPacketReceived(final CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
-        if (event.getPacket() instanceof MovementPredictionSyncPacket packet) {
-            if (packet.getUniqueEntityId() != player.runtimeEntityId) {
-                return;
-            }
-
-            if (packet.getSpeed() != player.getSpeed()) {
-                player.getEntity().refreshAttributesToSelf();
-                // Boar.getInstance().getAlertManager().alert("Speed doesn't match!");
-            }
-
-            player.getFlagTracker().set(EntityFlag.SNEAKING, packet.getFlags().contains(EntityFlag.SNEAKING));
-            player.getFlagTracker().set(EntityFlag.SWIMMING, packet.getFlags().contains(EntityFlag.SWIMMING) && player.touchingWater);
-            player.getFlagTracker().set(EntityFlag.SPRINTING, packet.getFlags().contains(EntityFlag.SPRINTING));
-
-            boolean using = packet.getFlags().contains(EntityFlag.USING_ITEM);
-            final boolean staleStop = !using && player.getItemUseTracker().getDirtyUsing() == ItemUseTracker.DirtyUsing.INVENTORY_TRANSACTION;
-            if (!staleStop) {
-                if (!using) {
-                    // This is a shit solution to prevent player to do no slow using this packet but ehhhh
-                    // We wouldn't have to do this if we're handling eating properly
-                    player.getEntity().releaseItem();
-                }
-
-                player.getFlagTracker().set(EntityFlag.USING_ITEM, using);
-            }
-
-            final ContainerCache cache = player.compensatedInventory.armorContainer;
-            player.getFlagTracker().set(EntityFlag.GLIDING, BoarItemStack.of(player.getSession(), cache.get(1).getData()).is(Items.ELYTRA) && packet.getFlags().contains(EntityFlag.GLIDING));
-        }
-    } */
 
     public static AttributeData stripModifiers(AttributeData data) {
         if (data.getName().equals("minecraft:movement") || data.getName().equals("minecraft:underwater_movement") || data.getName().equals("minecraft:lava_movement")) {

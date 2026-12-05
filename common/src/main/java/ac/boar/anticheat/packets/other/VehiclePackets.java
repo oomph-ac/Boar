@@ -8,14 +8,12 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.protocol.BoarPacketContext;
-import ac.boar.protocol.api.CloudburstPacketEvent;
-import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.InteractPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityLinkPacket;
 
-public class VehiclePackets implements PacketListener {
+public class VehiclePackets {
     public static void onInteract(final BoarPlayer player, final BoarPacketContext context, final InteractPacket packet) {
         if (packet.getAction() == InteractPacket.Action.LEAVE_VEHICLE) {
             if (player.staticSeat != null) {
@@ -40,64 +38,59 @@ public class VehiclePackets implements PacketListener {
         }
     }
 
-    @Override
-    public void onPacketSend(CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
-        // A link can name a player whose entity is not spawned yet. The player list tells us it is a player.
-        if (event.getPacket() instanceof PlayerListPacket packet) {
-            for (final PlayerListPacket.Entry entry : packet.getEntries()) {
-                if (packet.getAction() == PlayerListPacket.Action.ADD) {
-                    player.listedPlayers.put(entry.getUuid(), entry.getEntityId());
-                } else {
-                    player.listedPlayers.remove(entry.getUuid());
-                }
+    // A link can name a player whose entity is not spawned yet. The player list tells us it is a player.
+    public static void onPlayerList(final BoarPlayer player, final BoarPacketContext context, final PlayerListPacket packet) {
+        for (final PlayerListPacket.Entry entry : packet.getEntries()) {
+            if (packet.getAction() == PlayerListPacket.Action.ADD) {
+                player.listedPlayers.put(entry.getUuid(), entry.getEntityId());
+            } else {
+                player.listedPlayers.remove(entry.getUuid());
             }
+        }
+    }
+
+    public static void onLink(final BoarPlayer player, final BoarPacketContext context, final SetEntityLinkPacket packet) {
+        final EntityLinkData link = packet.getEntityLink();
+        if (link == null) {
+            return;
+        }
+        if (player.staticSeatTracker.link(player, link)) {
             return;
         }
 
-        if (event.getPacket() instanceof SetEntityLinkPacket packet) {
-            final EntityLinkData link = packet.getEntityLink();
-            if (link == null) {
-                return;
-            }
-            if (player.staticSeatTracker.link(player, link)) {
-                return;
-            }
+        // Both ids in the link are unique ids.
+        long vehicleUniqueId = link.getFrom();
+        long riderUniqueId = link.getTo();
 
-            // Both ids in the link are unique ids.
-            long vehicleUniqueId = link.getFrom();
-            long riderUniqueId = link.getTo();
-
-            final EntityCache cache = player.compensatedWorld.getTrackedEntityByUniqueId(vehicleUniqueId);
-            // Every link, ours or not, changes the passenger order, which decides who steers.
-            if (cache != null) {
-                player.queueAcknowledgment(new PassengerLinkAck(cache.getRuntimeId(), riderUniqueId, player.isPlayerEntity(riderUniqueId),
-                        link.getType() == EntityLinkData.Type.REMOVE, link.getVehicleAngularVelocity()));
-            }
-
-            // We handle this separately.
-            if (riderUniqueId != player.uniqueEntityId) {
-                final EntityCache riderCache = player.compensatedWorld.getTrackedEntityByUniqueId(riderUniqueId);
-                if (riderCache != null) {
-                    riderCache.setInVehicle(link.getType() != EntityLinkData.Type.REMOVE);
-                }
-
-                return;
-            }
-
-            if (cache == null) {
-                // Likely won't happen, but why not!
-                return;
-            }
-
-            if (link.getType() == EntityLinkData.Type.REMOVE) {
-                // A dismount teleport, if any, was sent during this ride, before the link was removed.
-                final VehicleData vehicle = player.vehicleData;
-                player.queueAcknowledgment(new VehicleClearAck(vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick)));
-                return;
-            }
-
-            player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, player.tick, System.nanoTime()));
+        final EntityCache cache = player.compensatedWorld.getTrackedEntityByUniqueId(vehicleUniqueId);
+        // Every link, ours or not, changes the passenger order, which decides who steers.
+        if (cache != null) {
+            player.queueAcknowledgment(new PassengerLinkAck(cache.getRuntimeId(), riderUniqueId, player.isPlayerEntity(riderUniqueId),
+                    link.getType() == EntityLinkData.Type.REMOVE, link.getVehicleAngularVelocity()));
         }
+
+        // We handle this separately.
+        if (riderUniqueId != player.uniqueEntityId) {
+            final EntityCache riderCache = player.compensatedWorld.getTrackedEntityByUniqueId(riderUniqueId);
+            if (riderCache != null) {
+                riderCache.setInVehicle(link.getType() != EntityLinkData.Type.REMOVE);
+            }
+
+            return;
+        }
+
+        if (cache == null) {
+            // Likely won't happen, but why not!
+            return;
+        }
+
+        if (link.getType() == EntityLinkData.Type.REMOVE) {
+            // A dismount teleport, if any, was sent during this ride, before the link was removed.
+            final VehicleData vehicle = player.vehicleData;
+            player.queueAcknowledgment(new VehicleClearAck(vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick)));
+            return;
+        }
+
+        player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, player.tick, System.nanoTime()));
     }
 }

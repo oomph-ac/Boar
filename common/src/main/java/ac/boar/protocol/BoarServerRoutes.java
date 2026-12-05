@@ -2,20 +2,34 @@ package ac.boar.protocol;
 
 import ac.boar.anticheat.packets.input.AuthInputPackets;
 import ac.boar.anticheat.packets.other.PacketCheckRunner;
+import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.packets.player.PlayerEffectPackets;
 import ac.boar.anticheat.packets.player.PlayerVelocityPackets;
 import ac.boar.anticheat.packets.server.ServerDataPackets;
 import ac.boar.anticheat.packets.server.ServerEntityPackets;
 import ac.boar.anticheat.packets.server.ServerRewindPackets;
+import org.cloudburstmc.protocol.bedrock.packet.AddEntityPacket;
+import org.cloudburstmc.protocol.bedrock.packet.AddPlayerPacket;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ChangeDimensionPacket;
+import org.cloudburstmc.protocol.bedrock.packet.EntityEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MobEffectPacket;
+import org.cloudburstmc.protocol.bedrock.packet.MotionPredictionHintsPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MoveEntityAbsolutePacket;
 import org.cloudburstmc.protocol.bedrock.packet.MoveEntityDeltaPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MovePlayerPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MovementEffectPacket;
+import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
+import org.cloudburstmc.protocol.bedrock.packet.RemoveEntityPacket;
+import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
+import org.cloudburstmc.protocol.bedrock.packet.SetEntityLinkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityMotionPacket;
+import org.cloudburstmc.protocol.bedrock.packet.SetPlayerGameTypePacket;
+import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
+import org.cloudburstmc.protocol.bedrock.packet.UpdateAbilitiesPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
+import org.cloudburstmc.protocol.bedrock.packet.UpdatePlayerGameTypePacket;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -60,6 +74,45 @@ public final class BoarServerRoutes {
                 .always("checks", PacketCheckRunner::toClient);
         server(MovementEffectPacket.class)
                 .always("glide boost", PlayerVelocityPackets::onMovementEffect)
+                .always("checks", PacketCheckRunner::toClient);
+        server(StartGamePacket.class)
+                .always("start game", ServerDataPackets::onStartGame)
+                .always("checks", PacketCheckRunner::toClient);
+        server(SetPlayerGameTypePacket.class)
+                .always("game type", ServerDataPackets::onSetGameType)
+                .always("checks", PacketCheckRunner::toClient);
+        server(UpdatePlayerGameTypePacket.class)
+                .always("game type", ServerDataPackets::onUpdateGameType)
+                .always("checks", PacketCheckRunner::toClient);
+        server(UpdateAbilitiesPacket.class)
+                .always("abilities", ServerDataPackets::onAbilities)
+                .always("checks", PacketCheckRunner::toClient);
+        server(ChangeDimensionPacket.class)
+                .always("checks", PacketCheckRunner::toClient)
+                .always("dimension", AuthInputPackets::onChangeDimension);
+        server(RespawnPacket.class)
+                .always("checks", PacketCheckRunner::toClient)
+                .always("respawn", AuthInputPackets::onRespawn);
+        server(EntityEventPacket.class)
+                .always("entities", entities::onEntityEvent)
+                .always("checks", PacketCheckRunner::toClient);
+        server(RemoveEntityPacket.class)
+                .always("entities", entities::onRemove)
+                .always("checks", PacketCheckRunner::toClient);
+        server(AddEntityPacket.class)
+                .always("entities", entities::onAdd)
+                .always("checks", PacketCheckRunner::toClient);
+        server(AddPlayerPacket.class)
+                .always("entities", entities::onAddPlayer)
+                .always("checks", PacketCheckRunner::toClient);
+        server(MotionPredictionHintsPacket.class)
+                .always("entities", entities::onMotionHints)
+                .always("checks", PacketCheckRunner::toClient);
+        server(PlayerListPacket.class)
+                .always("vehicle", VehiclePackets::onPlayerList)
+                .always("checks", PacketCheckRunner::toClient);
+        server(SetEntityLinkPacket.class)
+                .always("vehicle", VehiclePackets::onLink)
                 .always("checks", PacketCheckRunner::toClient);
     }
 

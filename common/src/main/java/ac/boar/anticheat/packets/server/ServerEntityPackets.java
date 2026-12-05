@@ -18,8 +18,6 @@ import ac.boar.anticheat.util.EntityMovementFlags;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.entity.EntityTypes;
 import ac.boar.protocol.BoarPacketContext;
-import ac.boar.protocol.api.CloudburstPacketEvent;
-import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityEventType;
@@ -28,72 +26,72 @@ import org.cloudburstmc.protocol.bedrock.packet.*;
 
 import java.util.Set;
 
-public class ServerEntityPackets implements PacketListener {
-    @Override
-    public void onPacketSend(final CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
-        switch (event.getPacket()) {
-            case EntityEventPacket packet when packet.getType() == EntityEventType.DEATH -> {
-                final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
-                if (entity != null) {
-                    player.queueAcknowledgment(new EntityDeathAck(entity));
-                }
-            }
-            case RemoveEntityPacket packet -> {
-                player.staticSeatTracker.remove(player, packet.getUniqueEntityId());
-                final EntityCache entity = player.compensatedWorld.getTrackedEntityByUniqueId(packet.getUniqueEntityId());
-                if (entity != null) {
-                    entity.setRemovalSent(true);
-                }
-                // Removing the ridden actor ends the ride, the same as a REMOVE link in VehiclePackets.
-                // A dismount teleport, if any, was sent during this ride, before the removal.
-                final VehicleData vehicle = player.vehicleData;
-                final TeleportData lastTeleport = vehicle != null && vehicle.vehicleUniqueId == packet.getUniqueEntityId()
-                        ? player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick)
-                        : null;
-                player.sendLatencyStack(new EntityRemoveAck(packet.getUniqueEntityId(), entity, lastTeleport));
-            }
-            case AddEntityPacket packet -> {
-                player.staticSeatTracker.spawn(player, packet);
-                warnIfNoDefinition(player, packet.getRuntimeEntityId(), packet.getIdentifier());
-                final EntityCache entity = this.handleEntityAdd(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(),
-                        packet.getMetadata(), packet.getRotation().getX(), packet.getRotation().getY(), packet.getHeadRotation());
-                // Only the actor this packet made. An older actor under the same runtime ID must not get this packet's data.
-                if (entity != null) {
-                    entity.setAttributes(packet.getAttributes());
-                    if (packet.getMotion() != null) {
-                        player.queueAcknowledgment(new VehicleMotionAck(entity, new Vec3(packet.getMotion())));
-                    }
-                    // Riders can come with the spawn of the vehicle instead of separate links.
-                    for (final EntityLinkData link : packet.getEntityLinks()) {
-                        if (link.getFrom() == packet.getUniqueEntityId() && link.getType() != EntityLinkData.Type.REMOVE) {
-                            player.queueAcknowledgment(new PassengerLinkAck(entity.getRuntimeId(), link.getTo(), player.isPlayerEntity(link.getTo()), false,
-                                    link.getVehicleAngularVelocity()));
-                        }
-                    }
+public class ServerEntityPackets {
+    public void onEntityEvent(final BoarPlayer player, final BoarPacketContext context, final EntityEventPacket packet) {
+        if (packet.getType() != EntityEventType.DEATH) {
+            return;
+        }
+        final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
+        if (entity != null) {
+            player.queueAcknowledgment(new EntityDeathAck(entity));
+        }
+    }
 
-                    // AddActor puts one move and its motion into the movement history.
-                    if (keepsHistory(entity)) {
-                        this.setWire(entity, packet.getPosition().getX(), packet.getPosition().getY(), packet.getPosition().getZ(), packet.getRotation().getX(),
-                                packet.getRotation().getY(), packet.getHeadRotation());
-                        this.queueHistoryMove(player, entity, false, true, false);
-                        player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), false, entity));
-                    }
+    public void onRemove(final BoarPlayer player, final BoarPacketContext context, final RemoveEntityPacket packet) {
+        player.staticSeatTracker.remove(player, packet.getUniqueEntityId());
+        final EntityCache entity = player.compensatedWorld.getTrackedEntityByUniqueId(packet.getUniqueEntityId());
+        if (entity != null) {
+            entity.setRemovalSent(true);
+        }
+        // Removing the ridden actor ends the ride, the same as a REMOVE link in VehiclePackets.
+        // A dismount teleport, if any, was sent during this ride, before the removal.
+        final VehicleData vehicle = player.vehicleData;
+        final TeleportData lastTeleport = vehicle != null && vehicle.vehicleUniqueId == packet.getUniqueEntityId()
+                ? player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick)
+                : null;
+        player.sendLatencyStack(new EntityRemoveAck(packet.getUniqueEntityId(), entity, lastTeleport));
+    }
+
+    public void onAdd(final BoarPlayer player, final BoarPacketContext context, final AddEntityPacket packet) {
+        player.staticSeatTracker.spawn(player, packet);
+        warnIfNoDefinition(player, packet.getRuntimeEntityId(), packet.getIdentifier());
+        final EntityCache entity = this.handleEntityAdd(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(),
+                packet.getMetadata(), packet.getRotation().getX(), packet.getRotation().getY(), packet.getHeadRotation());
+        // Only the actor this packet made. An older actor under the same runtime ID must not get this packet's data.
+        if (entity != null) {
+            entity.setAttributes(packet.getAttributes());
+            if (packet.getMotion() != null) {
+                player.queueAcknowledgment(new VehicleMotionAck(entity, new Vec3(packet.getMotion())));
+            }
+            // Riders can come with the spawn of the vehicle instead of separate links.
+            for (final EntityLinkData link : packet.getEntityLinks()) {
+                if (link.getFrom() == packet.getUniqueEntityId() && link.getType() != EntityLinkData.Type.REMOVE) {
+                    player.queueAcknowledgment(new PassengerLinkAck(entity.getRuntimeId(), link.getTo(), player.isPlayerEntity(link.getTo()), false,
+                            link.getVehicleAngularVelocity()));
                 }
             }
-            case AddPlayerPacket packet -> {
-                player.staticSeatTracker.retire(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId());
-                warnIfNoDefinition(player, packet.getRuntimeEntityId(), "minecraft:player");
-                this.handleEntityAdd(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(), packet.getMetadata(),
-                        packet.getRotation().getX(), packet.getRotation().getY(), packet.getRotation().getZ());
+
+            // AddActor puts one move and its motion into the movement history.
+            if (keepsHistory(entity)) {
+                this.setWire(entity, packet.getPosition().getX(), packet.getPosition().getY(), packet.getPosition().getZ(), packet.getRotation().getX(),
+                        packet.getRotation().getY(), packet.getHeadRotation());
+                this.queueHistoryMove(player, entity, false, true, false);
+                player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), false, entity));
             }
-            case MotionPredictionHintsPacket packet -> {
-                final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
-                if (entity != null && keepsHistory(entity)) {
-                    player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), packet.isOnGround(), entity));
-                }
-            }
-            default -> {}
+        }
+    }
+
+    public void onAddPlayer(final BoarPlayer player, final BoarPacketContext context, final AddPlayerPacket packet) {
+        player.staticSeatTracker.retire(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId());
+        warnIfNoDefinition(player, packet.getRuntimeEntityId(), "minecraft:player");
+        this.handleEntityAdd(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(), packet.getMetadata(),
+                packet.getRotation().getX(), packet.getRotation().getY(), packet.getRotation().getZ());
+    }
+
+    public void onMotionHints(final BoarPlayer player, final BoarPacketContext context, final MotionPredictionHintsPacket packet) {
+        final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
+        if (entity != null && keepsHistory(entity)) {
+            player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), packet.isOnGround(), entity));
         }
     }
 

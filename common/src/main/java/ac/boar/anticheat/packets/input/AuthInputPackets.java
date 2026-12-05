@@ -30,8 +30,6 @@ import ac.boar.anticheat.util.geyser.BoarChunkSection;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
-import ac.boar.protocol.api.CloudburstPacketEvent;
-import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
@@ -40,7 +38,7 @@ import org.cloudburstmc.protocol.bedrock.packet.MovePlayerPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 
-public class AuthInputPackets extends TeleportHandler implements PacketListener {
+public class AuthInputPackets extends TeleportHandler {
 
     public static void resetMatchedClaim(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
         // Clear the last input's matched claim, even if this input is cancelled. A claim is valid for one input only.
@@ -593,33 +591,29 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
         player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), packet.isOnGround(), source, moveContext));
     }
 
-    @Override
-    public void onPacketSend(CloudburstPacketEvent event) {
-        final BoarPlayer player = event.getPlayer();
+    public static void onChangeDimension(final BoarPlayer player, final BoarPacketContext context, final ChangeDimensionPacket packet) {
+        player.staticSeatTracker.resetSent(player);
+        int dimensionId = packet.getDimension();
+        final Dimension dimension = DimensionUtil.dimensionFromId(dimensionId);
 
-        switch (event.getPacket()) {
-            case ChangeDimensionPacket packet -> {
-                player.staticSeatTracker.resetSent(player);
-                int dimensionId = packet.getDimension();
-                final Dimension dimension = DimensionUtil.dimensionFromId(dimensionId);
+        player.pendingDimensionSwitches++;
+        // The client moves to this position (LocalPlayer::changeDimension). Without this, holding still in the
+        // loading screen would keep the old position.
+        player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), false, TeleportData.Source.OTHER));
+        player.queueAcknowledgment(new DimensionSwitchAck(dimension, packet.getLoadingScreenId()));
+    }
 
-                player.pendingDimensionSwitches++;
-                // The client moves to this position (LocalPlayer::changeDimension). Without this, holding still in the
-                // loading screen would keep the old position.
-                player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), false, TeleportData.Source.OTHER));
-                player.queueAcknowledgment(new DimensionSwitchAck(dimension, packet.getLoadingScreenId()));
-            }
-            // The vanilla server sends runtime id 0 in the player's own RespawnPacket (Player::recheckSpawnPosition) so accept 0 as well as the player's id.
-            case RespawnPacket packet when (packet.getRuntimeEntityId() == player.runtimeEntityId || packet.getRuntimeEntityId() == 0) && packet.getState() != RespawnPacket.State.CLIENT_READY -> {
-                player.staticSeatTracker.resetSent(player);
-                player.sendLatencyStack(new RespawnStateAck(packet.getState()));
-                if (packet.getState() == RespawnPacket.State.SERVER_READY) {
-                    Boar.debug(player.getSession().name() + ": [movement-debug] queued server teleport source=RespawnPacket runtimeId="
-                            + packet.getRuntimeEntityId() + " pos=" + packet.getPosition() + " tick=" + player.tick, Boar.DebugMessage.WARNING);
-                    player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), true, TeleportData.Source.RESPAWN));
-                }
-            }
-            default -> {}
+    // The vanilla server sends runtime id 0 in the player's own RespawnPacket (Player::recheckSpawnPosition) so accept 0 as well as the player's id.
+    public static void onRespawn(final BoarPlayer player, final BoarPacketContext context, final RespawnPacket packet) {
+        if (!((packet.getRuntimeEntityId() == player.runtimeEntityId || packet.getRuntimeEntityId() == 0) && packet.getState() != RespawnPacket.State.CLIENT_READY)) {
+            return;
+        }
+        player.staticSeatTracker.resetSent(player);
+        player.sendLatencyStack(new RespawnStateAck(packet.getState()));
+        if (packet.getState() == RespawnPacket.State.SERVER_READY) {
+            Boar.debug(player.getSession().name() + ": [movement-debug] queued server teleport source=RespawnPacket runtimeId="
+                    + packet.getRuntimeEntityId() + " pos=" + packet.getPosition() + " tick=" + player.tick, Boar.DebugMessage.WARNING);
+            player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), true, TeleportData.Source.RESPAWN));
         }
     }
 }
