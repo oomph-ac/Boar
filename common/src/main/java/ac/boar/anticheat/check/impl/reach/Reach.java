@@ -38,6 +38,11 @@ public final class Reach extends BaseCheck implements PacketCheck {
     }
 
     @Override
+    public boolean readsOnly() {
+        return true;
+    }
+
+    @Override
     public void onPacketReceived(final BoarPacketContext context) {
         // The legacy InteractPacket.DAMAGE path is no longer used by the client for attacks.
         // Suppress it so a spoofed one cannot bypass the deferred reach check below.

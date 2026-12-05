@@ -60,7 +60,7 @@ public final class BoarServerRoutes {
 
     static {
         final ServerEntityPackets entities = new ServerEntityPackets();
-        server(SetEntityMotionPacket.class)
+        server(SetEntityMotionPacket.class).modifies()
                 .always("rewind", ServerRewindPackets::onMotion)
                 .always("seat", ServerEntityPackets::onSeatMovement)
                 .always("entities", entities::onMotion)
@@ -74,28 +74,28 @@ public final class BoarServerRoutes {
                 .always("seat", ServerEntityPackets::onSeatMovement)
                 .always("entities", entities::onMoveAbsolute)
                 .always("checks", PacketCheckRunner::toClient);
-        server(MovePlayerPacket.class)
+        server(MovePlayerPacket.class).modifies()
                 .always("rewind", ServerRewindPackets::onMovePlayer)
                 .always("seat", ServerEntityPackets::onSeatMovement)
                 .always("entities", entities::onMovePlayer)
                 .always("checks", PacketCheckRunner::toClient)
                 .always("teleport", AuthInputPackets::onMovePlayer);
-        server(MobEffectPacket.class)
+        server(MobEffectPacket.class).modifies()
                 .always("rewind", ServerRewindPackets::onMobEffect)
                 .always("effects", PlayerEffectPackets::onMobEffect)
                 .always("checks", PacketCheckRunner::toClient);
-        server(SetEntityDataPacket.class)
+        server(SetEntityDataPacket.class).modifies()
                 .always("rewind", ServerRewindPackets::onEntityData)
                 .always("metadata", ServerDataPackets::onEntityData)
                 .always("checks", PacketCheckRunner::toClient);
-        server(UpdateAttributesPacket.class)
+        server(UpdateAttributesPacket.class).modifies()
                 .always("rewind", ServerRewindPackets::onAttributes)
                 .always("attributes", ServerDataPackets::onAttributes)
                 .always("checks", PacketCheckRunner::toClient);
-        server(MovementEffectPacket.class)
+        server(MovementEffectPacket.class).modifies()
                 .always("glide boost", PlayerVelocityPackets::onMovementEffect)
                 .always("checks", PacketCheckRunner::toClient);
-        server(StartGamePacket.class)
+        server(StartGamePacket.class).modifies()
                 .always("start game", ServerDataPackets::onStartGame)
                 .always("checks", PacketCheckRunner::toClient);
         server(SetPlayerGameTypePacket.class)
@@ -134,7 +134,7 @@ public final class BoarServerRoutes {
         server(SetEntityLinkPacket.class)
                 .always("vehicle", VehiclePackets::onLink)
                 .always("checks", PacketCheckRunner::toClient);
-        server(NetworkStackLatencyPacket.class)
+        server(NetworkStackLatencyPacket.class).modifies()
                 .always("latency", NetworkLatencyPackets::onPing)
                 .always("checks", PacketCheckRunner::toClient);
         server(ChunkRadiusUpdatedPacket.class)

@@ -30,7 +30,7 @@ public final class BoarClientRoutes {
         client(InventoryTransactionPacket.class)
                 .step("inventory", PlayerInventoryPackets::onTransaction)
                 .always("checks", PacketCheckRunner::fromClient);
-        client(ItemStackRequestPacket.class)
+        client(ItemStackRequestPacket.class).modifies()
                 .step("inventory", PlayerInventoryPackets::onItemStackRequest)
                 .always("checks", PacketCheckRunner::fromClient);
         client(InteractPacket.class)
@@ -52,7 +52,7 @@ public final class BoarClientRoutes {
         final AuthInputPackets input = new AuthInputPackets();
         // An input Boar refused does not count down the placement timers or move the flying state, so a client cannot run them faster by sending inputs faster than time allows.
         // An input whose vehicle is gone ran its tick, so it is cancelled after that step.
-        client(PlayerAuthInputPacket.class)
+        client(PlayerAuthInputPacket.class).modifies()
                 .always("checks", PacketCheckRunner::fromClient)
                 .always("claim reset", AuthInputPackets::resetMatchedClaim)
                 .step("tick", input::onInput)

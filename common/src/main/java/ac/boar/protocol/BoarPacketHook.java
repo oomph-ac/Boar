@@ -7,4 +7,9 @@ public interface BoarPacketHook {
 
     default void after(BoarPacketContext context, boolean fromClient) {
     }
+
+    // A hook that may write to a packet makes each packet it sees count as modified.
+    default boolean readsOnly() {
+        return false;
+    }
 }

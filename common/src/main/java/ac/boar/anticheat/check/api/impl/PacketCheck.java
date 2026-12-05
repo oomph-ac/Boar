@@ -10,6 +10,11 @@ public interface PacketCheck extends Check {
     default void onPacketReceived(final BoarPacketContext context) {
     }
 
+    // A check that may write to a packet makes each packet it sees count as modified.
+    default boolean readsOnly() {
+        return false;
+    }
+
     default void cancel(final BoarPacketContext context) {
         context.cancel(this.getClass().getSimpleName());
     }

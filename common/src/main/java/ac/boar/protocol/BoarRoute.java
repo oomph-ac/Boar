@@ -10,9 +10,16 @@ public final class BoarRoute<P extends BedrockPacket> {
     private final String direction;
     @SuppressWarnings("unchecked")
     private Step<P>[] steps = new Step[0];
+    private boolean modifies;
 
     BoarRoute(String direction) {
         this.direction = direction;
+    }
+
+    // Says that steps of this route write to the packet, so that each packet of the route counts as modified.
+    public BoarRoute<P> modifies() {
+        this.modifies = true;
+        return this;
     }
 
     // A step that the pipeline skips once the packet is cancelled.
@@ -35,6 +42,9 @@ public final class BoarRoute<P extends BedrockPacket> {
     void run(BoarPacketContext context) {
         final BoarPlayer player = context.player();
         @SuppressWarnings("unchecked") final P packet = (P) context.packet();
+        if (this.modifies) {
+            context.setModified();
+        }
         for (final Step<P> step : this.steps) {
             if (context.cancelled() && !step.always()) {
                 continue;

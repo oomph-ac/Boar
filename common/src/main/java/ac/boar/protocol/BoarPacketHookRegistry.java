@@ -25,6 +25,9 @@ public final class BoarPacketHookRegistry {
         for (final Hook hook : this.hooks) {
             context.step = hook.step();
             try {
+                if (!hook.hook().readsOnly()) {
+                    context.setModified();
+                }
                 if (before) {
                     hook.hook().before(context, fromClient);
                 } else {

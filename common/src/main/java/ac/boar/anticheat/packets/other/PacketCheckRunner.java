@@ -21,6 +21,9 @@ public class PacketCheckRunner {
                 continue;
             }
 
+            if (!packetCheck.readsOnly()) {
+                context.setModified();
+            }
             if (fromClient) {
                 packetCheck.onPacketReceived(context);
             } else {

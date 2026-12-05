@@ -9,9 +9,14 @@ import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
 @CheckInfo(name = "Bad Packet", type = "A")
-public class BadPacketA extends BaseCheck implements PacketCheck {
+public final class BadPacketA extends BaseCheck implements PacketCheck {
     public BadPacketA(BoarPlayer player) {
         super(player);
+    }
+
+    @Override
+    public boolean readsOnly() {
+        return true;
     }
 
     @Override

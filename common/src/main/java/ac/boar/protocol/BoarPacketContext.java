@@ -12,6 +12,7 @@ public final class BoarPacketContext {
     private final BedrockPacket packet;
     private final List<Runnable> postTasks = new ArrayList<>();
     private boolean cancelled;
+    private boolean modified;
     boolean consumed;
     // Set when the route has run. A cancel after that would leave Boar's model of the client wrong.
     boolean finished;
@@ -61,6 +62,15 @@ public final class BoarPacketContext {
         this.cancelled = true;
         this.cancelStep = step;
         this.cancelReason = reason;
+    }
+
+    // Whether the packet may have changed, so that a platform which keeps the packet's bytes must encode it again.
+    public boolean modified() {
+        return this.modified;
+    }
+
+    public void setModified() {
+        this.modified = true;
     }
 
     // The step or the hook that cancelled the packet. Null when it is not cancelled, and when it was cancelled before it went into the pipeline.
