@@ -137,7 +137,17 @@ public class PlayerInventoryPackets {
     }
 
     public static void onCraftingData(final BoarPlayer player, final BoarPacketContext context, final CraftingDataPacket packet) {
-        player.queueAcknowledgment(new CraftingDataAck(packet.getCraftingData(), packet.getPotionMixData()));
+        // The protocol library reads the recipes of protocol 2168 and later into the list of each type and those of older protocols into getCraftingData, and Geyser fills the lists of each type.
+        final List<RecipeData> recipes = new ArrayList<>(packet.getCraftingData());
+        recipes.addAll(packet.getShapedData());
+        recipes.addAll(packet.getShapelessData());
+        recipes.addAll(packet.getMultiData());
+        recipes.addAll(packet.getShapelessUserData());
+        recipes.addAll(packet.getShapelessChemistryData());
+        recipes.addAll(packet.getShapedChemistryData());
+        recipes.addAll(packet.getSmithingTransformData());
+        recipes.addAll(packet.getSmithingTrimData());
+        player.queueAcknowledgment(new CraftingDataAck(recipes, packet.getPotionMixData()));
     }
 
     public static void onContainerOpen(final BoarPlayer player, final BoarPacketContext context, final ContainerOpenPacket packet) {
