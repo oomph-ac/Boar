@@ -313,11 +313,30 @@ public class ServerDataPackets {
     }
 
     public static void applyUpdateAbilities(final BoarPlayer player, final UpdateAbilitiesAck ack) {
-        player.abilities.clear();
-        for (AbilityLayer layer : ack.layers()) {
-            player.abilities.addAll(layer.getAbilityValues());
+        // A later layer of a type replaces an earlier one, and the map goes through the types in the order of their numbers on the wire.
+        final Map<AbilityLayer.Type, AbilityLayer> layers = new EnumMap<>(AbilityLayer.Type.class);
+        for (final AbilityLayer layer : ack.layers()) {
+            layers.put(layer.getLayerType(), layer);
         }
-        player.getFlagTracker().setFlying(player.abilities.contains(Ability.FLYING) || player.abilities.contains(Ability.MAY_FLY) && player.getFlagTracker().isFlying());
+
+        // The client takes each ability from the highest layer that sets it, also when that layer sets it off, and the client's movement keeps the last value of an ability that no layer sets.
+        boolean setsFlying = false;
+        boolean setsMayFly = false;
+        for (final AbilityLayer layer : layers.values()) {
+            for (final Ability ability : layer.getAbilitiesSet()) {
+                if (layer.getAbilityValues().contains(ability)) {
+                    player.abilities.add(ability);
+                } else {
+                    player.abilities.remove(ability);
+                }
+            }
+            setsFlying |= layer.getAbilitiesSet().contains(Ability.FLYING);
+            setsMayFly |= layer.getAbilitiesSet().contains(Ability.MAY_FLY);
+        }
+        // A packet that sets neither FLYING nor MAY_FLY leaves the flight as it is. A FLYING kept from an earlier packet does not make a player who has stopped flying fly again.
+        if (setsFlying || setsMayFly) {
+            player.getFlagTracker().setFlying(setsFlying && player.abilities.contains(Ability.FLYING) || player.abilities.contains(Ability.MAY_FLY) && player.getFlagTracker().isFlying());
+        }
     }
 
     public static void applyPlayerMetadata(final BoarPlayer player, final PlayerMetadataAck ack) {
