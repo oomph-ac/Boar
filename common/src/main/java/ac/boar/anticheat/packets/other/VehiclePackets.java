@@ -41,7 +41,9 @@ public class VehiclePackets {
     // A link can name a player whose entity is not spawned yet. The player list tells us it is a player.
     public static void onPlayerList(final BoarPlayer player, final BoarPacketContext context, final PlayerListPacket packet) {
         for (final PlayerListPacket.Entry entry : packet.getEntries()) {
-            if (packet.getAction() == PlayerListPacket.Action.ADD) {
+            // From protocol 2168 each entry has its own action, and the packet has none.
+            final PlayerListPacket.Action action = entry.getAction() != null ? entry.getAction() : packet.getAction();
+            if (action == PlayerListPacket.Action.ADD) {
                 player.listedPlayers.put(entry.getUuid(), entry.getEntityId());
             } else {
                 player.listedPlayers.remove(entry.getUuid());
