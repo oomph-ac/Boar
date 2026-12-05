@@ -35,13 +35,16 @@ public final class BundleClickProcessor {
         if (isBundle(action.getSource())) {
             final ContainerCache destinationContainer = ItemRequestProcessor.findContainer(inventory, destination.getContainer());
 
-            if (sourceSlot > 64 || destinationSlot >= destinationContainer.getContainerSize()) {
+            if (destinationContainer == null || !destinationContainer.holdsSlot(destinationSlot)) {
                 return new BundleResponse(true, false);
             }
 
             final ItemCache bundleItem = inventory.getBundleCache().get(source.getContainerName().getDynamicId());
             if (bundleItem == null) {
                 // System.out.println("CAN'T FIND BUNDLE CACHE!");
+                return new BundleResponse(true, false);
+            }
+            if (sourceSlot >= bundleItem.getBundle().getContents().length) {
                 return new BundleResponse(true, false);
             }
 
@@ -66,13 +69,16 @@ public final class BundleClickProcessor {
             // Moving an item into the bundle!
             final ContainerCache sourceContainer = ItemRequestProcessor.findContainer(inventory, source.getContainer());
 
-            if (destinationSlot > 64 || sourceSlot >= sourceContainer.getContainerSize()) {
+            if (sourceContainer == null || !sourceContainer.holdsSlot(sourceSlot)) {
                 return new BundleResponse(true, false);
             }
 
             final ItemCache bundleItem = inventory.getBundleCache().get(destination.getContainerName().getDynamicId());
             if (bundleItem == null) {
                 // System.out.println("CAN'T FIND BUNDLE CACHE!");
+                return new BundleResponse(true, false);
+            }
+            if (destinationSlot >= bundleItem.getBundle().getContents().length) {
                 return new BundleResponse(true, false);
             }
 

@@ -616,7 +616,11 @@ public final class BoarDefaultAcknowledgments {
             if (cache == null) {
                 return;
             }
-            cache.getBundle().getContents()[ack.slot()] = ItemCache.build(inv, ack.item());
+            final ItemCache[] contents = cache.getBundle().getContents();
+            if (ack.slot() < 0 || ack.slot() >= contents.length) {
+                return;
+            }
+            contents[ack.slot()] = ItemCache.build(inv, ack.item());
             return;
         }
 
@@ -624,7 +628,7 @@ public final class BoarDefaultAcknowledgments {
         if (container == null) {
             return;
         }
-        if (ack.slot() < 0 || ack.slot() >= container.getContainerSize()) {
+        if (!container.holdsSlot(ack.slot())) {
             return;
         }
         container.set(ack.slot(), ack.item());
