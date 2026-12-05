@@ -1,0 +1,78 @@
+package ac.boar.protocol;
+
+import ac.boar.anticheat.packets.input.AuthInputPackets;
+import ac.boar.anticheat.packets.other.PacketCheckRunner;
+import ac.boar.anticheat.packets.player.PlayerEffectPackets;
+import ac.boar.anticheat.packets.player.PlayerVelocityPackets;
+import ac.boar.anticheat.packets.server.ServerDataPackets;
+import ac.boar.anticheat.packets.server.ServerEntityPackets;
+import ac.boar.anticheat.packets.server.ServerRewindPackets;
+import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
+import org.cloudburstmc.protocol.bedrock.packet.MobEffectPacket;
+import org.cloudburstmc.protocol.bedrock.packet.MoveEntityAbsolutePacket;
+import org.cloudburstmc.protocol.bedrock.packet.MoveEntityDeltaPacket;
+import org.cloudburstmc.protocol.bedrock.packet.MovePlayerPacket;
+import org.cloudburstmc.protocol.bedrock.packet.MovementEffectPacket;
+import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
+import org.cloudburstmc.protocol.bedrock.packet.SetEntityMotionPacket;
+import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+// What Boar does with each packet to the client, in order. A packet type with no route goes through the listeners of PacketEvents.
+public final class BoarServerRoutes {
+    private static final Map<Class<?>, BoarRoute<?>> ROUTES = new IdentityHashMap<>();
+
+    static {
+        final ServerEntityPackets entities = new ServerEntityPackets();
+        server(SetEntityMotionPacket.class)
+                .always("rewind", ServerRewindPackets::onMotion)
+                .always("seat", ServerEntityPackets::onSeatMovement)
+                .always("entities", entities::onMotion)
+                .always("velocity", PlayerVelocityPackets::onMotion)
+                .always("checks", PacketCheckRunner::toClient);
+        server(MoveEntityDeltaPacket.class)
+                .always("seat", ServerEntityPackets::onSeatMovement)
+                .always("entities", entities::onMoveDelta)
+                .always("checks", PacketCheckRunner::toClient);
+        server(MoveEntityAbsolutePacket.class)
+                .always("seat", ServerEntityPackets::onSeatMovement)
+                .always("entities", entities::onMoveAbsolute)
+                .always("checks", PacketCheckRunner::toClient);
+        server(MovePlayerPacket.class)
+                .always("rewind", ServerRewindPackets::onMovePlayer)
+                .always("seat", ServerEntityPackets::onSeatMovement)
+                .always("entities", entities::onMovePlayer)
+                .always("checks", PacketCheckRunner::toClient)
+                .always("teleport", AuthInputPackets::onMovePlayer);
+        server(MobEffectPacket.class)
+                .always("rewind", ServerRewindPackets::onMobEffect)
+                .always("effects", PlayerEffectPackets::onMobEffect)
+                .always("checks", PacketCheckRunner::toClient);
+        server(SetEntityDataPacket.class)
+                .always("rewind", ServerRewindPackets::onEntityData)
+                .always("metadata", ServerDataPackets::onEntityData)
+                .always("checks", PacketCheckRunner::toClient);
+        server(UpdateAttributesPacket.class)
+                .always("rewind", ServerRewindPackets::onAttributes)
+                .always("attributes", ServerDataPackets::onAttributes)
+                .always("checks", PacketCheckRunner::toClient);
+        server(MovementEffectPacket.class)
+                .always("glide boost", PlayerVelocityPackets::onMovementEffect)
+                .always("checks", PacketCheckRunner::toClient);
+    }
+
+    private BoarServerRoutes() {
+    }
+
+    private static <P extends BedrockPacket> BoarRoute<P> server(Class<P> type) {
+        final BoarRoute<P> route = new BoarRoute<>("to the client");
+        ROUTES.put(type, route);
+        return route;
+    }
+
+    static BoarRoute<?> get(Class<? extends BedrockPacket> type) {
+        return ROUTES.get(type);
+    }
+}

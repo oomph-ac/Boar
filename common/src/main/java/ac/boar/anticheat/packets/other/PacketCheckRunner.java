@@ -31,8 +31,16 @@ public class PacketCheckRunner implements PacketListener {
         }
     }
 
-    // A check cancels through the event, and the cancel stays when the check throws after it. The cancel reason is the name of the first check that cancelled.
     public static void fromClient(final BoarPlayer player, final BoarPacketContext context, final BedrockPacket packet) {
+        run(player, context, true);
+    }
+
+    public static void toClient(final BoarPlayer player, final BoarPacketContext context, final BedrockPacket packet) {
+        run(player, context, false);
+    }
+
+    // A check cancels through the event, and the cancel stays when the check throws after it. The cancel reason is the name of the first check that cancelled.
+    private static void run(final BoarPlayer player, final BoarPacketContext context, final boolean fromClient) {
         final CloudburstPacketEvent event = context.event();
         for (final Check check : player.getCheckHolder().values()) {
             if (!(check instanceof PacketCheck packetCheck)) {
@@ -40,7 +48,11 @@ public class PacketCheckRunner implements PacketListener {
             }
 
             try {
-                packetCheck.onPacketReceived(event);
+                if (fromClient) {
+                    packetCheck.onPacketReceived(event);
+                } else {
+                    packetCheck.onPacketSend(event);
+                }
             } finally {
                 if (event.isCancelled()) {
                     context.cancel(check.getClass().getSimpleName());

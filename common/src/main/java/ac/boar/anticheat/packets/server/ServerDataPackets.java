@@ -16,6 +16,7 @@ import ac.boar.anticheat.util.DimensionUtil;
 import ac.boar.anticheat.util.VanillaOffsetUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.validator.blockbreak.ServerBreakBlockValidator;
+import ac.boar.protocol.BoarPacketContext;
 import ac.boar.protocol.api.CloudburstPacketEvent;
 import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
@@ -74,113 +75,116 @@ public class ServerDataPackets implements PacketListener {
             case SetPlayerGameTypePacket packet -> player.sendLatencyStack(new GameTypeAck(GameType.from(packet.getGamemode())));
             case UpdatePlayerGameTypePacket packet when packet.getEntityId() == player.runtimeEntityId -> player.sendLatencyStack(new GameTypeAck(packet.getGameType()));
             case UpdateAbilitiesPacket packet when packet.getUniqueEntityId() == player.runtimeEntityId -> player.queueAcknowledgment(new UpdateAbilitiesAck(packet.getAbilityLayers()));
-            case SetEntityDataPacket packet -> {
-                if (packet.getRuntimeEntityId() != player.runtimeEntityId) {
-                    final EntityCache cache = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
-                    if (cache == null) {
-                        return;
-                    }
-
-                    // No need to send latency, we only use a few's metadata values from them and most of them almost never actually changed so we should be good,
-                    // for eg: (COLLIDEABLE flag is always true for certain entity regardless of what).
-                    player.queueAcknowledgment(new EntityMetadataAck(cache.getRuntimeId(), packet.getMetadata()));
-                    return;
-                }
-
-                // Our own metadata sent with a correction: the client only uses it for the replay (it has a tick).
-                if (packet == player.correctionMetadataPacket) {
-                    return;
-                }
-
-                // Where we sit on a vehicle. The server sends it right before the link, and while riding.
-                final Vector3f seatOffset = packet.getMetadata().get(EntityDataTypes.SEAT_OFFSET);
-                if (seatOffset != null) {
-                    player.queueAcknowledgment(new SeatOffsetAck(seatOffset));
-                }
-
-                if (player.vehicleData != null) {
-                    return;
-                }
-
-                Float height = packet.getMetadata().get(EntityDataTypes.HEIGHT);
-                Float width = packet.getMetadata().get(EntityDataTypes.WIDTH);
-                Float scale = packet.getMetadata().get(EntityDataTypes.SCALE);
-                Vector3i bedPosition = packet.getMetadata().get(EntityDataTypes.BED_POSITION);
-
-                final EnumMap<EntityFlag, Boolean> flags = packet.getMetadata().getFlags();
-                final Boolean observedSwimming = flags == null ? null : flags.get(EntityFlag.SWIMMING);
-                final Boolean observedSprinting = flags == null ? null : flags.get(EntityFlag.SPRINTING);
-                final boolean observedFlagsKey = packet.getMetadata().containsKey(EntityDataTypes.FLAGS);
-                final boolean observedFlags2Key = packet.getMetadata().containsKey(EntityDataTypes.FLAGS_2);
-                if (flags == null && height == null && width == null && scale == null && bedPosition == null) {
-                    return;
-                }
-
-                final Set<EntityFlag> flagsCopy;
-                Boolean swimming = null;
-                if (flags != null) {
-                    player.lastServerFlags = new EnumMap<>(flags);
-                    swimming = flags.get(EntityFlag.SWIMMING);
-                    flagsCopy = EnumSet.noneOf(EntityFlag.class);
-                    flags.forEach((k, v) -> {
-                        if (v != null && v) {
-                            flagsCopy.add(k);
-                        }
-                    });
-                } else {
-                    flagsCopy = null;
-                }
-                if (width != null) {
-                    width = Math.max(0f, width - 1e-4f);
-                }
-
-                // Dimension seems to be controlled server-side as far as I know (tested with clumsy).
-                final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, flagsCopy, swimming, bedPosition, player.tick);
-                if (Boar.getConfig().debugMode()) {
-                    final int acknowledgmentId = System.identityHashCode(acknowledgment);
-                    player.getMovementTrace().log("metadata enqueue: ack=" + acknowledgmentId + " playerTick=" + player.tick
-                            + " packetTick=" + packet.getTick() + " keys=" + packet.getMetadata().keySet()
-                            + " air=" + packet.getMetadata().get(EntityDataTypes.AIR_SUPPLY)
-                            + " flagMap=" + (flags == null ? 0 : System.identityHashCode(flags))
-                            + " hasFlagsKey=" + observedFlagsKey + " hasFlags2Key=" + observedFlags2Key
-                            + " observedSwimming=" + observedSwimming + " observedSprinting=" + observedSprinting
-                            + " swimming=" + swimming + " flags=" + flagsCopy
-                            + " width=" + width + " height=" + height + " scale=" + scale);
-                }
-                player.queueAcknowledgment(acknowledgment);
-            }
-            case UpdateAttributesPacket packet when packet.getRuntimeEntityId() != player.runtimeEntityId -> {
-                final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
-                if (entity != null) {
-                    player.queueAcknowledgment(new EntityAttributesAck(packet.getAttributes(), entity));
-                }
-            }
-            case UpdateAttributesPacket packet when packet.getRuntimeEntityId() == player.runtimeEntityId -> {
-                if (!packet.getAttributes().isEmpty()) {
-                    if (Boar.getConfig().debugMode()) {
-                        for (final AttributeData data : packet.getAttributes()) {
-                            if (data.getName().equals("minecraft:movement")) {
-                                Boar.debug(player.getSession().name() + ": [speed-debug] tick=" + player.tick
-                                        + (packet == player.correctionAttributesPacket ? " correction sent speed value=" : " server sent speed value=") + data.getValue()
-                                        + " base=" + data.getDefaultValue() + " mods=" + data.getModifiers() + " -> we send " + stripModifiers(data).getValue()
-                                        + " base=" + stripModifiers(data).getDefaultValue(), Boar.DebugMessage.INFO);
-                            }
-                        }
-                    }
-                    // sometimes the attribute list can be immutable
-                    List<AttributeData> attributes = new ArrayList<>(packet.getAttributes());
-                    attributes.replaceAll(ServerDataPackets::stripModifiers);
-                    packet.setAttributes(attributes);
-                    for (final AttributeData data : attributes) {
-                        if (data.getName().equals("minecraft:movement")) {
-                            player.lastMovementAttribute = data;
-                        }
-                    }
-                }
-                player.sendLatencyStack(new UpdateAttributesAck(packet.getAttributes()));
-            }
             default -> {}
         }
+    }
+
+    public static void onEntityData(final BoarPlayer player, final BoarPacketContext context, final SetEntityDataPacket packet) {
+        if (packet.getRuntimeEntityId() != player.runtimeEntityId) {
+            final EntityCache cache = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
+            if (cache == null) {
+                return;
+            }
+
+            // No need to send latency, we only use a few's metadata values from them and most of them almost never actually changed so we should be good,
+            // for eg: (COLLIDEABLE flag is always true for certain entity regardless of what).
+            player.queueAcknowledgment(new EntityMetadataAck(cache.getRuntimeId(), packet.getMetadata()));
+            return;
+        }
+
+        // Our own metadata sent with a correction: the client only uses it for the replay (it has a tick).
+        if (packet == player.correctionMetadataPacket) {
+            return;
+        }
+
+        // Where we sit on a vehicle. The server sends it right before the link, and while riding.
+        final Vector3f seatOffset = packet.getMetadata().get(EntityDataTypes.SEAT_OFFSET);
+        if (seatOffset != null) {
+            player.queueAcknowledgment(new SeatOffsetAck(seatOffset));
+        }
+
+        if (player.vehicleData != null) {
+            return;
+        }
+
+        Float height = packet.getMetadata().get(EntityDataTypes.HEIGHT);
+        Float width = packet.getMetadata().get(EntityDataTypes.WIDTH);
+        Float scale = packet.getMetadata().get(EntityDataTypes.SCALE);
+        Vector3i bedPosition = packet.getMetadata().get(EntityDataTypes.BED_POSITION);
+
+        final EnumMap<EntityFlag, Boolean> flags = packet.getMetadata().getFlags();
+        final Boolean observedSwimming = flags == null ? null : flags.get(EntityFlag.SWIMMING);
+        final Boolean observedSprinting = flags == null ? null : flags.get(EntityFlag.SPRINTING);
+        final boolean observedFlagsKey = packet.getMetadata().containsKey(EntityDataTypes.FLAGS);
+        final boolean observedFlags2Key = packet.getMetadata().containsKey(EntityDataTypes.FLAGS_2);
+        if (flags == null && height == null && width == null && scale == null && bedPosition == null) {
+            return;
+        }
+
+        final Set<EntityFlag> flagsCopy;
+        Boolean swimming = null;
+        if (flags != null) {
+            player.lastServerFlags = new EnumMap<>(flags);
+            swimming = flags.get(EntityFlag.SWIMMING);
+            flagsCopy = EnumSet.noneOf(EntityFlag.class);
+            flags.forEach((k, v) -> {
+                if (v != null && v) {
+                    flagsCopy.add(k);
+                }
+            });
+        } else {
+            flagsCopy = null;
+        }
+        if (width != null) {
+            width = Math.max(0f, width - 1e-4f);
+        }
+
+        // Dimension seems to be controlled server-side as far as I know (tested with clumsy).
+        final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, flagsCopy, swimming, bedPosition, player.tick);
+        if (Boar.getConfig().debugMode()) {
+            final int acknowledgmentId = System.identityHashCode(acknowledgment);
+            player.getMovementTrace().log("metadata enqueue: ack=" + acknowledgmentId + " playerTick=" + player.tick
+                    + " packetTick=" + packet.getTick() + " keys=" + packet.getMetadata().keySet()
+                    + " air=" + packet.getMetadata().get(EntityDataTypes.AIR_SUPPLY)
+                    + " flagMap=" + (flags == null ? 0 : System.identityHashCode(flags))
+                    + " hasFlagsKey=" + observedFlagsKey + " hasFlags2Key=" + observedFlags2Key
+                    + " observedSwimming=" + observedSwimming + " observedSprinting=" + observedSprinting
+                    + " swimming=" + swimming + " flags=" + flagsCopy
+                    + " width=" + width + " height=" + height + " scale=" + scale);
+        }
+        player.queueAcknowledgment(acknowledgment);
+    }
+
+    public static void onAttributes(final BoarPlayer player, final BoarPacketContext context, final UpdateAttributesPacket packet) {
+        if (packet.getRuntimeEntityId() != player.runtimeEntityId) {
+            final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
+            if (entity != null) {
+                player.queueAcknowledgment(new EntityAttributesAck(packet.getAttributes(), entity));
+            }
+            return;
+        }
+        if (!packet.getAttributes().isEmpty()) {
+            if (Boar.getConfig().debugMode()) {
+                for (final AttributeData data : packet.getAttributes()) {
+                    if (data.getName().equals("minecraft:movement")) {
+                        Boar.debug(player.getSession().name() + ": [speed-debug] tick=" + player.tick
+                                + (packet == player.correctionAttributesPacket ? " correction sent speed value=" : " server sent speed value=") + data.getValue()
+                                + " base=" + data.getDefaultValue() + " mods=" + data.getModifiers() + " -> we send " + stripModifiers(data).getValue()
+                                + " base=" + stripModifiers(data).getDefaultValue(), Boar.DebugMessage.INFO);
+                    }
+                }
+            }
+            // sometimes the attribute list can be immutable
+            List<AttributeData> attributes = new ArrayList<>(packet.getAttributes());
+            attributes.replaceAll(ServerDataPackets::stripModifiers);
+            packet.setAttributes(attributes);
+            for (final AttributeData data : attributes) {
+                if (data.getName().equals("minecraft:movement")) {
+                    player.lastMovementAttribute = data;
+                }
+            }
+        }
+        player.sendLatencyStack(new UpdateAttributesAck(packet.getAttributes()));
     }
 
     /* @Override

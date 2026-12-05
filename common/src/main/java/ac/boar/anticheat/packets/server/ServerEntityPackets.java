@@ -17,6 +17,7 @@ import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.EntityMovementFlags;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.entity.EntityTypes;
+import ac.boar.protocol.BoarPacketContext;
 import ac.boar.protocol.api.CloudburstPacketEvent;
 import ac.boar.protocol.api.PacketListener;
 import org.cloudburstmc.math.vector.Vector3f;
@@ -31,7 +32,6 @@ public class ServerEntityPackets implements PacketListener {
     @Override
     public void onPacketSend(final CloudburstPacketEvent event) {
         final BoarPlayer player = event.getPlayer();
-        player.staticSeatTracker.movement(player, event.getPacket());
         switch (event.getPacket()) {
             case EntityEventPacket packet when packet.getType() == EntityEventType.DEATH -> {
                 final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
@@ -87,95 +87,109 @@ public class ServerEntityPackets implements PacketListener {
                 this.handleEntityAdd(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(), packet.getMetadata(),
                         packet.getRotation().getX(), packet.getRotation().getY(), packet.getRotation().getZ());
             }
-            case MoveEntityDeltaPacket packet -> {
-                final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
-                if (entity == null) {
-                    return;
-                }
-
-                final Set<MoveEntityDeltaPacket.Flag> flags = packet.getFlags();
-                Float posX = null, posY = null, posZ = null;
-                Float pitch = null, yaw = null, headYaw = null;
-                if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_X)) {
-                    posX = packet.getX();
-                }
-                if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_Y)) {
-                    posY = packet.getY();
-                }
-                if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_Z)) {
-                    posZ = packet.getZ();
-                }
-                if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_PITCH)) {
-                    pitch = EntityMovementFlags.wireByteAngle(packet.getPitch());
-                }
-                if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_YAW)) {
-                    yaw = EntityMovementFlags.wireByteAngle(packet.getYaw());
-                }
-                if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_HEAD_YAW)) {
-                    headYaw = EntityMovementFlags.wireByteAngle(packet.getHeadYaw());
-                }
-
-                final int protocolVersion = player.getSession().protocolVersion();
-                final boolean teleport = EntityMovementFlags.isDeltaTeleport(packet, protocolVersion);
-                final boolean forceMoveLocal = EntityMovementFlags.isDeltaForceMoveLocal(packet, protocolVersion);
-                final boolean onGround = EntityMovementFlags.isDeltaOnGround(packet, protocolVersion);
-                final boolean ordinaryMove = !teleport && !forceMoveLocal;
-                this.queuePositionUpdate(event, entity, posX, posY, posZ, pitch, yaw, headYaw, true, true, teleport, forceMoveLocal,
-                        EntityMovementFlags.isDeltaForceCompletion(packet, protocolVersion), onGround);
-
-                if (keepsHistory(entity)) {
-                    // Remember the last values the server sent. A delta move only changes the fields it has.
-                    this.setWire(entity, posX != null ? posX : entity.getWireX(), posY != null ? posY : entity.getWireY(),
-                            posZ != null ? posZ : entity.getWireZ(), pitch != null ? pitch : entity.getWirePitch(), yaw != null ? yaw : entity.getWireYaw(),
-                            headYaw != null ? headYaw : entity.getWireHeadYaw());
-                    this.queueHistoryMove(player, entity, onGround, false, ordinaryMove);
-                }
-            }
-            case MoveEntityAbsolutePacket packet -> {
-                player.compensatedWorld
-                        .fetchTrackedEntity(packet.getRuntimeEntityId())
-                        .ifPresent(entity -> {
-                            final Vector3f rotation = Vector3f.from(EntityMovementFlags.wireByteAngle(packet.getRotation().getX()),
-                                    EntityMovementFlags.wireByteAngle(packet.getRotation().getY()),
-                                    EntityMovementFlags.wireByteAngle(packet.getRotation().getZ()));
-                            final boolean ordinaryMove = !packet.isTeleported() && !packet.isForceMove();
-                            this.queuePositionUpdate(event, entity, packet.getPosition(), rotation, true, true, packet.isTeleported(),
-                                    packet.isForceMove(), packet.isForceCompletion(), packet.isOnGround());
-                            if (keepsHistory(entity)) {
-                                this.setWire(entity, packet.getPosition().getX(), packet.getPosition().getY(), packet.getPosition().getZ(), rotation.getX(),
-                                        rotation.getY(), rotation.getZ());
-                                this.queueHistoryMove(player, entity, packet.isOnGround(), false, ordinaryMove);
-                            }
-                        });
-            }
-            case SetEntityMotionPacket packet when packet.getRuntimeEntityId() != player.runtimeEntityId -> {
-                final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
-                if (entity != null) {
-                    player.queueAcknowledgment(new VehicleMotionAck(entity, new Vec3(packet.getMotion())));
-                    if (keepsHistory(entity)) {
-                        player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), false, entity));
-                    }
-                }
-            }
             case MotionPredictionHintsPacket packet -> {
                 final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
                 if (entity != null && keepsHistory(entity)) {
                     player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), packet.isOnGround(), entity));
                 }
             }
-            case MovePlayerPacket packet when packet.getRuntimeEntityId() != player.runtimeEntityId -> {
-                player.compensatedWorld
-                        .fetchTrackedEntity(packet.getRuntimeEntityId())
-                        .ifPresent(entity -> this.queuePositionUpdate(event, entity, packet.getPosition(), packet.getRotation(),
-                                packet.getMode() == MovePlayerPacket.Mode.NORMAL, // tryLerp
-                                false, // fromMoveActorPacket
-                                false, // teleport
-                                false, // forceMoveLocal
-                                false, // forceCompletion
-                                false)); // onGround
-            }
             default -> {}
         }
+    }
+
+    public static void onSeatMovement(final BoarPlayer player, final BoarPacketContext context, final BedrockPacket packet) {
+        player.staticSeatTracker.movement(player, packet);
+    }
+
+    public void onMoveDelta(final BoarPlayer player, final BoarPacketContext context, final MoveEntityDeltaPacket packet) {
+        final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
+        if (entity == null) {
+            return;
+        }
+
+        final Set<MoveEntityDeltaPacket.Flag> flags = packet.getFlags();
+        Float posX = null, posY = null, posZ = null;
+        Float pitch = null, yaw = null, headYaw = null;
+        if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_X)) {
+            posX = packet.getX();
+        }
+        if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_Y)) {
+            posY = packet.getY();
+        }
+        if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_Z)) {
+            posZ = packet.getZ();
+        }
+        if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_PITCH)) {
+            pitch = EntityMovementFlags.wireByteAngle(packet.getPitch());
+        }
+        if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_YAW)) {
+            yaw = EntityMovementFlags.wireByteAngle(packet.getYaw());
+        }
+        if (flags.contains(MoveEntityDeltaPacket.Flag.HAS_HEAD_YAW)) {
+            headYaw = EntityMovementFlags.wireByteAngle(packet.getHeadYaw());
+        }
+
+        final int protocolVersion = player.getSession().protocolVersion();
+        final boolean teleport = EntityMovementFlags.isDeltaTeleport(packet, protocolVersion);
+        final boolean forceMoveLocal = EntityMovementFlags.isDeltaForceMoveLocal(packet, protocolVersion);
+        final boolean onGround = EntityMovementFlags.isDeltaOnGround(packet, protocolVersion);
+        final boolean ordinaryMove = !teleport && !forceMoveLocal;
+        this.queuePositionUpdate(player, entity, posX, posY, posZ, pitch, yaw, headYaw, true, true, teleport, forceMoveLocal,
+                EntityMovementFlags.isDeltaForceCompletion(packet, protocolVersion), onGround);
+
+        if (keepsHistory(entity)) {
+            // Remember the last values the server sent. A delta move only changes the fields it has.
+            this.setWire(entity, posX != null ? posX : entity.getWireX(), posY != null ? posY : entity.getWireY(),
+                    posZ != null ? posZ : entity.getWireZ(), pitch != null ? pitch : entity.getWirePitch(), yaw != null ? yaw : entity.getWireYaw(),
+                    headYaw != null ? headYaw : entity.getWireHeadYaw());
+            this.queueHistoryMove(player, entity, onGround, false, ordinaryMove);
+        }
+    }
+
+    public void onMoveAbsolute(final BoarPlayer player, final BoarPacketContext context, final MoveEntityAbsolutePacket packet) {
+        player.compensatedWorld
+                .fetchTrackedEntity(packet.getRuntimeEntityId())
+                .ifPresent(entity -> {
+                    final Vector3f rotation = Vector3f.from(EntityMovementFlags.wireByteAngle(packet.getRotation().getX()),
+                            EntityMovementFlags.wireByteAngle(packet.getRotation().getY()),
+                            EntityMovementFlags.wireByteAngle(packet.getRotation().getZ()));
+                    final boolean ordinaryMove = !packet.isTeleported() && !packet.isForceMove();
+                    this.queuePositionUpdate(player, entity, packet.getPosition(), rotation, true, true, packet.isTeleported(),
+                            packet.isForceMove(), packet.isForceCompletion(), packet.isOnGround());
+                    if (keepsHistory(entity)) {
+                        this.setWire(entity, packet.getPosition().getX(), packet.getPosition().getY(), packet.getPosition().getZ(), rotation.getX(),
+                                rotation.getY(), rotation.getZ());
+                        this.queueHistoryMove(player, entity, packet.isOnGround(), false, ordinaryMove);
+                    }
+                });
+    }
+
+    public void onMotion(final BoarPlayer player, final BoarPacketContext context, final SetEntityMotionPacket packet) {
+        if (packet.getRuntimeEntityId() == player.runtimeEntityId) {
+            return;
+        }
+        final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
+        if (entity != null) {
+            player.queueAcknowledgment(new VehicleMotionAck(entity, new Vec3(packet.getMotion())));
+            if (keepsHistory(entity)) {
+                player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), false, entity));
+            }
+        }
+    }
+
+    public void onMovePlayer(final BoarPlayer player, final BoarPacketContext context, final MovePlayerPacket packet) {
+        if (packet.getRuntimeEntityId() == player.runtimeEntityId) {
+            return;
+        }
+        player.compensatedWorld
+                .fetchTrackedEntity(packet.getRuntimeEntityId())
+                .ifPresent(entity -> this.queuePositionUpdate(player, entity, packet.getPosition(), packet.getRotation(),
+                        packet.getMode() == MovePlayerPacket.Mode.NORMAL, // tryLerp
+                        false, // fromMoveActorPacket
+                        false, // teleport
+                        false, // forceMoveLocal
+                        false, // forceCompletion
+                        false)); // onGround
     }
 
     // The client keeps a movement history for every entity. We only need it for the ones that can be ridden.
@@ -254,15 +268,15 @@ public class ServerEntityPackets implements PacketListener {
         return entity;
     }
 
-    private void queuePositionUpdate(final CloudburstPacketEvent event, final EntityCache entity, final Vector3f raw, final Vector3f rotation,
+    private void queuePositionUpdate(final BoarPlayer player, final EntityCache entity, final Vector3f raw, final Vector3f rotation,
                                      final boolean tryLerp, final boolean fromMoveActorPacket, final boolean teleport, final boolean forceMoveLocal,
                                      final boolean forceCompletion, final boolean onGround) {
-        queuePositionUpdate(event, entity, raw.getX(), raw.getY(), raw.getZ(), rotation.getX(), rotation.getY(), rotation.getZ(), tryLerp, fromMoveActorPacket,
+        queuePositionUpdate(player, entity, raw.getX(), raw.getY(), raw.getZ(), rotation.getX(), rotation.getY(), rotation.getZ(), tryLerp, fromMoveActorPacket,
                 teleport, forceMoveLocal, forceCompletion, onGround);
     }
 
     private void queuePositionUpdate(
-            final CloudburstPacketEvent event,
+            final BoarPlayer player,
             final EntityCache entity,
             final Float posX,
             Float posY,
@@ -277,7 +291,6 @@ public class ServerEntityPackets implements PacketListener {
             final boolean forceCompletion,
             final boolean onGround
     ) {
-        final BoarPlayer player = event.getPlayer();
         if (posY != null) {
             posY -= entity.getYOffset();
         }

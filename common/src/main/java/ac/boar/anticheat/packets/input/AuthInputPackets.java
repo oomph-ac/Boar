@@ -576,6 +576,23 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
         return vehicle.parkedTeleport != null && vehicle.parkedTeleport != vehicle.preDriverSwitchTeleport ? DismountState.LEFT : DismountState.RIDING;
     }
 
+    public static void onMovePlayer(final BoarPlayer player, final BoarPacketContext context, final MovePlayerPacket packet) {
+        if (packet.getRuntimeEntityId() != player.runtimeEntityId || packet.getMode() == MovePlayerPacket.Mode.HEAD_ROTATION) {
+            return;
+        }
+        Boar.debug(player.getSession().name() + ": [movement-debug] queued server teleport source=MovePlayerPacket mode="
+                + packet.getMode() + " cause=" + packet.getTeleportationCause() + " pos=" + packet.getPosition()
+                + " tick=" + player.tick + " dead=" + player.dead, Boar.DebugMessage.WARNING);
+        final TeleportData.Source source = switch (packet.getMode()) {
+            case NORMAL -> TeleportData.Source.MOVE_PLAYER_NORMAL;
+            case RESPAWN -> TeleportData.Source.MOVE_PLAYER_RESPAWN;
+            default -> TeleportData.Source.MOVE_PLAYER_TELEPORT;
+        };
+        final TeleportData.MovePlayerContext moveContext = new TeleportData.MovePlayerContext(packet.getMode(), packet.getRidingRuntimeEntityId(),
+                packet.getTick(), player.vehicleData);
+        player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), packet.isOnGround(), source, moveContext));
+    }
+
     @Override
     public void onPacketSend(CloudburstPacketEvent event) {
         final BoarPlayer player = event.getPlayer();
@@ -591,19 +608,6 @@ public class AuthInputPackets extends TeleportHandler implements PacketListener 
                 // loading screen would keep the old position.
                 player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), false, TeleportData.Source.OTHER));
                 player.queueAcknowledgment(new DimensionSwitchAck(dimension, packet.getLoadingScreenId()));
-            }
-            case MovePlayerPacket packet when packet.getRuntimeEntityId() == player.runtimeEntityId && packet.getMode() != MovePlayerPacket.Mode.HEAD_ROTATION -> {
-                Boar.debug(player.getSession().name() + ": [movement-debug] queued server teleport source=MovePlayerPacket mode="
-                        + packet.getMode() + " cause=" + packet.getTeleportationCause() + " pos=" + packet.getPosition()
-                        + " tick=" + player.tick + " dead=" + player.dead, Boar.DebugMessage.WARNING);
-                final TeleportData.Source source = switch (packet.getMode()) {
-                    case NORMAL -> TeleportData.Source.MOVE_PLAYER_NORMAL;
-                    case RESPAWN -> TeleportData.Source.MOVE_PLAYER_RESPAWN;
-                    default -> TeleportData.Source.MOVE_PLAYER_TELEPORT;
-                };
-                final TeleportData.MovePlayerContext context = new TeleportData.MovePlayerContext(packet.getMode(), packet.getRidingRuntimeEntityId(),
-                        packet.getTick(), player.vehicleData);
-                player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), packet.isOnGround(), source, context));
             }
             // The vanilla server sends runtime id 0 in the player's own RespawnPacket (Player::recheckSpawnPosition) so accept 0 as well as the player's id.
             case RespawnPacket packet when (packet.getRuntimeEntityId() == player.runtimeEntityId || packet.getRuntimeEntityId() == 0) && packet.getState() != RespawnPacket.State.CLIENT_READY -> {

@@ -14,12 +14,17 @@ public final class BoarPipeline {
         if (route == null) {
             run(context, true);
         } else {
-            run(context, route);
+            run(context, route, true);
         }
     }
 
     public static void fromServer(BoarPacketContext context) {
-        run(context, false);
+        final BoarRoute<?> route = BoarServerRoutes.get(context.packet().getClass());
+        if (route == null) {
+            run(context, false);
+        } else {
+            run(context, route, false);
+        }
     }
 
     // The listeners can clear a cancel of the event among themselves. A cancel of the context stays.
@@ -34,7 +39,7 @@ public final class BoarPipeline {
                         listener.onPacketSend(event);
                     }
                 } catch (Throwable t) {
-                    context.player().fault("listener " + name(listener) + " on " + event.getPacket().getClass().getSimpleName() + (fromClient ? " from the client" : " to the client"), t);
+                    context.player().fault("listener " + name(listener) + " on " + event.getPacket().getClass().getSimpleName() + direction(fromClient), t);
                 }
             }
         } finally {
@@ -44,7 +49,7 @@ public final class BoarPipeline {
 
     // The route takes the place of Boar's own listeners and runs where the first of them is, so it does not run when none of them is in the list.
     // The other listeners run in their place on the shared event, which has the cancel flag of the context, and a cancel that one of them sets drops the packet.
-    private static void run(BoarPacketContext context, BoarRoute<?> route) {
+    private static void run(BoarPacketContext context, BoarRoute<?> route, boolean fromClient) {
         final CloudburstPacketEvent event = context.event;
         boolean routed = false;
         for (PacketListener listener : PacketEvents.getApi().getListeners()) {
@@ -57,18 +62,26 @@ public final class BoarPipeline {
             }
             event.setCancelled(context.cancelled());
             try {
-                listener.onPacketReceived(event);
+                if (fromClient) {
+                    listener.onPacketReceived(event);
+                } else {
+                    listener.onPacketSend(event);
+                }
             } catch (Throwable t) {
-                context.player().fault("listener " + name(listener) + " on " + event.getPacket().getClass().getSimpleName() + " from the client", t);
+                context.player().fault("listener " + name(listener) + " on " + event.getPacket().getClass().getSimpleName() + direction(fromClient), t);
             }
             if (event.isCancelled() && !context.cancelled()) {
                 context.cancel("listener " + name(listener), "set the cancel flag of the event");
             }
         }
         if (context.cancelled() && !context.consumed && Boar.getConfig().debugMode()) {
-            Boar.debug(context.player().getSession().name() + ": [packet-debug] cancelled " + event.getPacket().getClass().getSimpleName() + " from the client step=" + context.cancelStep()
+            Boar.debug(context.player().getSession().name() + ": [packet-debug] cancelled " + event.getPacket().getClass().getSimpleName() + direction(fromClient) + " step=" + context.cancelStep()
                     + " reason=" + context.cancelReason(), Boar.DebugMessage.INFO);
         }
+    }
+
+    private static String direction(boolean fromClient) {
+        return fromClient ? " from the client" : " to the client";
     }
 
     // An anonymous class has no simple name.
