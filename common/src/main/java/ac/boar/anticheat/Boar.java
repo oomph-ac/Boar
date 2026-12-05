@@ -19,7 +19,7 @@ import ac.boar.anticheat.player.BoarPlayerManager;
 import ac.boar.mappings.block.BlockMappingsInst;
 import ac.boar.mappings.entity.EntityMappingsInst;
 import ac.boar.mappings.item.ItemMappingsInst;
-import ac.boar.protocol.PacketEvents;
+import ac.boar.protocol.BoarPacketHookRegistry;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
@@ -43,6 +43,7 @@ public class Boar {
     private final BoarAcknowledgmentRegistry acknowledgmentRegistry = new BoarAcknowledgmentRegistry();
     private final BoarViolationRegistry violationRegistry = new BoarViolationRegistry();
     private final BoarFaultRegistry faultRegistry = new BoarFaultRegistry();
+    private final BoarPacketHookRegistry packetHookRegistry = new BoarPacketHookRegistry();
     private final ChunkSectionCache chunkCache = new ChunkSectionCache();
 
     private BoarPlatform platform;
@@ -87,7 +88,6 @@ public class Boar {
     public void terminate(BoarPlatform platform) {
         // The fault listeners go last, also when a step before them throws, since each step may still report a fault.
         try {
-            PacketEvents.getApi().terminate();
             this.chunkCache.clear();
             // Null when init failed before it set it.
             if (this.playerManager != null) {

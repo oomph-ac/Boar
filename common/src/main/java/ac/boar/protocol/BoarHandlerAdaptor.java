@@ -71,7 +71,7 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
         try {
             BoarPipeline.fromServer(context);
         } catch (Exception e) {
-            this.player.fault("listeners on " + context.packet().getClass().getSimpleName() + " to the client", e);
+            this.player.fault("pipeline on " + context.packet().getClass().getSimpleName() + " to the client", e);
         }
 
         if (context.cancelled()) {
@@ -109,7 +109,7 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
         try {
             BoarPipeline.fromClient(context);
         } catch (Exception e) {
-            this.player.fault("listeners on " + context.packet().getClass().getSimpleName() + " from the client", e);
+            this.player.fault("pipeline on " + context.packet().getClass().getSimpleName() + " from the client", e);
         }
 
         if (context.cancelled()) {

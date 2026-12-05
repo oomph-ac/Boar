@@ -5,7 +5,7 @@ import ac.boar.anticheat.check.api.impl.PacketCheck;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.api.anticheat.annotations.CheckInfo;
-import ac.boar.protocol.api.CloudburstPacketEvent;
+import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
 @CheckInfo(name = "Bad Packet", type = "B")
@@ -15,8 +15,8 @@ public class BadPacketB extends BaseCheck implements PacketCheck {
     }
 
     @Override
-    public void onPacketReceived(CloudburstPacketEvent event) {
-        if (!(event.getPacket() instanceof PlayerAuthInputPacket packet)) {
+    public void onPacketReceived(BoarPacketContext context) {
+        if (!(context.packet() instanceof PlayerAuthInputPacket packet)) {
             return;
         }
 

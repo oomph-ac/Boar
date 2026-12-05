@@ -11,7 +11,7 @@ import ac.boar.anticheat.util.math.ReachUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.api.anticheat.annotations.CheckInfo;
 import ac.boar.api.anticheat.annotations.Experimental;
-import ac.boar.protocol.api.CloudburstPacketEvent;
+import ac.boar.protocol.BoarPacketContext;
 import io.netty.util.ReferenceCountUtil;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.InputMode;
@@ -38,15 +38,15 @@ public final class Reach extends BaseCheck implements PacketCheck {
     }
 
     @Override
-    public void onPacketReceived(final CloudburstPacketEvent event) {
+    public void onPacketReceived(final BoarPacketContext context) {
         // The legacy InteractPacket.DAMAGE path is no longer used by the client for attacks.
         // Suppress it so a spoofed one cannot bypass the deferred reach check below.
-        if (event.getPacket() instanceof InteractPacket interact && interact.getAction() == InteractPacket.Action.DAMAGE) {
-            event.setCancelled(true);
+        if (context.packet() instanceof InteractPacket interact && interact.getAction() == InteractPacket.Action.DAMAGE) {
+            this.cancel(context);
             return;
         }
 
-        if (!(event.getPacket() instanceof InventoryTransactionPacket packet)
+        if (!(context.packet() instanceof InventoryTransactionPacket packet)
                 || packet.getActionType() != 1
                 || packet.getTransactionType() != InventoryTransactionType.ITEM_USE_ON_ENTITY) {
             return;
@@ -67,12 +67,12 @@ public final class Reach extends BaseCheck implements PacketCheck {
         if (invalidTouchRotation) {
             this.fail("invalid touch rotation, yaw=" + player.yaw + ", interactYaw=" + player.interactRotation.getY());
             if (!player.disableMitigations()) {
-                event.setCancelled(true);
+                this.cancel(context);
                 return;
             }
         }
 
-        event.setCancelled(true);
+        this.cancel(context);
         ReferenceCountUtil.retain(packet);
         if (this.pending.size() == MAX_PENDING_ATTACKS) {
             this.resolveInvalid(this.pending.removeFirst());

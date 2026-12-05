@@ -52,9 +52,10 @@ import org.cloudburstmc.protocol.bedrock.packet.UpdateTradePacket;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-// What Boar does with each packet to the client, in order. A packet type with no route goes through the listeners of PacketEvents.
+// What Boar does with each packet to the client, in order. A packet type with no route gets the packet checks only.
 public final class BoarServerRoutes {
     private static final Map<Class<?>, BoarRoute<?>> ROUTES = new IdentityHashMap<>();
+    private static final BoarRoute<BedrockPacket> CHECKS_ONLY = new BoarRoute<BedrockPacket>("to the client").always("checks", PacketCheckRunner::toClient);
 
     static {
         final ServerEntityPackets entities = new ServerEntityPackets();
@@ -189,6 +190,7 @@ public final class BoarServerRoutes {
     }
 
     static BoarRoute<?> get(Class<? extends BedrockPacket> type) {
-        return ROUTES.get(type);
+        final BoarRoute<?> route = ROUTES.get(type);
+        return route == null ? CHECKS_ONLY : route;
     }
 }

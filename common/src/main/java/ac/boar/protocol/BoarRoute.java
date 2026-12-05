@@ -47,6 +47,7 @@ public final class BoarRoute<P extends BedrockPacket> {
             }
         }
         context.step = null;
+        context.finished = true;
     }
 
     @FunctionalInterface
