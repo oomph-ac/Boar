@@ -372,10 +372,6 @@ public class ServerDataPackets {
     }
 
     public static void applyUpdateAttributes(final BoarPlayer player, final UpdateAttributesAck ack) {
-        if (player.vehicleData != null) {
-            return;
-        }
-
         for (final AttributeData data : ack.attributes()) {
             if (data.getName().equals("minecraft:movement")) {
                 player.clientNeedsMovementSpeedAttributeUpdate = false;
