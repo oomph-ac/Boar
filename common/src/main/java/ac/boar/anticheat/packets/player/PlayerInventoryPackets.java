@@ -26,6 +26,7 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.CreativeItemData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
+import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.PotionMixData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.MultiRecipeData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.RecipeData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.ShapedRecipeData;
@@ -147,7 +148,7 @@ public class PlayerInventoryPackets {
         recipes.addAll(packet.getShapedChemistryData());
         recipes.addAll(packet.getSmithingTransformData());
         recipes.addAll(packet.getSmithingTrimData());
-        player.queueAcknowledgment(new CraftingDataAck(recipes, packet.getPotionMixData()));
+        player.queueAcknowledgment(new CraftingDataAck(recipes, packet.getPotionMixData(), packet.isCleanRecipes()));
     }
 
     public static void onContainerOpen(final BoarPlayer player, final BoarPacketContext context, final ContainerOpenPacket packet) {
@@ -246,34 +247,50 @@ public class PlayerInventoryPackets {
 
     public static void applyCraftingData(final BoarPlayer player, final CraftingDataAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
-        inv.getCraftingData().clear();
+        if (ack.cleanRecipes()) {
+            inv.getCraftingData().clear();
+        }
 
         for (final RecipeData data : ack.recipes()) {
             switch (data.getType()) {
                 case MULTI -> {
                     final MultiRecipeData recipe = (MultiRecipeData) data;
-                    inv.getCraftingData().put(recipe.getNetId(), recipe);
+                    addRecipe(inv, recipe.getNetId(), recipe);
                 }
                 case SHAPED -> {
                     final ShapedRecipeData recipe = (ShapedRecipeData) data;
-                    inv.getCraftingData().put(recipe.getNetId(), recipe);
+                    addRecipe(inv, recipe.getNetId(), recipe);
                 }
                 case SHAPELESS -> {
                     final ShapelessRecipeData recipe = (ShapelessRecipeData) data;
-                    inv.getCraftingData().put(recipe.getNetId(), recipe);
+                    addRecipe(inv, recipe.getNetId(), recipe);
                 }
                 case SMITHING_TRANSFORM -> {
                     final SmithingTransformRecipeData recipe = (SmithingTransformRecipeData) data;
-                    inv.getCraftingData().put(recipe.getNetId(), recipe);
+                    addRecipe(inv, recipe.getNetId(), recipe);
                 }
                 case SMITHING_TRIM -> {
                     final SmithingTrimRecipeData recipe = (SmithingTrimRecipeData) data;
-                    inv.getCraftingData().put(recipe.getNetId(), recipe);
+                    addRecipe(inv, recipe.getNetId(), recipe);
                 }
             }
         }
 
-        inv.setPotionMixData(ack.potionMixes());
+        // The packet never clears the potion mixes, and the client keeps a mix it holds over a new one with the same input and reagent.
+        for (final PotionMixData mix : ack.potionMixes()) {
+            final boolean held = inv.getPotionMixData().stream().anyMatch(other -> other.getInputId() == mix.getInputId() && other.getInputMeta() == mix.getInputMeta()
+                    && other.getReagentId() == mix.getReagentId() && other.getReagentMeta() == mix.getReagentMeta());
+            if (!held) {
+                inv.getPotionMixData().add(mix);
+            }
+        }
+    }
+
+    // The client keeps a recipe it holds over a new one with the same network ID, and takes none with network ID 0.
+    private static void addRecipe(final CompensatedInventory inv, final int netId, final RecipeData recipe) {
+        if (netId != 0) {
+            inv.getCraftingData().putIfAbsent(netId, recipe);
+        }
     }
 
     public static void applyContainerOpen(final BoarPlayer player, final ContainerOpenAck ack) {

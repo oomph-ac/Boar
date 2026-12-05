@@ -8,7 +8,7 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.RecipeDa
 
 import java.util.List;
 
-public record CraftingDataAck(List<RecipeData> recipes, List<PotionMixData> potionMixes) implements Acknowledgment {
+public record CraftingDataAck(List<RecipeData> recipes, List<PotionMixData> potionMixes, boolean cleanRecipes) implements Acknowledgment {
     @Override
     public void apply(BoarPlayer player) {
         PlayerInventoryPackets.applyCraftingData(player, this);
