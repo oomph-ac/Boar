@@ -12,7 +12,6 @@ public final class BundleData {
     @Setter
     @Getter
     private int bundleId = -1;
-    public int count = 0;
 
     public BundleData() {
         Arrays.fill(this.contents, ItemCache.AIR);
@@ -26,7 +25,7 @@ public final class BundleData {
         }
 
         // Exceed the possible size.
-        if (this.count + cache.count() > 64) {
+        if (this.count() + cache.count() > 64) {
             return false;
         }
 
@@ -37,7 +36,16 @@ public final class BundleData {
             this.contents[slot] = current;
         }
 
-        this.count += cache.count();
         return true;
+    }
+
+    public int count() {
+        int count = 0;
+        for (final ItemCache item : this.contents) {
+            if (!item.isEmpty()) {
+                count += item.count();
+            }
+        }
+        return count;
     }
 }

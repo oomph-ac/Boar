@@ -63,8 +63,6 @@ public final class BundleClickProcessor {
                 cache.count(cache.count() - count);
                 destinationContainer.set(destinationSlot, cache.clone().count(count));
             }
-
-            bundleItem.getBundle().count -= count;
         } else {
             // Moving an item into the bundle!
             final ContainerCache sourceContainer = ItemRequestProcessor.findContainer(inventory, source.getContainer());
@@ -88,7 +86,7 @@ public final class BundleClickProcessor {
                 return new BundleResponse(true, false);
             }
 
-            boolean valid = bundleItem.getBundle().add(destinationSlot, sourceCache);
+            boolean valid = bundleItem.getBundle().add(destinationSlot, sourceCache.clone().count(count));
             if (valid) {
                 if (count == sourceCache.count()) {
                     sourceContainer.set(sourceSlot, ItemCache.AIR);
