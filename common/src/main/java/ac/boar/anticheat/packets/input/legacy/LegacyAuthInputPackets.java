@@ -382,7 +382,8 @@ public class LegacyAuthInputPackets {
             } else if (player.tick >= player.serverClearedSprintTick + 2
                     && player.getInputData().contains(PlayerAuthInputData.SPRINT_DOWN)
                     && player.input.getZ() >= 0.7071F
-                    && !player.getFlagTracker().has(EntityFlag.USING_ITEM)
+                    // SprintTriggerSystem::doIntentTick blocks the sprint only while the item use slows the player, which an item of factor 1.0 does not.
+                    && !(player.getFlagTracker().has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlowdownFactor() != 1.0F)
                     && !isClientItemSlowed(player)
                     && (player.hunger > 6 || player.gameType == GameType.CREATIVE)) {
                 player.setSprinting(true);
