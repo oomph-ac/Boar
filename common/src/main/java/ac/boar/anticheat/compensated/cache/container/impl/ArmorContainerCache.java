@@ -10,14 +10,22 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerType;
 import java.util.Map;
 
 public class ArmorContainerCache extends ContainerCache {
+    // The head, chest, legs and feet, and the body slot that only animals use.
+    public static final int SIZE = 5;
+    public static final int PLAYER_SLOTS = 4;
+
     public ArmorContainerCache(CompensatedInventory inventory) {
-        super(inventory, (byte) ContainerId.ARMOR, ContainerType.INVENTORY, null, -1L);
+        super(inventory, (byte) ContainerId.ARMOR, ContainerType.INVENTORY, null, -1L, 0, SIZE);
+    }
+
+    // The client takes no more than its armor slots.
+    @Override
+    public void ensureSlots(int slots) {
     }
 
     @Override
-    public void set(int slot, ItemCache cache, boolean offset) {
+    protected void changed(int slot, ItemCache old, ItemCache cache) {
         if (slot == 2) { // Accounting for swift sneak.
-            ItemCache old = this.get(2);
             Map<Enchantment, Integer> oldEnchantments = CompensatedInventory.getEnchantments(old.getData());
             Map<Enchantment, Integer> newEnchantments = CompensatedInventory.getEnchantments(cache.getData());
 
@@ -32,7 +40,5 @@ public class ArmorContainerCache extends ContainerCache {
                 }
             }
         }
-
-        super.set(slot, cache, offset);
     }
 }

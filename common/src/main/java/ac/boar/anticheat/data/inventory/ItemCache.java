@@ -63,8 +63,7 @@ public class ItemCache {
                 return cache;
             }
 
-            final BundleData bundle = new BundleData();
-            bundle.setBundleId(id);
+            final BundleData bundle = new BundleData(inventory, id);
             cache.setBundle(bundle);
 
             inventory.getBundleCache().put(bundle.getBundleId(), cache);

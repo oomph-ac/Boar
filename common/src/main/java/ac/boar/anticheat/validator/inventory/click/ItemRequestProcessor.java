@@ -1,10 +1,10 @@
 package ac.boar.anticheat.validator.inventory.click;
 
-import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
+import ac.boar.anticheat.compensated.cache.container.impl.ArmorContainerCache;
+import ac.boar.anticheat.compensated.cache.container.impl.PlayerUIContainerCache;
 import ac.boar.anticheat.data.inventory.ItemCache;
-import ac.boar.anticheat.data.inventory.SlotSnapshot;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import lombok.Getter;
@@ -25,9 +25,7 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemSt
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.*;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 @RequiredArgsConstructor
 public class ItemRequestProcessor {
@@ -44,17 +42,9 @@ public class ItemRequestProcessor {
     @Getter
     private final List<String> skippedReasons = new ArrayList<>();
 
-    private final Map<SnapshotKey, SlotSnapshot> snapshots = new LinkedHashMap<>();
-
-    private record SnapshotKey(ContainerCache container, int slot) {
-    }
-
-    private void snapshot(final ContainerCache cache, final int slot) {
-        if (cache == null || !cache.holdsSlot(slot)) {
-            return;
-        }
-        this.snapshots.computeIfAbsent(new SnapshotKey(cache, slot),  key -> new SlotSnapshot(cache, slot, cache.get(slot).clone()));
-    }
+    private int requestId;
+    // Whether the request has an action that makes an item, the only kind after which the client names the created output.
+    private boolean creates;
 
     private boolean fail(final String reason) {
         this.failReasons.add(reason);
@@ -72,7 +62,15 @@ public class ItemRequestProcessor {
 
     public boolean processAll(final ItemStackRequest request) {
         final int before = this.failReasons.size();
-        this.snapshots.clear();
+        this.requestId = request.getRequestId();
+        this.creates = false;
+        for (final ItemStackRequestAction action : request.getActions()) {
+            this.creates |= switch (action.getType()) {
+                case CRAFT_RECIPE, CRAFT_RECIPE_AUTO, CRAFT_CREATIVE, CRAFT_RECIPE_OPTIONAL, CRAFT_REPAIR_AND_DISENCHANT, CRAFT_LOOM, CRAFT_NON_IMPLEMENTED_DEPRECATED,
+                     LAB_TABLE_COMBINE, CREATE -> true;
+                default -> false;
+            };
+        }
 
         if (player.gameType != GameType.CREATIVE) {
             boolean hasCraft = false;
@@ -110,24 +108,19 @@ public class ItemRequestProcessor {
 
         this.queuedItems.clear();
 
-        if (!this.snapshots.isEmpty()) {
-            final Map<Integer, List<SlotSnapshot>> pending = player.compensatedInventory.pendingRequests;
-            pending.put(request.getRequestId(), new ArrayList<>(this.snapshots.values()));
-
-            // Prevent abuse against clients not sending back acknowledgments
-            while (pending.size() > 64) {
-                final Integer evicted = pending.keySet().iterator().next();
-                pending.remove(evicted);
-                Boar.debug(player.getSession().name() + ": dropped pending item stack request " + evicted, Boar.DebugMessage.WARNING);
-            }
-        }
-
         return this.failReasons.size() == before;
     }
 
     public boolean handle(final ItemStackRequestAction action) {
         final CompensatedInventory inventory = player.compensatedInventory;
         final ItemStackRequestActionType type = action.getType();
+        for (final ItemStackRequestSlotData slot : slotsOf(action)) {
+            final boolean createdOutput = slot.getContainer() == ContainerSlotType.CREATED_OUTPUT;
+            if (createdOutput ? !this.creates || slot.getSlot() != PlayerUIContainerCache.CREATED_OUTPUT_SLOT : !isClientSlot(inventory, slot.getContainer(), slot.getSlot())) {
+                return fail(type + ": the client never names slot " + slot.getSlot() + " of " + slot.getContainer());
+            }
+        }
+
         switch (type) {
             case CRAFT_CREATIVE -> {
                 if (player.gameType != GameType.CREATIVE) {
@@ -147,8 +140,8 @@ public class ItemRequestProcessor {
 
             case CRAFT_RECIPE -> {
                 final CraftRecipeAction craftAction = (CraftRecipeAction) action;
-                final ContainerCache grid = this.findContainer(ContainerSlotType.CRAFTING_INPUT);
-                final boolean workbench = grid != null && grid.getType() == ContainerType.WORKBENCH;
+                final ContainerCache grid = inventory.playerUIContainer;
+                final boolean workbench = inventory.openContainer != null && inventory.openContainer.getType() == ContainerType.WORKBENCH;
                 {
                     final RecipeData rawRecipe = inventory.getCraftingData().get(craftAction.getRecipeNetworkId());
                     if (rawRecipe == null) {
@@ -156,13 +149,10 @@ public class ItemRequestProcessor {
                         break;
                     }
 
-                    if (grid == null || grid.getContents() == null) {
-                        break;
-                    }
-
                     final List<ItemData> ingredients = new ArrayList<>();
-                    for (int i = 0; i < grid.getContents().length; i++) {
-                        ingredients.add(grid.get(grid.getOffset() + i).getData());
+                    final int firstSlot = workbench ? PlayerUIContainerCache.CRAFTING_3X3_FIRST_SLOT : PlayerUIContainerCache.CRAFTING_2X2_FIRST_SLOT;
+                    for (int i = 0; i < (workbench ? 9 : 4); i++) {
+                        ingredients.add(grid.get(firstSlot + i).getData());
                     }
 
                     List<ItemData> results = null;
@@ -291,7 +281,7 @@ public class ItemRequestProcessor {
             case TAKE, PLACE -> {
                 final TransferItemStackRequestAction transferAction = (TransferItemStackRequestAction) action;
 
-                final BundleClickProcessor.BundleResponse response = BundleClickProcessor.processBundleClick(inventory, transferAction);
+                final BundleClickProcessor.BundleResponse response = BundleClickProcessor.processBundleClick(inventory, this.requestId, transferAction);
                 if (response.bundle()) {
                     if (!response.valid()) {
                         return fail(type + ": invalid bundle click, source=" + transferAction.getSource().getContainer()
@@ -306,11 +296,11 @@ public class ItemRequestProcessor {
                 final ItemStackRequestSlotData source = transferAction.getSource();
                 final ItemStackRequestSlotData destination = transferAction.getDestination();
 
-                final ContainerCache sourceContainer = this.findContainer(source.getContainer());
-                final ContainerCache destinationContainer = this.findContainer(destination.getContainer());
-
                 final int sourceSlot = source.getSlot();
                 final int destinationSlot = destination.getSlot();
+
+                final ContainerCache sourceContainer = this.findContainer(source);
+                final ContainerCache destinationContainer = this.findContainer(destination);
 
                 // From creative menu, crafting or other actions.
                 final boolean create = !this.queuedItems.isEmpty() && sourceSlot == 50 && source.getContainer() == ContainerSlotType.CREATED_OUTPUT;
@@ -356,14 +346,15 @@ public class ItemRequestProcessor {
                     this.remove(sourceContainer, sourceSlot, sourceData, count);
                 }
 
-                this.snapshot(destinationContainer, destinationSlot);
-                if (destinationData.getData().isNull()) {
+                // The source may be the destination.
+                final ItemCache destinationLeft = destinationContainer.get(destinationSlot);
+                if (destinationLeft.getData().isNull()) {
                     final ItemCache cache1 = sourceData.clone();
                     cache1.count(count);
 
-                    destinationContainer.set(destinationSlot, cache1);
+                    inventory.predict(this.requestId, destinationContainer, destinationSlot, cache1);
                 } else {
-                    this.add(destinationData, count);
+                    inventory.predict(this.requestId, destinationContainer, destinationSlot, destinationLeft.clone().count(destinationLeft.count() + count));
                 }
             }
 
@@ -373,11 +364,11 @@ public class ItemRequestProcessor {
                 final ItemStackRequestSlotData source = swapAction.getSource();
                 final ItemStackRequestSlotData destination = swapAction.getDestination();
 
-                final ContainerCache sourceContainer = this.findContainer(source.getContainer());
-                final ContainerCache destinationContainer = this.findContainer(destination.getContainer());
-
                 final int sourceSlot = source.getSlot();
                 final int destinationSlot = destination.getSlot();
+
+                final ContainerCache sourceContainer = this.findContainer(source);
+                final ContainerCache destinationContainer = this.findContainer(destination);
 
                 if (sourceSlot < 0 || destinationSlot < 0) {
                     return fail("SWAP: negative slot, source=" + source.getContainer() + ":" + sourceSlot + ", dest=" + destination.getContainer() + ":" + destinationSlot);
@@ -401,10 +392,8 @@ public class ItemRequestProcessor {
                 }
 
                 // Now simply swap :D
-                this.snapshot(sourceContainer, sourceSlot);
-                this.snapshot(destinationContainer, destinationSlot);
-                sourceContainer.set(sourceSlot, destinationData);
-                destinationContainer.set(destinationSlot, sourceData);
+                inventory.predict(this.requestId, sourceContainer, sourceSlot, destinationData);
+                inventory.predict(this.requestId, destinationContainer, destinationSlot, sourceData);
             }
 
             case DROP -> {
@@ -414,16 +403,16 @@ public class ItemRequestProcessor {
 
                 // Player is clicking outside the window to drop.
                 if (source.getContainer() == ContainerSlotType.CURSOR) {
-                    final ItemCache cursor = inventory.hudContainer.get(0);
+                    final ItemCache cursor = inventory.playerUIContainer.get(PlayerUIContainerCache.CURSOR_SLOT);
                     if (!cursor.getData().isValid() || slot != 0) { // Slot 0 is cursor slot.
                         return fail("DROP: invalid cursor drop, slot=" + slot
                                 + ", cursor=" + ItemTransactionValidator.describe(cursor.getData())
                                 + ", count=" + dropAction.getCount());
                     }
 
-                    this.remove(inventory.hudContainer, 0, cursor, dropAction.getCount());
+                    this.remove(inventory.playerUIContainer, PlayerUIContainerCache.CURSOR_SLOT, cursor, dropAction.getCount());
                 } else { // Dropping by pressing Q?
-                    final ContainerCache sourceContainer = this.findContainer(source.getContainer());
+                    final ContainerCache sourceContainer = this.findContainer(source);
                     if (slotOutOfBounds(sourceContainer, slot)) {
                         return skip("DROP: source " + source.getContainer() + ":" + slot + " may not be modelled properly");
                     }
@@ -436,9 +425,9 @@ public class ItemRequestProcessor {
             case DESTROY -> {
                 final DestroyAction destroyAction = (DestroyAction) action;
                 final ItemStackRequestSlotData source = destroyAction.getSource();
-                final ContainerCache sourceContainer = this.findContainer(source.getContainer());
-
                 final int slot = source.getSlot();
+                final ContainerCache sourceContainer = this.findContainer(source);
+
                 if (slotOutOfBounds(sourceContainer, slot)) {
                     return skip("DESTROY: source " + source.getContainer() + ":" + slot + " may not be modelled properly");
                 }
@@ -457,9 +446,9 @@ public class ItemRequestProcessor {
             case CONSUME -> {
                 final ConsumeAction consumeAction = (ConsumeAction) action;
                 final ItemStackRequestSlotData source = consumeAction.getSource();
-                final ContainerCache sourceContainer = this.findContainer(source.getContainer());
-
                 final int slot = source.getSlot();
+                final ContainerCache sourceContainer = this.findContainer(source);
+
                 if (slotOutOfBounds(sourceContainer, slot)) {
                     return skip("CONSUME: source " + source.getContainer() + ":" + slot + " may not be modelled properly");
                 }
@@ -479,44 +468,77 @@ public class ItemRequestProcessor {
         return true;
     }
 
-    public void add(final ItemCache data, final int counts) {
-        data.count(data.count() + counts);
-    }
-
     private void remove(final ContainerCache cache, final int slot, final ItemCache data, final int counts) {
-        this.snapshot(cache, slot);
-
+        final CompensatedInventory inventory = player.compensatedInventory;
         if (counts >= data.count()) {
-            cache.set(slot, ItemData.AIR);
+            inventory.predict(this.requestId, cache, slot, ItemCache.AIR);
         } else {
             if (data.count() > 0) {
                 if ((data.count() - counts) <= 0) {
-                    cache.set(slot, ItemCache.AIR);
+                    inventory.predict(this.requestId, cache, slot, ItemCache.AIR);
                 } else {
-                    data.count(data.count() - counts);
+                    inventory.predict(this.requestId, cache, slot, data.clone().count(data.count() - counts));
                 }
             }
         }
     }
 
-    private ContainerCache findContainer(final ContainerSlotType type) {
-        return findContainer(player.compensatedInventory, type);
+    private ContainerCache findContainer(final ItemStackRequestSlotData data) {
+        return findContainer(player.compensatedInventory, data);
     }
 
-    public static ContainerCache findContainer(final CompensatedInventory inventory, final ContainerSlotType type) {
+    public static ContainerCache findContainer(final CompensatedInventory inventory, final ItemStackRequestSlotData data) {
+        return findContainer(inventory, data.getContainer(), data.getContainerName() == null ? null : data.getContainerName().getDynamicId(), data.getSlot());
+    }
+
+    // The container that holds this slot of this container type, or null if Boar does not model it or the client never names it.
+    public static ContainerCache findContainer(final CompensatedInventory inventory, final ContainerSlotType type, final Integer dynamicId, final int slot) {
+        if (!isClientSlot(inventory, type, slot)) {
+            return null;
+        }
+        if (PlayerUIContainerCache.keeps(type)) {
+            return inventory.playerUIContainer;
+        }
+
         ContainerCache cache;
         switch (type) {
-            case CURSOR -> cache = inventory.hudContainer;
             case ARMOR -> cache = inventory.armorContainer;
-            case OFFHAND -> cache = inventory.offhandContainer;
+            case OFFHAND -> cache = inventory.handContainer;
             case INVENTORY, HOTBAR, HOTBAR_AND_INVENTORY -> cache = inventory.inventoryContainer;
-            case CRAFTING_INPUT -> {
-                final ContainerCache open = inventory.openContainer;
-                cache = open != null && open.getType() == ContainerType.WORKBENCH ? open : inventory.craftingGridContainer;
+            case DYNAMIC_CONTAINER -> {
+                final ItemCache bundle = dynamicId == null ? null : inventory.getBundleCache().get(dynamicId);
+                cache = bundle == null ? null : bundle.getBundle().getContainer();
             }
+            case CREATED_OUTPUT -> cache = null;
             default -> cache = inventory.openContainer;
         }
 
         return cache;
+    }
+
+    // Whether the client can name this slot of this container type in a request.
+    private static boolean isClientSlot(final CompensatedInventory inventory, final ContainerSlotType type, final int slot) {
+        return switch (type) {
+            case OFFHAND -> slot == CompensatedInventory.OFFHAND_SLOT;
+            case ARMOR -> slot >= 0 && slot < ArmorContainerCache.PLAYER_SLOTS;
+            // The 3x3 grid only with a workbench open, and the 2x2 grid only without one.
+            case CRAFTING_INPUT -> {
+                final boolean workbench = inventory.openContainer != null && inventory.openContainer.getType() == ContainerType.WORKBENCH;
+                final int first = workbench ? PlayerUIContainerCache.CRAFTING_3X3_FIRST_SLOT : PlayerUIContainerCache.CRAFTING_2X2_FIRST_SLOT;
+                yield slot >= first && slot < first + (workbench ? 9 : 4);
+            }
+            default -> !PlayerUIContainerCache.keeps(type) || PlayerUIContainerCache.isSlotOf(type, slot);
+        };
+    }
+
+    private static List<ItemStackRequestSlotData> slotsOf(final ItemStackRequestAction action) {
+        return switch (action) {
+            case TransferItemStackRequestAction transfer -> List.of(transfer.getSource(), transfer.getDestination());
+            case SwapAction swap -> List.of(swap.getSource(), swap.getDestination());
+            case DropAction drop -> List.of(drop.getSource());
+            case DestroyAction destroy -> List.of(destroy.getSource());
+            case ConsumeAction consume -> List.of(consume.getSource());
+            default -> List.of();
+        };
     }
 }

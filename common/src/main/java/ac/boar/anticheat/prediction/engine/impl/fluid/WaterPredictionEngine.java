@@ -24,7 +24,7 @@ public class WaterPredictionEngine extends PredictionEngine {
 
     @Override
     public Vec3 travel(Vec3 vec3) {
-        ItemData boostSlot = player.compensatedInventory.armorContainer.get(3).getData();
+        ItemData boostSlot = player.compensatedInventory.armorContainer.getBacking(3).getData();
         Map<Enchantment, Integer> enchantments = CompensatedInventory.getEnchantments(boostSlot);
         Integer depthStrider = enchantments.get(Enchantment.DEPTH_STRIDER);
 

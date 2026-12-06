@@ -25,11 +25,12 @@ public class PlayerContainerCache extends ContainerCache {
         return BoarItemStack.of(this.inventory.getPlayer().getSession(), this.getHeldItemData());
     }
 
+    // The server's item, as the client's own inventory holds it.
     public ItemCache getItemFromSlot(final int slot) {
         if (slot < 0 || slot >= this.getContainerSize()) {
             return ItemCache.AIR;
         }
 
-        return this.get(slot);
+        return this.getBacking(slot);
     }
 }

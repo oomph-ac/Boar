@@ -477,9 +477,10 @@ public final class ItemTransactionValidator {
                             }
 
                             if (player.gameType != GameType.CREATIVE) {
-                                heldItem.count(heldItem.count() - 1);
-                                if (heldItem.count() <= 0) {
+                                if (heldItem.count() - 1 <= 0) {
                                     inventory.inventoryContainer.set(inventory.heldItemSlot, ItemCache.AIR);
+                                } else {
+                                    inventory.inventoryContainer.set(inventory.heldItemSlot, heldItem.clone().count(heldItem.count() - 1));
                                 }
                             }
                         }
@@ -543,7 +544,7 @@ public final class ItemTransactionValidator {
 
                             if (slotData.getContainerId() == 6) {
                                 ItemData oldHotbar = inventory.inventoryContainer.getHeldItemData();
-                                inventory.inventoryContainer.set(packet.getHotbarSlot(), inventory.armorContainer.get(actualSlot));
+                                inventory.inventoryContainer.set(packet.getHotbarSlot(), inventory.armorContainer.getBacking(actualSlot));
                                 inventory.armorContainer.set(actualSlot, oldHotbar);
                             }
                         }
@@ -683,14 +684,15 @@ public final class ItemTransactionValidator {
     // Same as BucketItem::_useOn: one empty bucket comes off the held stack. The filled bucket takes the held slot if the stack ran out,
     // else the first empty inventory slot (hotbar first). With no empty slot it is dropped.
     private static void fillHeldBucket(final CompensatedInventory inventory, final ItemCache held, final ItemData filled) {
-        held.count(held.count() - 1);
-        if (held.isEmpty()) {
+        final ItemCache left = held.clone().count(held.count() - 1);
+        if (left.isEmpty()) {
             inventory.inventoryContainer.set(inventory.heldItemSlot, filled);
             return;
         }
+        inventory.inventoryContainer.set(inventory.heldItemSlot, left);
 
         for (int slot = 0; slot < inventory.inventoryContainer.getContainerSize(); slot++) {
-            if (inventory.inventoryContainer.get(slot).isEmpty()) {
+            if (inventory.inventoryContainer.getBacking(slot).isEmpty()) {
                 inventory.inventoryContainer.set(slot, filled);
                 return;
             }

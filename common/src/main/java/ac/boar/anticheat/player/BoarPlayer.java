@@ -587,7 +587,7 @@ public final class BoarPlayer extends PlayerData {
             // GroundTravelTypeSystem::calcMoveRelativeSpeed - soul sand (without Soul Speed) only raises the friction used here, not the friction that slows velocity down at the end of the tick.
             float friction = slipperiness;
             if (this.compensatedWorld.getBlockState(this.getBlockPosBelowThatAffectsMyMovement(), 0).is(Blocks.SOUL_SAND) &&
-                    !CompensatedInventory.getEnchantments(this.compensatedInventory.armorContainer.get(3).getData()).containsKey(Enchantment.SOUL_SPEED)) {
+                    !CompensatedInventory.getEnchantments(this.compensatedInventory.armorContainer.getBacking(3).getData()).containsKey(Enchantment.SOUL_SPEED)) {
                 friction *= 1.225F;
             }
 

@@ -30,7 +30,7 @@ public class PlayerTicker extends LivingTicker {
 
             // Player don't get affected by swift sneak the first 2 ticks.
             if (player.ticksSinceCanSlowdown > 2) {
-                final Map<Enchantment, Integer> enchantments = CompensatedInventory.getEnchantments(player.compensatedInventory.armorContainer.get(2).getData());
+                final Map<Enchantment, Integer> enchantments = CompensatedInventory.getEnchantments(player.compensatedInventory.armorContainer.getBacking(2).getData());
                 if (enchantments.containsKey(Enchantment.SWIFT_SNEAK)) {
                     sneakingMultiplier += player.sneakingAttributeModifier;
                 }

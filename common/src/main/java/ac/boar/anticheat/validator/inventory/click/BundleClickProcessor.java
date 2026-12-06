@@ -3,12 +3,13 @@ package ac.boar.anticheat.validator.inventory.click;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
 import ac.boar.anticheat.data.inventory.ItemCache;
+import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequestSlotData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.TransferItemStackRequestAction;
 
 public final class BundleClickProcessor {
-    public static BundleResponse processBundleClick(final CompensatedInventory inventory, final TransferItemStackRequestAction action) {
+    public static BundleResponse processBundleClick(final CompensatedInventory inventory, final int requestId, final TransferItemStackRequestAction action) {
         // Not a bundle, handle normally.
         if (!isBundle(action.getDestination()) && !isBundle(action.getSource())) {
             return new BundleResponse(false, false);
@@ -33,7 +34,7 @@ public final class BundleClickProcessor {
 
         // Player is trying to release the item...
         if (isBundle(action.getSource())) {
-            final ContainerCache destinationContainer = ItemRequestProcessor.findContainer(inventory, destination.getContainer());
+            final ContainerCache destinationContainer = ItemRequestProcessor.findContainer(inventory, destination);
 
             if (destinationContainer == null || !destinationContainer.holdsSlot(destinationSlot)) {
                 return new BundleResponse(true, false);
@@ -44,28 +45,34 @@ public final class BundleClickProcessor {
                 // System.out.println("CAN'T FIND BUNDLE CACHE!");
                 return new BundleResponse(true, false);
             }
-            if (sourceSlot >= bundleItem.getBundle().getContents().length) {
+            final ContainerCache bundle = bundleItem.getBundle().getContainer();
+            if (!bundle.holdsSlot(sourceSlot)) {
                 return new BundleResponse(true, false);
             }
 
-            final ItemCache cache = bundleItem.getBundle().getContents()[sourceSlot];
+            final ItemCache cache = bundle.get(sourceSlot);
             if (cache.getData().isNull() || count > cache.count()) {
                 // System.out.println("INVALID COUNT!");
                 // System.out.println(cache.getData());
                 return new BundleResponse(true, false);
             }
 
+            final ItemCache destinationCache = destinationContainer.get(destinationSlot);
+            if (!destinationCache.getData().isNull() && !ItemTransactionValidator.validate(cache.getData(), destinationCache.getData())) {
+                return new BundleResponse(true, false);
+            }
+
+            final ItemCache taken = destinationCache.getData().isNull() ? cache.clone().count(count) : destinationCache.clone().count(destinationCache.count() + count);
             if (cache.count() == count) {
                 // Remove this item completely and move it to the destination.
-                destinationContainer.set(destinationSlot, cache);
-                bundleItem.getBundle().getContents()[sourceSlot] = ItemCache.AIR;
+                inventory.predict(requestId, bundle, sourceSlot, ItemCache.AIR);
             } else {
-                cache.count(cache.count() - count);
-                destinationContainer.set(destinationSlot, cache.clone().count(count));
+                inventory.predict(requestId, bundle, sourceSlot, cache.clone().count(cache.count() - count));
             }
+            inventory.predict(requestId, destinationContainer, destinationSlot, taken);
         } else {
             // Moving an item into the bundle!
-            final ContainerCache sourceContainer = ItemRequestProcessor.findContainer(inventory, source.getContainer());
+            final ContainerCache sourceContainer = ItemRequestProcessor.findContainer(inventory, source);
 
             if (sourceContainer == null || !sourceContainer.holdsSlot(sourceSlot)) {
                 return new BundleResponse(true, false);
@@ -76,7 +83,7 @@ public final class BundleClickProcessor {
                 // System.out.println("CAN'T FIND BUNDLE CACHE!");
                 return new BundleResponse(true, false);
             }
-            if (destinationSlot >= bundleItem.getBundle().getContents().length) {
+            if (!bundleItem.getBundle().getContainer().holdsSlot(destinationSlot)) {
                 return new BundleResponse(true, false);
             }
 
@@ -86,12 +93,14 @@ public final class BundleClickProcessor {
                 return new BundleResponse(true, false);
             }
 
-            boolean valid = bundleItem.getBundle().add(destinationSlot, sourceCache.clone().count(count));
+            final ItemCache added = bundleItem.getBundle().itemAfterAdding(destinationSlot, sourceCache.clone().count(count));
+            boolean valid = added != null;
             if (valid) {
+                inventory.predict(requestId, bundleItem.getBundle().getContainer(), destinationSlot, added);
                 if (count == sourceCache.count()) {
-                    sourceContainer.set(sourceSlot, ItemCache.AIR);
+                    inventory.predict(requestId, sourceContainer, sourceSlot, ItemCache.AIR);
                 } else {
-                    sourceContainer.set(sourceSlot, sourceCache.count(sourceCache.count() - count));
+                    inventory.predict(requestId, sourceContainer, sourceSlot, sourceCache.clone().count(sourceCache.count() - count));
                 }
             }
 

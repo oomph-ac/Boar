@@ -11,10 +11,11 @@ import ac.boar.anticheat.ack.types.ItemStackResponseAck;
 import ac.boar.anticheat.ack.types.UpdateTradeAck;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
+import ac.boar.anticheat.compensated.cache.container.impl.PlayerUIContainerCache;
 import ac.boar.anticheat.compensated.cache.container.impl.TradeContainerCache;
 import ac.boar.anticheat.check.impl.inventory.Inventory;
 import ac.boar.anticheat.data.inventory.ItemCache;
-import ac.boar.anticheat.data.inventory.SlotSnapshot;
+import ac.boar.anticheat.data.inventory.SlotPrediction;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.block.BlockUtil;
@@ -137,6 +138,16 @@ public class PlayerInventoryPackets {
         }
 
         inventory.openContainer = null;
+    }
+
+    // A request that does not reach the server gets no answer, so its predictions go.
+    public static void dropCancelledRequests(final BoarPlayer player, final BoarPacketContext context, final ItemStackRequestPacket packet) {
+        if (!context.cancelled()) {
+            return;
+        }
+        for (final ItemStackRequest request : packet.getRequests()) {
+            player.compensatedInventory.dropRequest(request.getRequestId());
+        }
     }
 
     public static void onMobEquipment(final BoarPlayer player, final BoarPacketContext context, final MobEquipmentPacket packet) {
@@ -307,7 +318,9 @@ public class PlayerInventoryPackets {
 
     public static void applyContainerOpen(final BoarPlayer player, final ContainerOpenAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
-        final ContainerCache existing = inv.getContainer(ack.id());
+        // The client builds a new screen for each open, and Boar takes the player's own container only for the inventory screen.
+        inv.openContainer = null;
+        final ContainerCache existing = ack.type() == ContainerType.INVENTORY ? inv.getContainer(ack.id()) : null;
         inv.openContainer = Objects.requireNonNullElseGet(existing, () -> new ContainerCache(inv, ack.id(), ack.type(), ack.blockPosition(), ack.uniqueEntityId()));
     }
 
@@ -319,25 +332,25 @@ public class PlayerInventoryPackets {
 
     public static void applyInventorySlot(final BoarPlayer player, final InventorySlotAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
-        if (ack.containerId() == 125) {
-            final NbtMap tag = ack.storageItem() == null ? null : ack.storageItem().getTag();
-            if (tag == null || !tag.containsKey("bundle_id")) {
-                return;
+        if (ack.containerId() == ContainerId.CONTAINER_ID_REGISTRY) {
+            final ContainerCache bundle = findBundle(inv, ack.storageItem());
+            if (bundle != null && bundle.holdsSlot(ack.slot())) {
+                bundle.set(ack.slot(), ack.item());
             }
-            final ItemCache cache = inv.getBundleCache().get(tag.getInt("bundle_id"));
-            if (cache == null) {
-                return;
-            }
-            final ItemCache[] contents = cache.getBundle().getContents();
-            if (ack.slot() < 0 || ack.slot() >= contents.length) {
-                return;
-            }
-            contents[ack.slot()] = ItemCache.build(inv, ack.item());
+            return;
+        }
+
+        // The client takes the offhand only from InventoryContent.
+        if (ack.containerId() == ContainerId.OFFHAND) {
             return;
         }
 
         final ContainerCache container = inv.getContainer((byte) ack.containerId());
         if (container == null) {
+            return;
+        }
+        if (container == inv.openContainer && container.getOffset() > 0) {
+            setPlayerUISlot(inv, container, ack.slot(), ack.item());
             return;
         }
         if (!container.holdsSlot(ack.slot())) {
@@ -348,21 +361,26 @@ public class PlayerInventoryPackets {
 
     public static void applyInventoryContent(final BoarPlayer player, final InventoryContentAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
-        if (ack.containerId() == 125) {
-            final NbtMap tag = ack.storageItem() == null ? null : ack.storageItem().getTag();
-            if (tag == null || !tag.containsKey("bundle_id")) {
+        if (ack.containerId() == ContainerId.CONTAINER_ID_REGISTRY) {
+            final ContainerCache bundle = findBundle(inv, ack.storageItem());
+            if (bundle == null) {
                 return;
             }
-            final ItemCache cache = inv.getBundleCache().get(tag.getInt("bundle_id"));
-            if (cache == null) {
-                return;
+            for (int i = 0; i < ack.contents().size() && bundle.holdsSlot(i); i++) {
+                bundle.set(i, ack.contents().get(i));
             }
-            for (int i = 0; i < ack.contents().size(); i++) {
-                if (i >= 64) {
-                    break;
-                }
-                cache.getBundle().getContents()[i] = ItemCache.build(inv, ack.contents().get(i));
+            return;
+        }
+
+        if (ack.containerId() == ContainerId.OFFHAND) {
+            if (!ack.contents().isEmpty()) {
+                inv.handContainer.set(CompensatedInventory.OFFHAND_SLOT, ack.contents().getFirst());
             }
+            return;
+        }
+
+        // The client takes the UI container's contents only whole.
+        if (ack.containerId() == ContainerId.UI && ack.contents().size() != PlayerUIContainerCache.SIZE) {
             return;
         }
 
@@ -370,83 +388,132 @@ public class PlayerInventoryPackets {
         if (container == null) {
             return;
         }
+        if (container == inv.openContainer && container.getOffset() > 0) {
+            // The client takes a screen's contents only when they hold all of the screen's items.
+            if (ack.contents().size() == PlayerUIContainerCache.screenItemCount(container.getType())) {
+                for (int i = 0; i < ack.contents().size(); i++) {
+                    setPlayerUISlot(inv, container, i, ack.contents().get(i));
+                }
+            }
+            return;
+        }
 
         // Make sure we have enough slots for what the server is sending
         container.ensureSlots(ack.contents().size());
-        for (int i = 0; i < ack.contents().size() && container.holdsSlot(container.getOffset() + i); i++) {
-            container.set(i, ack.contents().get(i), false);
+        for (int i = 0; i < ack.contents().size(); i++) {
+            if (container.holdsSlot(i)) {
+                container.set(i, ack.contents().get(i));
+            }
         }
+    }
+
+    // The server names the slots of such a screen from 0, and the client keeps them in its UI container from the screen's offset (ContainerManagerModel::setSlot).
+    // It takes no server slot for a workbench, and of a smithing table only the input and the material.
+    private static void setPlayerUISlot(final CompensatedInventory inv, final ContainerCache container, final int slot, final ItemData item) {
+        final int slots = switch (container.getType()) {
+            case WORKBENCH -> 0;
+            case SMITHING_TABLE -> 2;
+            default -> container.getContainerSize();
+        };
+        if (slot >= 0 && slot < slots) {
+            inv.playerUIContainer.set(container.getOffset() + slot, item);
+        }
+    }
+
+    private static ContainerCache findBundle(final CompensatedInventory inv, final ItemData storageItem) {
+        final NbtMap tag = storageItem == null ? null : storageItem.getTag();
+        if (tag == null || !tag.containsKey("bundle_id")) {
+            return null;
+        }
+        final ItemCache cache = inv.getBundleCache().get(tag.getInt("bundle_id"));
+        return cache == null ? null : cache.getBundle().getContainer();
     }
 
     public static void applyItemStackResponse(final BoarPlayer player, final ItemStackResponseAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
         for (final ItemStackResponse response : ack.responses()) {
-            final List<SlotSnapshot> snapshots = inv.pendingRequests.remove(response.getRequestId());
+            final List<SlotPrediction> predictions = inv.pendingRequests.get(response.getRequestId());
             if (response.getResult() == ItemStackResponseStatus.OK) {
                 inv.rejectionStreak = 0;
-                applyResponseSlots(inv, response);
+                applyResponseSlots(inv, response, predictions == null ? List.of() : predictions);
+            }
+            // The client drops what is left of the request's predictions, also those of an accepted request that the response did not name.
+            inv.dropRequest(response.getRequestId());
+            if (predictions == null || response.getResult() == ItemStackResponseStatus.OK) {
                 continue;
-            }
-            if (snapshots == null) {
-                continue;
-            }
-
-            for (int i = snapshots.size() - 1; i >= 0; i--) {
-                final SlotSnapshot snapshot = snapshots.get(i);
-                if (snapshot.container().holdsSlot(snapshot.slot())) {
-                    snapshot.container().set(snapshot.slot(), snapshot.oldItem());
-                }
-            }
-
-            // Pending requests that touched these slots saved items this rollback just removed and restoring those later would
-            // create items out of thin air
-            for (final List<SlotSnapshot> later : inv.pendingRequests.values()) {
-                later.removeIf(other -> {
-                    for (final SlotSnapshot own : snapshots) {
-                        if (own.container() == other.container() && own.slot() == other.slot()) {
-                            return true;
-                        }
-                    }
-                    return false;
-                });
             }
 
             inv.rejectionStreak++;
             final Boar.DebugMessage level = inv.rejectionStreak >= 5 ? Boar.DebugMessage.WARNING : Boar.DebugMessage.INFO;
             Boar.debug(player.getSession().name() + ": server rejected item stack request " + response.getRequestId()
-                    + " (" + response.getResult() + "), rolled back " + snapshots.size() + " slot(s)"
+                    + " (" + response.getResult() + "), dropped its predictions for " + predictions.size() + " slot(s)"
                     + ", streak=" + inv.rejectionStreak, level);
         }
     }
 
-    private static void applyResponseSlots(CompensatedInventory inv, ItemStackResponse response) {
+    private static void applyResponseSlots(CompensatedInventory inv, ItemStackResponse response, List<SlotPrediction> predictions) {
         for (final ItemStackResponseContainer containerInfo : response.getContainers()) {
             final ContainerSlotType type = containerInfo.getContainerName() != null ?
                     containerInfo.getContainerName().getContainer() :
                     containerInfo.getContainer();
-            final ContainerCache cache = ItemRequestProcessor.findContainer(inv, type);
-            if (cache == null) {
-                continue;
-            }
+            final Integer dynamicId = containerInfo.getContainerName() == null ? null : containerInfo.getContainerName().getDynamicId();
             for (final ItemStackResponseSlot slotInfo : containerInfo.getItems()) {
                 final int slot = slotInfo.getSlot();
-                if (!cache.holdsSlot(slot)) {
-                    continue;
-                }
-                if (slotInfo.getCount() <= 0) {
-                    cache.set(slot, ItemData.AIR);
+                // A response can come after the client closed the workbench, and the client keeps both crafting grids in its UI container.
+                final ContainerCache cache = type == ContainerSlotType.CRAFTING_INPUT && PlayerUIContainerCache.isSlotOf(type, slot) ? inv.playerUIContainer
+                        : ItemRequestProcessor.findContainer(inv, type, dynamicId, slot);
+                if (cache == null || !cache.holdsSlot(slot)) {
                     continue;
                 }
 
-                final ItemCache current = cache.get(slot);
-                if (current.isEmpty()) {
-                    // The server has an item here but we predicted air?
+                SlotPrediction prediction = null;
+                for (final SlotPrediction predicted : predictions) {
+                    if (predicted.container() == cache && predicted.slot() == slot) {
+                        prediction = predicted;
+                        break;
+                    }
+                }
+                if (prediction == null) {
+                    // This request predicted nothing for the slot, so Boar puts the response's count and stack network ID on the server's item, but leaves a slot that another request predicts.
+                    if (cache.hasPrediction(slot)) {
+                        continue;
+                    }
+                    if (slotInfo.getCount() <= 0) {
+                        cache.set(slot, ItemData.AIR);
+                        continue;
+                    }
+
+                    final ItemCache current = cache.getBacking(slot);
+                    if (current.isEmpty()) {
+                        // The server has an item here but Boar has none?
+                        continue;
+                    }
+                    cache.set(slot, withStack(current, slotInfo));
                     continue;
                 }
-                current.count(slotInfo.getCount());
-                current.netId(slotInfo.getStackNetworkId());
+
+                // The slot has no prediction left to push, as the client finds none.
+                if (!cache.hasPrediction(slot)) {
+                    continue;
+                }
+                if (slotInfo.getCount() <= 0) {
+                    cache.pushSlotPrediction(response.getRequestId(), slot, ItemCache.AIR);
+                    continue;
+                }
+                // For a slot the request emptied, the client takes the item the slot held before.
+                final ItemCache predicted = prediction.item().isEmpty() ? prediction.before() : prediction.item();
+                if (predicted.isEmpty()) {
+                    continue;
+                }
+                cache.pushSlotPrediction(response.getRequestId(), slot, withStack(predicted, slotInfo));
             }
         }
+    }
+
+    private static ItemCache withStack(final ItemCache item, final ItemStackResponseSlot slotInfo) {
+        final ItemCache cache = item.clone();
+        cache.setData(item.getData().toBuilder().count(slotInfo.getCount()).usingNetId(true).netId(slotInfo.getStackNetworkId()).build());
+        return cache;
     }
 
     public static void applyHotbarSlot(final BoarPlayer player, final HotbarSlotAck ack) {

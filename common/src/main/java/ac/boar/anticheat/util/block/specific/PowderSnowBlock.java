@@ -6,6 +6,6 @@ import ac.boar.mappings.item.Items;
 
 public class PowderSnowBlock {
     public static boolean canEntityWalkOnPowderSnow(final BoarPlayer player) {
-        return BoarItemStack.of(player.getSession(), player.compensatedInventory.armorContainer.get(3).getData()).is(Items.LEATHER_BOOTS);
+        return BoarItemStack.of(player.getSession(), player.compensatedInventory.armorContainer.getBacking(3).getData()).is(Items.LEATHER_BOOTS);
     }
 }

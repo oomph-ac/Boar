@@ -32,7 +32,8 @@ public final class BoarClientRoutes {
                 .always("checks", PacketCheckRunner::fromClient);
         client(ItemStackRequestPacket.class).modifies()
                 .step("inventory", PlayerInventoryPackets::onItemStackRequest)
-                .always("checks", PacketCheckRunner::fromClient);
+                .always("checks", PacketCheckRunner::fromClient)
+                .always("cancelled requests", PlayerInventoryPackets::dropCancelledRequests);
         client(InteractPacket.class)
                 .step("vehicle", VehiclePackets::onInteract)
                 .always("checks", PacketCheckRunner::fromClient);
