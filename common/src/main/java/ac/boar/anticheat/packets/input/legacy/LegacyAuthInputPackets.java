@@ -4,7 +4,6 @@ import ac.boar.anticheat.check.api.Check;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
 import ac.boar.anticheat.Boar;
-import ac.boar.anticheat.data.ItemUseTracker;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
@@ -254,8 +253,7 @@ public class LegacyAuthInputPackets {
         player.vanillaOffsetY += (targetOffsetY - player.vanillaOffsetY) * 0.5F;
     }
 
-    // Returns true if the client is slowed by item use this tick. That includes a "using" the server's metadata put it in, which we
-    // don't track, so go by the client's own vector (raw 1.0 -> 0.1225) and the START_USING_ITEM it echoes back.
+    // Returns true if the client is slowed by item use this tick. That includes a "using" the server's metadata put it in, which we don't track, so go by the client's own vector (raw 1.0 -> 0.1225 by default) and the START_USING_ITEM it echoes back.
     // The client won't start sprinting while this is true.
     private static boolean isClientItemSlowed(final BoarPlayer player) {
         if (player.getInputData().contains(PlayerAuthInputData.START_USING_ITEM)) {
@@ -346,7 +344,7 @@ public class LegacyAuthInputPackets {
                     }
 
                     // Still keep the server from starting a use with an item that can't be used
-                    if (!player.getItemUseTracker().canBeUsed(itemData, itemStack.item()) && !player.disableMitigations()) {
+                    if (!player.getItemInUse().canBeUsed(itemData, itemStack.item()) && !player.disableMitigations()) {
                         iterator.remove();
                         continue;
                     }
@@ -364,20 +362,16 @@ public class LegacyAuthInputPackets {
             }
         }
 
-        final ItemUseTracker.DirtyUsing dirtyUsing = player.getItemUseTracker().getDirtyUsing();
-        if (dirtyUsing == ItemUseTracker.DirtyUsing.INVENTORY_TRANSACTION && player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
-            // The client sent a new use transaction while still using an item (right-click spam) + server metadata causing some type of flag desync
-            player.getItemUseTracker().setDirtyUsing(ItemUseTracker.DirtyUsing.NONE);
-        } else if (dirtyUsing != ItemUseTracker.DirtyUsing.NONE) {
+        if (player.getItemInUse().isServerOnlyUse()) {
             // Shit hack, I know I'm too lazy to properly check for when the item is actually usable eg: riptide trident in water.
             // Also, there are bugs in bedrock where the player can still use even tho they're not supposed to so what we get will never
             // be reliable (https://bugs.mojang.com/browse/MCPE/issues/MCPE-178647), call me out for being lazy but blame bugrock.
-            if (dirtyUsing == ItemUseTracker.DirtyUsing.INVENTORY_TRANSACTION || dirtyUsing == ItemUseTracker.DirtyUsing.METADATA && !player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+            if (!player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
                 player.getEntity().releaseItem();
             }
 
             player.getFlagTracker().set(EntityFlag.USING_ITEM, false);
-            player.getItemUseTracker().setDirtyUsing(ItemUseTracker.DirtyUsing.NONE);
+            player.getItemInUse().setServerOnlyUse(false);
         }
         // The server stopped a sprint the client started itself. Its value lasts one tick (there's another comment about this
         // somewhere else pls read that) after that the client turns sprint back on by itself if the sprint key is still held and it

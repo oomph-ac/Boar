@@ -348,7 +348,7 @@ public class ServerDataPackets {
         }
         if (ack.flags() != null) {
             if (ack.flags().contains(EntityFlag.USING_ITEM)) {
-                player.getItemUseTracker().onServerUsingAcked(ack.sentTick());
+                player.getItemInUse().onServerUsingAcked(ack.sentTick());
             }
             player.getFlagTracker().set(player, ack.flags(), ack.sentTick());
         }

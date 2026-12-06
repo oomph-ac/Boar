@@ -1,7 +1,6 @@
 package ac.boar.anticheat.player.data.tracker;
 
 import ac.boar.anticheat.Boar;
-import ac.boar.anticheat.data.ItemUseTracker;
 import ac.boar.anticheat.player.BoarPlayer;
 import lombok.Getter;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -59,8 +58,8 @@ public final class FlagTracker {
         }
 
 //        System.out.println("Metadata using: " + flags.contains(EntityFlag.USING_ITEM));
-        boolean oldUsingItem = player.getItemUseTracker().getUsedItem() != ItemData.AIR || wasUsingFlag;
-        if (player.getItemUseTracker().isUseFromTransaction() && player.lastItemUseStateChangeTick >= sentTick) {
+        boolean oldUsingItem = player.getItemInUse().getStack() != ItemData.AIR || wasUsingFlag;
+        if (player.getItemInUse().getStack() != ItemData.AIR && player.lastItemUseStateChangeTick >= sentTick) {
             this.set(EntityFlag.USING_ITEM, wasUsingFlag);
             return;
         }
@@ -69,16 +68,15 @@ public final class FlagTracker {
         if (this.has(EntityFlag.USING_ITEM)) {
 //            System.out.println("Wait for next tick: " + oldUsingItem);
             this.set(EntityFlag.USING_ITEM, oldUsingItem);
-            if (!oldUsingItem) {
-                player.getItemUseTracker().setDirtyUsing(ItemUseTracker.DirtyUsing.METADATA);
+            // Metadata sent before Boar stopped the use by the client's rules is the server's own use, which it ends without Boar.
+            if (!oldUsingItem && sentTick > player.getItemInUse().getStopTick()) {
+                player.getItemInUse().setServerOnlyUse(true);
 //                System.out.println("Dirty using metadata!");
             }
-        } else if (player.getItemUseTracker().getDirtyUsing() == ItemUseTracker.DirtyUsing.INVENTORY_TRANSACTION) {
-            this.set(EntityFlag.USING_ITEM, oldUsingItem);
         } else {
             // If the player send an inventory transaction packet then receive metadata update set using item to false right before next tick, then the
             // START_USING_ITEM should be ignored (bedrock is weird).
-            player.getItemUseTracker().setDirtyUsing(ItemUseTracker.DirtyUsing.NONE);
+            player.getItemInUse().setServerOnlyUse(false);
         }
     }
 

@@ -91,6 +91,8 @@ public class AuthInputPackets extends TeleportHandler {
             player.serverBreakBlockValidator.handle(packet);
         }
 
+        // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
+        player.getItemInUse().preTick();
         LegacyAuthInputPackets.processAuthInput(player, packet, true);
         LegacyAuthInputPackets.updateUnvalidatedPosition(player, packet);
 

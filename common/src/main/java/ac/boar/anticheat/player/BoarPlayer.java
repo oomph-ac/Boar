@@ -12,7 +12,7 @@ import ac.boar.anticheat.compensated.world.BlockPlacementTracker;
 import ac.boar.anticheat.compensated.world.CompensatedWorldImpl;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.FluidState;
-import ac.boar.anticheat.data.ItemUseTracker;
+import ac.boar.anticheat.data.PlayerItemInUse;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.enchantment.Enchantment;
@@ -143,7 +143,7 @@ public final class BoarPlayer extends PlayerData {
     public final ItemTransactionValidator transactionValidator = new ItemTransactionValidator(this);
 
     @Getter
-    private final ItemUseTracker itemUseTracker = new ItemUseTracker(this);
+    private final PlayerItemInUse itemInUse = new PlayerItemInUse(this);
 
     @Getter
     private final Map<UUID, MessageRecipient> trackedDebugPlayers = new ConcurrentHashMap<>();
@@ -473,8 +473,6 @@ public final class BoarPlayer extends PlayerData {
         } catch (Exception e) {
             this.fault("entity tick", e);
         }
-
-        this.getItemUseTracker().preTick();
     }
 
     // AuthInput handles a trusted dismount first, then this runs. Normal entity interpolation (smooth movement) still runs earlier.
@@ -556,7 +554,7 @@ public final class BoarPlayer extends PlayerData {
 
     public void postTick() {
         this.glideBoostTicks--; // Glide boost should tick regardless if the player is gliding or not!
-        this.getItemUseTracker().postTick();
+        this.getItemInUse().postTick();
     }
 
     @Override

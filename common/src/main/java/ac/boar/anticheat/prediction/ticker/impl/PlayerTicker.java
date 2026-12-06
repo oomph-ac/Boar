@@ -44,36 +44,38 @@ public class PlayerTicker extends LivingTicker {
         }
 
         final boolean usingFlag = player.getFlagTracker().has(EntityFlag.USING_ITEM);
-        final boolean trackerHasItem = player.getItemUseTracker().getItem() != null;
+        final boolean trackerHasItem = player.getItemInUse().getItem() != null;
         if (usingFlag != player.prevUsingItemFlag) {
             player.lastItemUseStateChangeTick = player.tick;
         }
         player.prevUsingItemFlag = usingFlag;
 
         final long sinceChange = player.tick - player.lastItemUseStateChangeTick;
-        final boolean boarUsing = usingFlag && !player.getItemUseTracker().isUsingSpear();
-        final boolean forced = boarUsing && player.getItemUseTracker().isSlowdownConfirmed() && !player.getItemUseTracker().isPastConsumeDuration();
+        final boolean boarUsing = usingFlag && !player.getItemInUse().isUsingSpear();
+        final boolean forced = boarUsing && player.getItemInUse().isSlowdownConfirmed() && !player.getItemInUse().isPastConsumeDuration();
         boolean applySlowdown = forced;
         final float inputLen = player.input.horizontalLength();
         final boolean unverifiedUse = usingFlag && !trackerHasItem;
         final float mx = player.clientMotion.getX(), my = player.clientMotion.getY();
         final float clientLen = (float) Math.sqrt(mx * mx + my * my);
+        final float factor = player.getItemInUse().getSlowdownFactor();
+        final float slowed = factor * factor;
+        // The client's vector is slowed when it is nearer the slowed length than the full one.
+        final boolean clientSlowed = Math.abs(clientLen * 0.98F - inputLen * slowed) < Math.abs(clientLen * 0.98F - inputLen);
         String reason = "state";
         if ((sinceChange < 5 || unverifiedUse) && inputLen > 1.0E-4F) {
-            applySlowdown = clientLen * 0.98F < inputLen * 0.5F;
+            applySlowdown = clientSlowed;
             reason = "client vector (just changed)";
         } else if (!forced && inputLen > 1.0E-4F) {
-            // The client's move vector already has the item use slowdown in it (raw 1.0 -> 0.1225). For leniency, we cap
-            // the client instead of re-creating its state here. Until the slowdown is forced, use the client's move vector
-            // A slowed vector is always accepted (delayed server metadata can slow the client after it let go), and an unslowed one is fine
-            // while the server hasn't confirmed the use yet
-            applySlowdown = clientLen * 0.98F < inputLen * 0.5F;
+            // The client's move vector already has the item use slowdown in it (raw 1.0 -> 0.1225 by default). For leniency, we cap the client instead of re-creating its state here. Until the slowdown is forced, use the client's move vector.
+            // A slowed vector is always accepted (delayed server metadata can slow the client after it let go), and an unslowed one is fine while the server hasn't confirmed the use yet.
+            applySlowdown = clientSlowed;
             reason = boarUsing ? "client vector (server hasn't confirmed use yet)" : "client vector (slowed by server metadata?)";
         }
 
         if (applySlowdown) {
-            player.input = player.input.multiply(0.122499995F);
-            player.getMovementTrace().log("input: item use slowdown (" + reason + "), input=" + player.input + " clientVector=" + clientLen + " rawInput=" + rawInputLen);
+            player.input = player.input.multiply(slowed);
+            player.getMovementTrace().log("input: item use slowdown x" + slowed + " (" + reason + "), input=" + player.input + " clientVector=" + clientLen + " rawInput=" + rawInputLen);
         }
     }
 

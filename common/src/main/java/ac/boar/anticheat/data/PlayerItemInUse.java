@@ -1,5 +1,6 @@
 package ac.boar.anticheat.data;
 
+import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.StringUtil;
 import ac.boar.mappings.item.Item;
@@ -9,36 +10,38 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
+import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 import java.util.Map;
 import java.util.Set;
 
+// The item the client uses: a copy of the stack and its hotbar slot, as the client's PlayerItemInUse, and the ticks left, as its ItemInUseComponent.
 @RequiredArgsConstructor
 @Getter
 @Setter
-public class ItemUseTracker {
+public class PlayerItemInUse {
     private final BoarPlayer player;
 
-    private ItemData usedItem = ItemData.AIR;
+    private ItemData stack = ItemData.AIR;
     private Item item;
-    private DirtyUsing dirtyUsing = DirtyUsing.NONE;
-    private boolean useFromTransaction;
-    private int useDuration;
-
-    // Tick the current use started, or -1 if not using. Used to spot the "done eating" click.
-    private long useStartTick = -1;
+    private int slot = -1;
+    private int duration;
+    private float slowdownFactor = DEFAULT_SLOWDOWN_FACTOR;
+    // Whether the last tick had the use, so its time runs from the tick after the one it started in.
     private boolean wasUsing;
+    // The use started with the item the client claimed, as Boar's held slot was empty.
+    private boolean fromClaim;
 
-    // Tick the click-air that started this use arrived, and whether the client has since received the server's
-    // "using" metadata. Some clients only slow down once that arrives, so we only force the slowdown after it.
+    // The server's metadata says the player uses an item, but the client never started to use one.
+    private boolean serverOnlyUse;
+    // The tick Boar last stopped the use by the client's own rules.
+    private long stopTick = Long.MIN_VALUE;
+
+    // Tick the click-air that started this use arrived, and whether the client has since received the server's "using" metadata. Some clients only slow down once that arrives, so we only force the slowdown after it.
     private long transactionStartTick = -1;
     private boolean serverConfirmed;
-
-    public enum DirtyUsing {
-        METADATA, INVENTORY_TRANSACTION, NONE
-    }
 
     public boolean isUsingSpear() {
         if (this.item == null) {
@@ -50,15 +53,39 @@ public class ItemUseTracker {
 
     public void preTick() {
         final boolean using = this.player.getFlagTracker().has(EntityFlag.USING_ITEM);
-        if (using && !this.wasUsing) {
-            this.useStartTick = this.player.tick;
-        } else if (!using) {
-            this.useStartTick = -1;
+        if (using && this.wasUsing) {
+            this.duration--;
         }
         this.wasUsing = using;
 
         if (!using) {
             return;
+        }
+
+        // Player::normalTick stops the use when the selected slot is another, when its item is not the same item (ItemStackBase::sameItem, without the count or the damage), and when the time runs out.
+        if (this.stack != ItemData.AIR && this.item != null) {
+            final CompensatedInventory inventory = this.player.compensatedInventory;
+            final ItemData held = inventory.inventoryContainer.getHeldItemData();
+            final boolean heldEmpty = inventory.inventoryContainer.getHeldItemCache().isEmpty();
+            // Boar's empty slot under a use of the claimed item is a gap in Boar's inventory, not the client's, so the item rules wait until the slot has an item.
+            if (this.fromClaim && !heldEmpty) {
+                this.fromClaim = false;
+                if (held.getDefinition().getRuntimeId() == this.stack.getDefinition().getRuntimeId()) {
+                    this.stack = held;
+                    this.duration = this.maxDuration() - (NO_LIMIT - this.duration);
+                    this.slowdownFactor = this.readSlowdownFactor();
+                }
+            }
+            final boolean sameItem = this.fromClaim || !heldEmpty && held.getDefinition().getRuntimeId() == this.stack.getDefinition().getRuntimeId();
+            if (inventory.heldItemSlot != this.slot || !sameItem || this.duration <= 0) {
+                this.stopTick = this.player.tick;
+                this.release();
+                return;
+            }
+            if (!this.fromClaim) {
+                // PlayerItemInUse::updateItemInUse
+                this.stack = held;
+            }
         }
 
         if (this.item != null && this.item.is(Items.TRIDENT)) {
@@ -68,52 +95,26 @@ public class ItemUseTracker {
 
     public void postTick() {
         if (!this.player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
-            if (this.usedItem != ItemData.AIR || this.item != null) {
+            if (this.stack != ItemData.AIR || this.item != null) {
                 this.release();
             }
-
-            return;
-        }
-
-        if (this.usedItem == ItemData.AIR || this.item == null) {
-            return;
-        }
-
-        if (this.player.compensatedInventory.inventoryContainer.getHeldItemCache().isEmpty()) {
-            return;
-        }
-
-        if (!this.player.compensatedInventory.inventoryContainer.getHeldItemData().equals(this.usedItem, false, false, false)) {
-            this.release();
         }
     }
 
     public void release() {
-        this.useStartTick = -1;
         this.wasUsing = false;
         this.transactionStartTick = -1;
         this.serverConfirmed = false;
+        this.serverOnlyUse = false;
 
-        this.useFromTransaction = false;
         this.player.lastItemUseStateChangeTick = this.player.tick;
-        this.usedItem = ItemData.AIR;
+        this.stack = ItemData.AIR;
         this.item = null;
+        this.slot = -1;
+        this.duration = 0;
+        this.slowdownFactor = DEFAULT_SLOWDOWN_FACTOR;
         this.player.sinceTridentUse = 0;
         this.player.getFlagTracker().set(EntityFlag.USING_ITEM, false);
-    }
-
-    public void use(final ItemData usedItem, Item item, boolean skip) {
-        if (!canBeUsed(usedItem, item) && !skip) {
-            return;
-        }
-
-        this.useFromTransaction = !skip || this.dirtyUsing == DirtyUsing.INVENTORY_TRANSACTION;
-        this.player.lastItemUseStateChangeTick = this.player.tick;
-        this.usedItem = usedItem;
-        this.item = item;
-        this.dirtyUsing = DirtyUsing.INVENTORY_TRANSACTION;
-
-        player.sinceTridentUse = 0;
     }
 
     public boolean startFromTransaction(final ItemData usedItem, final Item item) {
@@ -128,8 +129,17 @@ public class ItemUseTracker {
 
         this.transactionStartTick = this.player.tick;
         this.serverConfirmed = false;
-        this.use(usedItem, item, false);
-        this.dirtyUsing = DirtyUsing.NONE;
+        this.serverOnlyUse = false;
+        this.player.lastItemUseStateChangeTick = this.player.tick;
+        this.stack = usedItem;
+        this.item = item;
+        this.slot = this.player.compensatedInventory.heldItemSlot;
+        this.fromClaim = this.player.compensatedInventory.inventoryContainer.getHeldItemCache().isEmpty();
+        // Boar never checked a claimed item, so its use has no time and the default slowdown until Boar's slot has the item.
+        this.duration = this.fromClaim ? NO_LIMIT : this.maxDuration();
+        this.slowdownFactor = this.fromClaim ? DEFAULT_SLOWDOWN_FACTOR : this.readSlowdownFactor();
+        this.wasUsing = false;
+        this.player.sinceTridentUse = 0;
         this.player.getFlagTracker().set(EntityFlag.USING_ITEM, true);
         return true;
     }
@@ -142,6 +152,21 @@ public class ItemUseTracker {
 
     public boolean isSlowdownConfirmed() {
         return this.serverConfirmed;
+    }
+
+    // ItemUseSlowdownSystemImpl::doItemUseSlowdownSystem: 0.35, or for a component-based item with minecraft:use_modifiers its movement_modifier, and 1.0 when it has none.
+    private float readSlowdownFactor() {
+        try {
+            final ItemDefinition definition = this.stack.getDefinition();
+            if (definition != null && definition.isComponentBased() && definition.getComponentData() != null
+                    && definition.getComponentData().get("components") instanceof NbtMap components
+                    && components.get("minecraft:use_modifiers") instanceof NbtMap modifiers) {
+                return modifiers.get("movement_modifier") instanceof Number movement ? movement.floatValue() : 1.0F;
+            }
+        } catch (Exception e) {
+            player.fault("use modifiers read", e);
+        }
+        return DEFAULT_SLOWDOWN_FACTOR;
     }
 
     public boolean canBeUsed(final ItemData usedItem, Item item) {
@@ -185,27 +210,30 @@ public class ItemUseTracker {
             "honey_bottle", 40
     );
     private static final int DEFAULT_CONSUME_TICKS = 32;
+    private static final float DEFAULT_SLOWDOWN_FACTOR = 0.35F;
+    // The use of an item Boar does not know the time of never runs out.
+    private static final int NO_LIMIT = Integer.MAX_VALUE;
 
     public boolean isFinishedConsuming(final ItemData heldItem) {
-        if (heldItem == null || !heldItem.equals(this.usedItem, false, false, false)) {
+        if (heldItem == null || !heldItem.equals(this.stack, false, false, false)) {
             return false;
         }
         return this.isPastConsumeDuration();
     }
 
+    // The last tick of the use.
     public boolean isPastConsumeDuration() {
-        if (this.useStartTick < 0 || this.item == null || !this.player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+        if (!this.wasUsing || this.item == null || !this.player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
             return false;
         }
 
-        final String identifier = identifier(this.usedItem);
+        return this.maxDuration() != NO_LIMIT && this.duration <= 1;
+    }
+
+    private int maxDuration() {
+        final String identifier = identifier(this.stack);
         final boolean consumable = identifier != null && !identifier.equals("shield") && (CONSUMABLE_IDENTIFIERS.contains(identifier) || this.item.is(Items.POTION) || this.item.is(Items.OMINOUS_BOTTLE));
-        if (!consumable) {
-            return false;
-        }
-
-        final int duration = CONSUME_TICKS.getOrDefault(identifier, DEFAULT_CONSUME_TICKS);
-        return this.player.tick - this.useStartTick >= duration - 1;
+        return consumable ? CONSUME_TICKS.getOrDefault(identifier, DEFAULT_CONSUME_TICKS) : NO_LIMIT;
     }
 
     private String identifier(final ItemData item) {

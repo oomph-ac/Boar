@@ -4,7 +4,6 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.InteractionResult;
-import ac.boar.anticheat.data.ItemUseTracker;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.ItemCache;
@@ -141,8 +140,7 @@ public final class ItemTransactionValidator {
                     if (player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
                         itemUseDebug("released (action=" + packet.getActionType() + ")");
                     }
-                    player.getItemUseTracker().release();
-                    player.getItemUseTracker().setDirtyUsing(ItemUseTracker.DirtyUsing.NONE);
+                    player.getItemInUse().release();
                 } else {
                     return fail("ITEM_RELEASE: unknown action: " + packet.getActionType());
                 }
@@ -492,10 +490,10 @@ public final class ItemTransactionValidator {
                         if (player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
                             final boolean matches = packet.getItemInHand() != null && validate(SD1, packet.getItemInHand());
                             itemUseDebug("click-air while using: heldMatches=" + matches
-                                    + " finishing=" + (matches && player.getItemUseTracker().isFinishedConsuming(SD1))
-                                    + " elapsed=" + (player.getItemUseTracker().getUseStartTick() < 0 ? "?" : String.valueOf(player.tick - player.getItemUseTracker().getUseStartTick()))
+                                    + " finishing=" + (matches && player.getItemInUse().isFinishedConsuming(SD1))
+                                    + " ticksLeft=" + player.getItemInUse().getDuration()
                                     + " claimed=" + describe(packet.getItemInHand()) + " predicted=" + describe(SD1)
-                                    + " using=" + describe(player.getItemUseTracker().getUsedItem()));
+                                    + " using=" + describe(player.getItemInUse().getStack()));
                         }
 
                         if (packet.getItemInHand() == null || !validate(SD1, packet.getItemInHand())) {
@@ -512,10 +510,9 @@ public final class ItemTransactionValidator {
                         }
 
                         // Stop the slowdown since the client restarts it itself if it keeps using
-                        if (player.getItemUseTracker().isFinishedConsuming(SD1)) {
-                            itemUseDebug("finished consuming " + describe(SD1) + " after " + (player.tick - player.getItemUseTracker().getUseStartTick()) + " ticks");
-                            player.getItemUseTracker().release();
-                            player.getItemUseTracker().setDirtyUsing(ItemUseTracker.DirtyUsing.NONE);
+                        if (player.getItemInUse().isFinishedConsuming(SD1)) {
+                            itemUseDebug("finished consuming " + describe(SD1) + " with " + player.getItemInUse().getDuration() + " ticks left");
+                            player.getItemInUse().release();
                             return true;
                         }
 
@@ -660,10 +657,11 @@ public final class ItemTransactionValidator {
     }
 
     private void handleUseClick(final ItemData usedItem, final Item item) {
-        if (player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+        // A click in another slot starts a new use, as Player::startUsingItem replaces the item in use with the one of the selected slot.
+        if (player.getFlagTracker().has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlot() == player.compensatedInventory.heldItemSlot) {
             return;
         }
-        if (player.getItemUseTracker().startFromTransaction(usedItem, item)) {
+        if (player.getItemInUse().startFromTransaction(usedItem, item)) {
             itemUseDebug("started using " + describe(usedItem));
         }
     }
