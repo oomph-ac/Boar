@@ -16,6 +16,8 @@ import ac.boar.anticheat.check.impl.inventory.Inventory;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.SlotSnapshot;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.util.MathUtil;
+import ac.boar.anticheat.util.block.BlockUtil;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import ac.boar.anticheat.validator.inventory.click.ItemRequestProcessor;
 import ac.boar.protocol.BoarPacketContext;
@@ -45,6 +47,7 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemS
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponseContainer;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponseSlot;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponseStatus;
+import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryTransactionType;
 import org.cloudburstmc.protocol.bedrock.packet.*;
 
 import java.util.ArrayList;
@@ -54,32 +57,44 @@ import java.util.Objects;
 public class PlayerInventoryPackets {
     public static void onTransaction(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet) {
         final CompensatedInventory inventory = player.compensatedInventory;
-        try { // In case I messed up.
-            boolean cancelled = !player.transactionValidator.handle(packet);
-            if (cancelled) {
-                final String details = "invalid transaction: " + player.transactionValidator.getFailReason()
-                        + " | type=" + packet.getTransactionType()
-                        + ", action=" + packet.getActionType()
-                        + ", hotbarSlot=" + packet.getHotbarSlot()
-                        + ", heldSlot=" + inventory.heldItemSlot
-                        + ", blockPos=" + packet.getBlockPosition()
-                        + ", blockFace=" + packet.getBlockFace()
-                        + ", clickPos=" + packet.getClickPosition()
-                        + ", itemInHand=" + ItemTransactionValidator.describe(packet.getItemInHand())
-                        + ", actions=" + packet.getActions().size()
-                        + ", gameType=" + player.gameType;
-
-                if (player.disableMitigations()) {
-                    player.getCheckHolder().manuallyFail(Inventory.class, details);
-                } else {
-                    Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
+        final boolean cancelled;
+        try {
+            cancelled = !player.transactionValidator.handle(packet);
+        } catch (RuntimeException e) {
+            context.setFaultDetail("type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition());
+            // With mitigations on the transaction is dropped, so the client keeps what it predicted at the clicked block until Boar resends it.
+            if (!context.mitigationsOff() && packet.getTransactionType() == InventoryTransactionType.ITEM_USE && MathUtil.isValid(packet.getBlockPosition())) {
+                try {
+                    BlockUtil.syncBlock(player, BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace()));
+                    BlockUtil.syncBlock(player, packet.getBlockPosition());
+                    player.getInventoryAccessor().updateSlot(player.getInventoryAccessor().heldItemSlot());
+                } catch (RuntimeException resend) {
+                    e.addSuppressed(resend);
                 }
             }
-            if ((cancelled || player.transactionValidator.isShouldDropPacket()) && !player.disableMitigations()) {
-                context.cancel(cancelled ? "invalid transaction" : "valid, but not for the server");
+            throw e;
+        }
+        if (cancelled) {
+            final String details = "invalid transaction: " + player.transactionValidator.getFailReason()
+                    + " | type=" + packet.getTransactionType()
+                    + ", action=" + packet.getActionType()
+                    + ", hotbarSlot=" + packet.getHotbarSlot()
+                    + ", heldSlot=" + inventory.heldItemSlot
+                    + ", blockPos=" + packet.getBlockPosition()
+                    + ", blockFace=" + packet.getBlockFace()
+                    + ", clickPos=" + packet.getClickPosition()
+                    + ", itemInHand=" + ItemTransactionValidator.describe(packet.getItemInHand())
+                    + ", actions=" + packet.getActions().size()
+                    + ", gameType=" + player.gameType;
+
+            if (player.disableMitigations()) {
+                player.getCheckHolder().manuallyFail(Inventory.class, details);
+            } else {
+                Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
             }
-        } catch (Exception exception) {
-            player.fault("inventory transaction", "type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition(), exception);
+        }
+        if ((cancelled || player.transactionValidator.isShouldDropPacket()) && !player.disableMitigations()) {
+            context.cancel(cancelled ? "invalid transaction" : "valid, but not for the server");
         }
     }
 
@@ -298,12 +313,8 @@ public class PlayerInventoryPackets {
 
     public static void applyUpdateTrade(final BoarPlayer player, final UpdateTradeAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
-        try {
-            // The client opens a trade whatever the packet's container type.
-            inv.openContainer = new TradeContainerCache(inv, ack.offers(), ack.containerId(), ContainerType.TRADE, Vector3i.ZERO, ack.traderUniqueEntityId());
-        } catch (Exception e) {
-            player.fault("trade container", e);
-        }
+        // The client opens a trade whatever the packet's container type.
+        inv.openContainer = new TradeContainerCache(inv, ack.offers(), ack.containerId(), ContainerType.TRADE, Vector3i.ZERO, ack.traderUniqueEntityId());
     }
 
     public static void applyInventorySlot(final BoarPlayer player, final InventorySlotAck ack) {

@@ -21,6 +21,7 @@ public class BatchAcknowledgmentTransport implements BoarBatchedAcknowledgmentTr
 
     @Override
     public List<Acknowledgment> drainPending() {
+        this.player.handOverHeldAcknowledgments();
         return this.bucket.drain();
     }
 

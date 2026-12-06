@@ -5,6 +5,7 @@ import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.packets.server.ServerEntityPackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.util.math.Vec3;
 
 public record EntityInterpolateAck(
         EntityCache entity,
@@ -20,12 +21,15 @@ public record EntityInterpolateAck(
         boolean teleport,
         boolean forceMoveLocal,
         boolean forceCompletion,
-        boolean onGround
+        boolean onGround,
+        // The entity's server position and wire values from before this move.
+        Vec3 previousServerPosition,
+        float[] previousWire
 ) implements Acknowledgment {
 
     public EntityInterpolateAck withRideClearedInList() {
         return new EntityInterpolateAck(this.entity, this.posX, this.posY, this.posZ, this.pitch, this.yaw, this.headYaw, this.lerp, true,
-                this.fromMoveActorPacket, this.teleport, this.forceMoveLocal, this.forceCompletion, this.onGround);
+                this.fromMoveActorPacket, this.teleport, this.forceMoveLocal, this.forceCompletion, this.onGround, this.previousServerPosition, this.previousWire);
     }
 
     public EntityCache boat() {
@@ -43,5 +47,10 @@ public record EntityInterpolateAck(
     @Override
     public void apply(BoarPlayer player) {
         ServerEntityPackets.applyEntityInterpolate(player, this);
+    }
+
+    @Override
+    public void discard(BoarPlayer player) {
+        ServerEntityPackets.discardEntityInterpolate(this);
     }
 }

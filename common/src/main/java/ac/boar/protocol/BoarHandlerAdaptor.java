@@ -1,5 +1,6 @@
 package ac.boar.protocol;
 
+import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
@@ -71,7 +72,7 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
         try {
             BoarPipeline.fromServer(context);
         } catch (Exception e) {
-            this.player.fault("pipeline on " + context.packet().getClass().getSimpleName() + " to the client", e);
+            this.player.fault("pipeline on " + context.packet().getClass().getSimpleName() + " to the client", null, e, Fault.Action.NONE, true);
         }
 
         if (context.cancelled()) {
@@ -91,7 +92,7 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
             out.add(msg.retain());
         } catch (Exception e) {
             // The packet is dropped when encoding fails.
-            this.player.fault("encode of " + context.packet().getClass().getSimpleName() + " to the client", e);
+            this.player.fault("encode of " + context.packet().getClass().getSimpleName() + " to the client", null, e, Fault.Action.STATE_LOST, true);
         } finally {
             buf.release();
         }

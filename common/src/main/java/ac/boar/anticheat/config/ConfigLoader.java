@@ -79,6 +79,12 @@ public class ConfigLoader {
                         s = s.replace("static-seat-identifiers: []",
                                 "static-seat-identifiers: " + new ObjectMapper().writeValueAsString(config.staticSeatIdentifiers()));
                         s = s.replace("max-latency-wait: 15000", "max-latency-wait: " + config.maxLatencyWait());
+                        s = s.replace("fault-removal-count: 20", "fault-removal-count: " + config.faultRemovalCount());
+                        s = s.replace("fault-removal-window: 1000", "fault-removal-window: " + config.faultRemovalWindow());
+                        s = s.replace("server-fault-removal-duration: 3000", "server-fault-removal-duration: " + config.serverFaultRemovalDuration());
+                        s = s.replace("state-lost-fault-weight: 4", "state-lost-fault-weight: " + config.stateLostFaultWeight());
+                        s = s.replace("shared-fault-players: 5", "shared-fault-players: " + config.sharedFaultPlayers());
+                        s = s.replace("shared-fault-window: 60000", "shared-fault-window: " + config.sharedFaultWindow());
                         String prefix = config.prefix()
                                 .replace("\\", "\\\\")
                                 .replace("\"", "\\\"")

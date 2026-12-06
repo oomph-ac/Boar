@@ -596,10 +596,10 @@ public class AuthInputPackets extends TeleportHandler {
         int dimensionId = packet.getDimension();
         final Dimension dimension = DimensionUtil.dimensionFromId(dimensionId);
 
-        player.pendingDimensionSwitches++;
         // The client moves to this position (LocalPlayer::changeDimension). Without this, holding still in the
         // loading screen would keep the old position.
         player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), false, TeleportData.Source.OTHER));
+        player.pendingDimensionSwitches++;
         player.queueAcknowledgment(new DimensionSwitchAck(dimension, packet.getLoadingScreenId()));
     }
 

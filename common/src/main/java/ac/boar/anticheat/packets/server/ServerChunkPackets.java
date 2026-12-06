@@ -4,6 +4,7 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.types.BlockEntityUpdateAck;
 import ac.boar.anticheat.ack.types.BlockUpdateAck;
 import ac.boar.anticheat.ack.types.ChunkLoadAck;
+import ac.boar.anticheat.ack.types.ChunkRestoreAck;
 import ac.boar.anticheat.ack.types.ChunkRadiusUpdateAck;
 import ac.boar.anticheat.ack.types.SubChunkLoadAck;
 import ac.boar.anticheat.compensated.world.cache.ChunkSectionCache;
@@ -106,6 +107,7 @@ public class ServerChunkPackets {
         if (player.pendingDimensionSwitches > 0) {
             player.queueAcknowledgment(ack);
         } else {
+            player.undoIfDropped(() -> new ChunkRestoreAck(player.compensatedWorld.saveChunk(packet.getChunkX(), packet.getChunkZ())));
             player.dispatchAcknowledgment(ack);
         }
     }
@@ -165,6 +167,7 @@ public class ServerChunkPackets {
             if (player.pendingDimensionSwitches > 0) {
                 player.queueAcknowledgment(ack);
             } else {
+                player.undoIfDropped(() -> new ChunkRestoreAck(player.compensatedWorld.saveChunk(chunkX, chunkZ)));
                 player.dispatchAcknowledgment(ack);
             }
         }
@@ -215,6 +218,7 @@ public class ServerChunkPackets {
             if (player.pendingDimensionSwitches > 0) {
                 player.queueAcknowledgment(ack);
             } else {
+                player.undoIfDropped(() -> new ChunkRestoreAck(player.compensatedWorld.saveChunk(packet.getChunkX(), packet.getChunkZ())));
                 player.dispatchAcknowledgment(ack);
             }
         }

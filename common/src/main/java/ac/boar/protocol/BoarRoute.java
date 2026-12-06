@@ -1,5 +1,6 @@
 package ac.boar.protocol;
 
+import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
 
@@ -7,18 +8,32 @@ import java.util.Arrays;
 
 // The named steps that Boar runs, in this order, for one packet type in one direction.
 public final class BoarRoute<P extends BedrockPacket> {
-    private final String direction;
+    private final boolean fromClient;
     @SuppressWarnings("unchecked")
     private Step<P>[] steps = new Step[0];
     private boolean modifies;
+    // What a step that throws does to the packet, with mitigations on.
+    private Fault.Action onThrow = Fault.Action.DROPPED;
 
-    BoarRoute(String direction) {
-        this.direction = direction;
+    BoarRoute(boolean fromClient) {
+        this.fromClient = fromClient;
     }
 
     // Says that steps of this route write to the packet, so that each packet of the route counts as modified.
     public BoarRoute<P> modifies() {
         this.modifies = true;
+        return this;
+    }
+
+    // Says that the client cannot go on without packets of this route, so a step that throws lets the packet go on.
+    public BoarRoute<P> mustPass() {
+        this.onThrow = Fault.Action.STATE_LOST;
+        return this;
+    }
+
+    // Says that this route keeps no state of Boar's, so dropping a packet for a step that throws would protect nothing.
+    BoarRoute<P> keepsNoState() {
+        this.onThrow = Fault.Action.NONE;
         return this;
     }
 
@@ -38,7 +53,8 @@ public final class BoarRoute<P extends BedrockPacket> {
         return this;
     }
 
-    // A step that throws is reported as a fault, and the steps after it still run.
+    // A step that throws is reported as a fault. With mitigations on it cancels the packet, unless its route keeps no state or must pass or the platform cannot drop it.
+    // With them off, or for such a packet, the packet goes on, and Boar's model may then miss that step's change.
     void run(BoarPacketContext context) {
         final BoarPlayer player = context.player();
         @SuppressWarnings("unchecked") final P packet = (P) context.packet();
@@ -53,7 +69,14 @@ public final class BoarRoute<P extends BedrockPacket> {
             try {
                 step.work().run(player, context, packet);
             } catch (Throwable t) {
-                player.fault("step " + step.name() + " on " + packet.getClass().getSimpleName() + " " + this.direction, t);
+                Fault.Action action = context.mitigationsOff ? Fault.Action.NONE : this.onThrow;
+                if (action == Fault.Action.DROPPED && context.undroppable()) {
+                    action = Fault.Action.STATE_LOST;
+                }
+                if (action == Fault.Action.DROPPED) {
+                    context.drop(step.name());
+                }
+                player.fault("step " + step.name() + " on " + packet.getClass().getSimpleName() + BoarPipeline.direction(this.fromClient), context.faultDetail, t, action, !this.fromClient);
             }
         }
         context.step = null;

@@ -90,6 +90,23 @@ max-balance-advantage: 8500
 # Set this to -1 to allow any amount of ghost blocks. 0 works the same as 1, and values above 100 work the same as -1.
 max-ghost-block-chain: 10
 
+# An error in Boar's own code (a fault) can leave Boar's model of a player wrong, so Boar sends a player off the server when their faults come too fast.
+# Boar removes a player who has fault-removal-count faults within fault-removal-window milliseconds. A player with mitigations off is never removed.
+# Set either of the two to 0 to never remove a player for faults.
+fault-removal-count: 20
+fault-removal-window: 1000
+
+# Faults from the server's packets are not the player's doing, so they count apart, and remove the player only when they keep that rate for server-fault-removal-duration milliseconds.
+server-fault-removal-duration: 3000
+
+# A fault that leaves Boar's model and the client different from then on counts as this many faults.
+state-lost-fault-weight: 4
+
+# A fault that shared-fault-players different players get within shared-fault-window milliseconds is Boar's error and not theirs.
+# Boar alerts the staff once, and does not count that fault for any player while it lasts.
+shared-fault-players: 5
+shared-fault-window: 60000
+
 # Should debug mode be enabled or not?
 debug-mode: false
 

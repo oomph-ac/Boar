@@ -78,11 +78,27 @@ public class TeleportUtil {
     }
 
     public void queue(TeleportData data) {
+        final TeleportAcceptAck ack = new TeleportAcceptAck(data, this.generation, this.lastQueuedTeleport, this.lastQueuedTick, this.pendingTeleportPosition);
         this.lastQueuedTeleport = data;
         this.lastQueuedTick = this.player.tick;
         this.pendingTeleports++;
         this.pendingTeleportPosition = data.getPosition().clone();
-        player.sendLatencyStack(new TeleportAcceptAck(data, this.generation));
+        player.sendLatencyStack(ack);
+    }
+
+    // Takes back the queue of a teleport whose packet Boar dropped. A teleport queued after it stays the last one.
+    public void discard(TeleportAcceptAck ack) {
+        if (ack.generation() != this.generation) {
+            return;
+        }
+        if (this.pendingTeleports > 0) {
+            this.pendingTeleports--;
+        }
+        if (this.lastQueuedTeleport == ack.data()) {
+            this.lastQueuedTeleport = ack.previous();
+            this.lastQueuedTick = ack.previousTick();
+            this.pendingTeleportPosition = ack.previousPosition();
+        }
     }
 
     // The last teleport sent at or after the given tick, null if none.
@@ -360,6 +376,7 @@ public class TeleportUtil {
         }
         final AttributeInstance movement = player.attributes.get(Attribute.MOVEMENT.getIdentifier());
         if (movement == null) {
+            player.fault("movement speed sync", "no movement attribute");
             return;
         }
 

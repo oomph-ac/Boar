@@ -10,4 +10,9 @@ public record BlockUpdateAck(Vector3i position, int layer, int runtimeId) implem
     public void apply(BoarPlayer player) {
         ServerChunkPackets.applyBlockUpdate(player, this);
     }
+
+    @Override
+    public void discard(BoarPlayer player) {
+        player.blockPlacements.onServerUpdateDropped(this.position());
+    }
 }

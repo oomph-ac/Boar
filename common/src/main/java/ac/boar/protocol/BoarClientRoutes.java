@@ -24,7 +24,7 @@ import java.util.Set;
 // What Boar does with each packet from the client, in order. A packet type with no route gets the packet checks only.
 public final class BoarClientRoutes {
     private static final Map<Class<? extends BedrockPacket>, BoarRoute<?>> ROUTES = new IdentityHashMap<>();
-    private static final BoarRoute<BedrockPacket> CHECKS_ONLY = new BoarRoute<BedrockPacket>("from the client").always("checks", PacketCheckRunner::fromClient);
+    private static final BoarRoute<BedrockPacket> CHECKS_ONLY = new BoarRoute<BedrockPacket>(true).always("checks", PacketCheckRunner::fromClient);
 
     static {
         client(InventoryTransactionPacket.class)
@@ -65,7 +65,7 @@ public final class BoarClientRoutes {
     }
 
     private static <P extends BedrockPacket> BoarRoute<P> client(Class<P> type) {
-        final BoarRoute<P> route = new BoarRoute<>("from the client");
+        final BoarRoute<P> route = new BoarRoute<>(true);
         ROUTES.put(type, route);
         return route;
     }

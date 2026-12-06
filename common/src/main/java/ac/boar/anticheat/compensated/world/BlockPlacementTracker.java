@@ -101,6 +101,11 @@ public final class BlockPlacementTracker {
         }
     }
 
+    // For a server update in a packet Boar dropped, which never reaches the client.
+    public void onServerUpdateDropped(Vector3i position) {
+        this.pendingServerUpdates.computeIfPresent(key(position), (pos, count) -> count > 1 ? count - 1 : null);
+    }
+
     public boolean hasPendingServerUpdate(Vector3i position) {
         return this.pendingServerUpdates.containsKey(key(position));
     }

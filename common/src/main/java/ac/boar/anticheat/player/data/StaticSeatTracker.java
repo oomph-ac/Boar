@@ -148,6 +148,22 @@ public final class StaticSeatTracker {
         player.queueAcknowledgment(new StaticSeatAck(null, StaticSeatAck.Kind.RESET, ++this.sentEpoch));
     }
 
+    // Takes back what a spawn or a removal of a dropped packet did to the sent seats. A seat sent since keeps its IDs.
+    public synchronized void discard(StaticSeatAck ack) {
+        switch (ack.kind()) {
+            case SPAWN -> {
+                this.sentUnique.remove(ack.actor().uniqueId, ack.actor());
+                this.sentRuntime.remove(ack.actor().runtimeId, ack.actor());
+            }
+            case REMOVE -> {
+                this.sentUnique.putIfAbsent(ack.actor().uniqueId, ack.actor());
+                this.sentRuntime.putIfAbsent(ack.actor().runtimeId, ack.actor());
+            }
+            default -> {
+            }
+        }
+    }
+
     public synchronized void acknowledge(BoarPlayer player, StaticSeatAck ack) {
         if (ack.epoch() < this.visibleEpoch) {
             return;

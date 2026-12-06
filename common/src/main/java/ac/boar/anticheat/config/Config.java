@@ -67,6 +67,24 @@ public final class Config {
     @JsonProperty("max-ghost-block-chain")
     @JsonSetter(nulls = Nulls.SKIP)
     private int maxGhostBlockChain = 10;
+    @JsonProperty("fault-removal-count")
+    @JsonSetter(nulls = Nulls.SKIP)
+    private int faultRemovalCount = 20;
+    @JsonProperty("fault-removal-window")
+    @JsonSetter(nulls = Nulls.SKIP)
+    private long faultRemovalWindow = 1000L;
+    @JsonProperty("server-fault-removal-duration")
+    @JsonSetter(nulls = Nulls.SKIP)
+    private long serverFaultRemovalDuration = 3000L;
+    @JsonProperty("state-lost-fault-weight")
+    @JsonSetter(nulls = Nulls.SKIP)
+    private int stateLostFaultWeight = 4;
+    @JsonProperty("shared-fault-players")
+    @JsonSetter(nulls = Nulls.SKIP)
+    private int sharedFaultPlayers = 5;
+    @JsonProperty("shared-fault-window")
+    @JsonSetter(nulls = Nulls.SKIP)
+    private long sharedFaultWindow = 60000L;
     @JsonProperty("debug-mode")
     @JsonSetter(nulls = Nulls.SKIP)
     private boolean debugMode;
@@ -145,6 +163,30 @@ public final class Config {
 
     public int maxGhostBlockChain() {
         return maxGhostBlockChain;
+    }
+
+    public int faultRemovalCount() {
+        return faultRemovalCount;
+    }
+
+    public long faultRemovalWindow() {
+        return faultRemovalWindow;
+    }
+
+    public long serverFaultRemovalDuration() {
+        return serverFaultRemovalDuration;
+    }
+
+    public int stateLostFaultWeight() {
+        return Math.max(1, stateLostFaultWeight);
+    }
+
+    public int sharedFaultPlayers() {
+        return Math.max(2, sharedFaultPlayers);
+    }
+
+    public long sharedFaultWindow() {
+        return sharedFaultWindow;
     }
 
     public boolean debugMode() {

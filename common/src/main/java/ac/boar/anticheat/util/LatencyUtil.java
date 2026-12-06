@@ -10,6 +10,7 @@ import ac.boar.anticheat.ack.types.VehicleClearAck;
 import ac.boar.anticheat.check.api.Check;
 import ac.boar.anticheat.check.api.impl.PingBasedCheck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,8 @@ public final class LatencyUtil {
     private final BoarPlayer player;
     private final Map<Long, Latency> pending = new LinkedHashMap<>();
     private volatile int inFlight = 0;
+    // When the oldest latency packet that waits for its answer was sent, or 0 when none waits.
+    private volatile long oldestPendingMs;
     // Guesses of when the client handled each latency list (the acks sent with one latency packet). Set only while a list is dispatched.
     // They do NOT decide ack confirmation or release order.
     // Users: the FollowerMove/Motion handlers stamp FollowerHistory with them (the best-guess vehicle pose for rider seats and boat control).
@@ -117,10 +120,13 @@ public final class LatencyUtil {
     }
 
     public Latency prevAcceptedLatency;
-    public volatile long prevAcceptedTime = System.currentTimeMillis();
 
     public boolean hasInFlight() {
         return this.inFlight > 0;
+    }
+
+    public long oldestPendingMs() {
+        return this.oldestPendingMs;
     }
 
     public void queue(long id, boolean ours) {
@@ -171,6 +177,9 @@ public final class LatencyUtil {
     }
 
     private void add(Latency latency) {
+        if (this.pending.isEmpty()) {
+            this.oldestPendingMs = latency.ms;
+        }
         this.pending.put(latency.id, latency);
         this.inFlight = this.pending.size();
     }
@@ -210,7 +219,6 @@ public final class LatencyUtil {
             }
             head.dispatch(this.player, replyNs, lastInputNs);
             onLatencyAccepted(head);
-            this.prevAcceptedTime = head.ms;
             this.prevAcceptedLatency = head;
             this.latestAnsweredSendNs = Math.max(this.latestAnsweredSendNs, head.ns);
             if (head == match) {
@@ -218,6 +226,7 @@ public final class LatencyUtil {
             }
         }
         this.inFlight = this.pending.size();
+        this.oldestPendingMs = this.pending.isEmpty() ? 0 : this.pending.values().iterator().next().ms;
 
         return ours;
     }
@@ -289,6 +298,10 @@ public final class LatencyUtil {
                 latency.dispatchGroup = this.id;
                 try {
                     for (Acknowledgment ack : snapshot) {
+                        // A flush sent this before its packet was dropped, so the client never got the packet.
+                        if (player.takeVoided(ack)) {
+                            continue;
+                        }
                         final VehicleData rideBeforeAck = player.vehicleData;
                         Acknowledgment dispatched = ack;
                         // Act as if the client handled these acks back to back, but only inside this list. Never carry that over to another list.
@@ -304,7 +317,7 @@ public final class LatencyUtil {
                         try {
                             dispatched.apply(player);
                         } catch (Throwable t) {
-                            player.fault("acknowledgment " + ack.getClass().getSimpleName(), t);
+                            player.fault("acknowledgment " + ack.getClass().getSimpleName(), null, t, Fault.Action.STATE_LOST, true);
                         }
                         if (boatAtListStart != null && ack instanceof VehicleClearAck && rideBeforeAck == rideAtListStart
                                 && player.vehicleData != rideAtListStart) {

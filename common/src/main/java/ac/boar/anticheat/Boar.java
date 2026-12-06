@@ -6,6 +6,7 @@ import ac.boar.anticheat.alert.AlertViolationListener;
 import ac.boar.anticheat.check.api.BoarCheckRegistry;
 import ac.boar.anticheat.compensated.world.cache.ChunkSectionCache;
 import ac.boar.anticheat.fault.BoarFaultRegistry;
+import ac.boar.anticheat.fault.BudgetFaultListener;
 import ac.boar.anticheat.fault.LogFaultListener;
 import ac.boar.anticheat.violation.BoarViolationRegistry;
 import ac.boar.anticheat.config.Config;
@@ -14,6 +15,7 @@ import ac.boar.anticheat.data.block.BoarBlockStateInst;
 import ac.boar.anticheat.data.effect.EffectInst;
 import ac.boar.anticheat.data.enchantment.EnchantmentInst;
 import ac.boar.anticheat.data.inventory.ItemStackInst;
+import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.BoarPlayerManager;
 import ac.boar.mappings.block.BlockMappingsInst;
 import ac.boar.mappings.entity.EntityMappingsInst;
@@ -49,7 +51,7 @@ public class Boar {
     @Getter(AccessLevel.NONE)
     private Defaults defaults;
 
-    private record Defaults(AlertViolationListener violations, LogFaultListener faultLog, AlertFaultListener faultAlerts, ScheduledExecutorService faultFlusher) {
+    private record Defaults(AlertViolationListener violations, LogFaultListener faultLog, AlertFaultListener faultAlerts, BudgetFaultListener faultBudget, ScheduledExecutorService faultFlusher) {
     }
 
     public void init(BoarPlatform platform) {
@@ -58,7 +60,7 @@ public class Boar {
         // A second init must not add the listeners again, which would double each line, nor drop the staff who have alerts on.
         if (this.defaults == null) {
             this.alertManager = new AlertManager();
-            this.defaults = new Defaults(new AlertViolationListener(), new LogFaultListener(), new AlertFaultListener(), Executors.newSingleThreadScheduledExecutor(task -> {
+            this.defaults = new Defaults(new AlertViolationListener(), new LogFaultListener(), new AlertFaultListener(), new BudgetFaultListener(), Executors.newSingleThreadScheduledExecutor(task -> {
                 final Thread thread = new Thread(task, "Boar fault counts");
                 thread.setDaemon(true);
                 return thread;
@@ -66,6 +68,7 @@ public class Boar {
             this.violationRegistry.register(this.defaults.violations());
             this.faultRegistry.register(this.defaults.faultLog());
             this.faultRegistry.register(this.defaults.faultAlerts());
+            this.faultRegistry.register(this.defaults.faultBudget());
             this.defaults.faultFlusher().scheduleWithFixedDelay(this::flushFaultCounts, 10, 10, TimeUnit.SECONDS);
         }
 
@@ -100,8 +103,15 @@ public class Boar {
                 this.violationRegistry.unregister(this.defaults.violations());
                 this.faultRegistry.unregister(this.defaults.faultLog());
                 this.faultRegistry.unregister(this.defaults.faultAlerts());
+                this.faultRegistry.unregister(this.defaults.faultBudget());
                 this.defaults = null;
             }
+        }
+    }
+
+    public void forgetFaults(BoarPlayer player) {
+        if (this.defaults != null) {
+            this.defaults.faultBudget().forget(player);
         }
     }
 

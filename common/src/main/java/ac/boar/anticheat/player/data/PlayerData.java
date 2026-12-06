@@ -12,6 +12,7 @@ import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
+import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.tracker.FlagTracker;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.util.math.Box;
@@ -242,7 +243,7 @@ public class PlayerData {
         this.getFlagTracker().set(EntityFlag.SPRINTING, sprinting);
         final AttributeInstance lv = this.attributes.get(Attribute.MOVEMENT.getIdentifier());
         if (lv == null) {
-            // wtf?
+            ((BoarPlayer) this).fault("sprint", "no movement attribute");
             return;
         }
 

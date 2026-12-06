@@ -16,4 +16,9 @@ public record StaticSeatAck(StaticSeatTracker.Actor actor, Kind kind, long epoch
     public void apply(BoarPlayer player) {
         player.staticSeatTracker.acknowledge(player, this);
     }
+
+    @Override
+    public void discard(BoarPlayer player) {
+        player.staticSeatTracker.discard(this);
+    }
 }

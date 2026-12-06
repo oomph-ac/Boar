@@ -27,7 +27,8 @@ public final class LogFaultListener implements FaultListener {
         final FaultLimiter.Held held = this.limiter.pass(fault.kind(), player);
         final BoarLogger logger = Boar.getInstance().getPlatform().logger();
         if (held != null && held.faults() == 0) {
-            final String line = "Error in " + fault.place() + (player == null ? "" : " for " + player + ", tick " + fault.tick()) + (fault.detail() == null ? "" : ": " + fault.detail());
+            final String line = "Error in " + fault.place() + (player == null ? "" : " for " + player + ", tick " + fault.tick()) + (fault.detail() == null ? "" : ": " + fault.detail())
+                    + " (Boar " + fault.action().text() + ")";
             if (fault.cause() == null) {
                 logger.error(line);
             } else {
@@ -41,7 +42,8 @@ public final class LogFaultListener implements FaultListener {
 
         final Config config = Boar.getConfig();
         if (config != null && config.debugMode()) {
-            Boar.debug((player == null ? "" : player + ": ") + "error in " + fault.place() + (fault.detail() == null ? "" : ", " + fault.detail()) + (fault.cause() == null ? "" : ": " + fault.cause()), Boar.DebugMessage.WARNING);
+            Boar.debug((player == null ? "" : player + ": ") + "error in " + fault.place() + (fault.detail() == null ? "" : ", " + fault.detail()) + (fault.cause() == null ? "" : ": " + fault.cause())
+                    + " (Boar " + fault.action().text() + ")", Boar.DebugMessage.WARNING);
         }
     }
 

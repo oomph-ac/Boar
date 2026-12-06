@@ -30,6 +30,7 @@ public final class AlertFaultListener implements FaultListener {
         if (fault.cause() != null) {
             builder.append("§7:§6 ").append(fault.cause().getClass().getSimpleName());
         }
+        builder.append("§7 (Boar ").append(fault.action().text()).append(")");
 
         Boar.getInstance().getAlertManager().alert(builder.toString());
     }

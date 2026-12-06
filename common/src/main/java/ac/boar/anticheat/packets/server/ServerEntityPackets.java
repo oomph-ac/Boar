@@ -10,6 +10,7 @@ import ac.boar.anticheat.ack.types.FollowerMoveAck;
 import ac.boar.anticheat.ack.types.PassengerLinkAck;
 import ac.boar.anticheat.ack.types.VehicleMotionAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.compensated.world.base.CompensatedWorld;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
@@ -241,6 +242,7 @@ public class ServerEntityPackets {
     private EntityCache handleEntityAdd(final BoarPlayer player, final long runtimeId, final long uniqueId, final Vector3f rawPosition,
                                         final EntityDataMap metadata, final float pitch, final float yaw, final float headYaw) {
         final EntityCache previous = player.compensatedWorld.getTrackedEntity(runtimeId);
+        final CompensatedWorld.ReplacedEntity replaced = player.compensatedWorld.replacedByAdd(runtimeId, uniqueId);
         final EntityCache entity = player.compensatedWorld.addToCache(player, runtimeId, uniqueId);
         if (entity == null) {
             return null;
@@ -273,7 +275,7 @@ public class ServerEntityPackets {
 
         // The entity stays hidden from checks and prediction until the client acknowledges the
         // spawn packet. This keeps entity adds lag compensated, the same as entity removals.
-        player.sendLatencyStack(new AddEntityAck(entity));
+        player.sendLatencyStack(new AddEntityAck(entity, replaced));
         return entity;
     }
 
@@ -315,9 +317,24 @@ public class ServerEntityPackets {
         } */
 
         final boolean lerp = tryLerp && distance < 4096;
+        final Vec3 previousServerPosition = entity.getServerPosition();
         entity.setServerPosition(newPos);
+        final float[] previousWire = {entity.getWireX(), entity.getWireY(), entity.getWireZ(), entity.getWirePitch(), entity.getWireYaw(), entity.getWireHeadYaw()};
         player.queueAcknowledgment(new EntityInterpolateAck(entity, posX, posY, posZ, pitch, yaw, headYaw, lerp, false, fromMoveActorPacket, teleport,
-                forceMoveLocal, forceCompletion, onGround));
+                forceMoveLocal, forceCompletion, onGround, previousServerPosition, previousWire));
+    }
+
+    // A move Boar dropped: a later delta move fills the fields it leaves out from these values, so they go back to what the client has.
+    public static void discardEntityInterpolate(final EntityInterpolateAck ack) {
+        final EntityCache entity = ack.entity();
+        entity.setServerPosition(ack.previousServerPosition());
+        final float[] wire = ack.previousWire();
+        entity.setWireX(wire[0]);
+        entity.setWireY(wire[1]);
+        entity.setWireZ(wire[2]);
+        entity.setWirePitch(wire[3]);
+        entity.setWireYaw(wire[4]);
+        entity.setWireHeadYaw(wire[5]);
     }
 
     static void authorizeHorseDeath(final BoarPlayer player, final EntityCache entity, final String source) {

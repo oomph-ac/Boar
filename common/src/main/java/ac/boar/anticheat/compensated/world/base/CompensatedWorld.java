@@ -107,6 +107,31 @@ public class CompensatedWorld {
         this.entities.put(entity.getRuntimeId(), entity);
     }
 
+    // What an add replaced for these IDs: the pending entity of the runtime ID, and the runtime ID the unique ID mapped to.
+    public record ReplacedEntity(EntityCache pending, Long runtimeIdOfUniqueId) {
+    }
+
+    public ReplacedEntity replacedByAdd(final long runtimeId, final long uniqueId) {
+        return new ReplacedEntity(this.pendingEntities.get(runtimeId), this.uniqueIdToRuntimeId.get(uniqueId));
+    }
+
+    // Takes back the add of an entity whose spawn Boar dropped.
+    public void removeAdded(final EntityCache entity, final ReplacedEntity replaced) {
+        final long runtimeId = entity.getRuntimeId();
+        this.pendingEntities.remove(runtimeId, entity);
+        this.entities.remove(runtimeId, entity);
+        if (replaced.pending() != null) {
+            this.pendingEntities.putIfAbsent(runtimeId, replaced.pending());
+        }
+        if (Long.valueOf(runtimeId).equals(this.uniqueIdToRuntimeId.get(entity.getUniqueId()))) {
+            if (replaced.runtimeIdOfUniqueId() == null) {
+                this.uniqueIdToRuntimeId.remove(entity.getUniqueId());
+            } else {
+                this.uniqueIdToRuntimeId.put(entity.getUniqueId(), replaced.runtimeIdOfUniqueId());
+            }
+        }
+    }
+
     public EntityCache addToCache(final BoarPlayer player, final long runtimeId, final long uniqueId) {
         EntityDefinition definition = player.getEntityAccessor().definitionByRuntimeId(runtimeId);
         if (definition == null || runtimeId == player.runtimeEntityId) {
@@ -214,6 +239,36 @@ public class CompensatedWorld {
         this.chunks.put(chunkPosition, new BoarChunk(sections, new ArrayList<>(), true, this.player.tick, knownSections));
         this.updateChunkExemption(chunkPosition, x, z);
         this.applyPendingBlockUpdates(chunkPosition, sections);
+    }
+
+    // A chunk column as it was before a chunk or sub-chunk packet changed it, which restoreChunk puts back for a packet Boar dropped.
+    public record SavedChunk(long position, BoarChunk chunk, BoarChunk.Contents contents, boolean exempted, Map<PendingBlockUpdateKey, Integer> pending) {
+    }
+
+    public SavedChunk saveChunk(int chunkX, int chunkZ) {
+        final long position = MathUtil.chunkPositionToLong(chunkX, chunkZ);
+        final BoarChunk chunk = this.chunks.get(position);
+        final Map<PendingBlockUpdateKey, Integer> pending = this.pendingBlockUpdates.get(position);
+        return new SavedChunk(position, chunk, chunk == null ? null : chunk.contents(), this.exemptedChunks.contains(position), pending == null ? null : new HashMap<>(pending));
+    }
+
+    public void restoreChunk(SavedChunk saved) {
+        if (saved.chunk() == null) {
+            this.chunks.remove(saved.position());
+        } else {
+            saved.chunk().restore(saved.contents());
+            this.chunks.put(saved.position(), saved.chunk());
+        }
+        if (saved.exempted()) {
+            this.exemptedChunks.add(saved.position());
+        } else {
+            this.exemptedChunks.remove(saved.position());
+        }
+        if (saved.pending() == null) {
+            this.pendingBlockUpdates.remove(saved.position());
+        } else {
+            this.pendingBlockUpdates.put(saved.position(), saved.pending());
+        }
     }
 
     public void updateSection(int chunkX, int chunkZ, int sectionY, BoarChunkSection section, boolean known) {

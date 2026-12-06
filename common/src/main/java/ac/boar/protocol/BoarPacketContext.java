@@ -10,10 +10,16 @@ import java.util.List;
 public final class BoarPacketContext {
     private final BoarPlayer player;
     private final BedrockPacket packet;
+    // Read once, so that holding back the acknowledgments and dropping the packet for a throw agree when another thread switches it.
+    final boolean mitigationsOff;
     private final List<Runnable> postTasks = new ArrayList<>();
     private boolean cancelled;
     private boolean modified;
+    private boolean undroppable;
     boolean consumed;
+    // Set when the packet was dropped because a step threw.
+    boolean dropped;
+    String faultDetail;
     // Set when the route has run. A cancel after that would leave Boar's model of the client wrong.
     boolean finished;
     // The name of the step that runs now.
@@ -24,6 +30,7 @@ public final class BoarPacketContext {
     public BoarPacketContext(BoarPlayer player, BedrockPacket packet) {
         this.player = player;
         this.packet = packet;
+        this.mitigationsOff = player.disableMitigations();
     }
 
     public BoarPlayer player() {
@@ -50,6 +57,29 @@ public final class BoarPacketContext {
         if (!wasCancelled) {
             this.consumed = true;
         }
+    }
+
+    void drop(String step) {
+        this.cancel(step, "the step threw");
+        this.dropped = true;
+    }
+
+    public boolean mitigationsOff() {
+        return this.mitigationsOff;
+    }
+
+    // More about this packet for the fault of a step that throws.
+    public void setFaultDetail(String detail) {
+        this.faultDetail = detail;
+    }
+
+    // For a platform that passes this packet on whatever Boar decides, so that a step that throws does not cancel it.
+    public void setUndroppable() {
+        this.undroppable = true;
+    }
+
+    boolean undroppable() {
+        return this.undroppable;
     }
 
     void cancel(String step, String reason) {

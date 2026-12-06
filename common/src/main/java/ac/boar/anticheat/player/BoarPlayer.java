@@ -58,11 +58,18 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 public final class BoarPlayer extends PlayerData {
     @Getter
@@ -148,6 +155,18 @@ public final class BoarPlayer extends PlayerData {
     public ScheduledFuture<?> future;
 
     private boolean timedOut;
+    // The latency packets sent before this time count as sent then, so that a player the platform moved to another server gets a full wait there.
+    private volatile long latencyWaitFrom;
+    private final AtomicBoolean removedForFaults = new AtomicBoolean();
+
+    // The routes of packets to the client that run now, nested when Boar sends a packet of its own during one, all on one thread.
+    // With mitigations on, the acknowledgments they queue reach the transport once their packet goes on, so that a packet dropped for a step that threw takes them with it.
+    private Thread serverRouteThread;
+    private int serverRoutes;
+    private boolean holdingAcknowledgments;
+    private final List<RouteAcknowledgment> routeAcknowledgments = new ArrayList<>();
+    // Acknowledgments that a flush in the middle of their route sent before their packet was dropped.
+    private final Set<Acknowledgment> voidedAcknowledgments = Collections.newSetFromMap(new IdentityHashMap<>());
 
     @SneakyThrows
     public BoarPlayer(NetworkSession session, BoarConnection connection, Entity entity,
@@ -179,7 +198,9 @@ public final class BoarPlayer extends PlayerData {
             return;
         }
 
-        if (!this.timedOut && System.currentTimeMillis() - this.getLatencyUtil().prevAcceptedTime > Boar.getConfig().maxLatencyWait()) {
+        // The oldest latency packet that waits, not the last answer, so that a client that answers every packet late but within the wait stays.
+        final long oldest = this.getLatencyUtil().oldestPendingMs();
+        if (!this.timedOut && oldest != 0 && System.currentTimeMillis() - Math.max(oldest, this.latencyWaitFrom) > Boar.getConfig().maxLatencyWait()) {
             this.timedOut = true;
             // A timeout is not a cheat. Only remove the player from this server, so a proxied
             // network can send them to a fallback server instead of closing the connection.
@@ -195,7 +216,9 @@ public final class BoarPlayer extends PlayerData {
      * Register an acknowledgment to be associated with the current Bedrock batch.
      */
     public void sendLatencyStack(Acknowledgment ack) {
-        this.ackTransport.send(ack);
+        if (!this.hold(ack, true)) {
+            this.ackTransport.send(ack);
+        }
     }
 
     /**
@@ -211,11 +234,126 @@ public final class BoarPlayer extends PlayerData {
      * semantics to {@link #sendLatencyStack(Acknowledgment)} under the default batched transport.
      */
     public void queueAcknowledgment(Acknowledgment ack) {
-        this.ackTransport.attach(ack);
+        if (!this.hold(ack, false)) {
+            this.ackTransport.attach(ack);
+        }
     }
 
     public void dispatchAcknowledgment(Acknowledgment ack) {
         ack.apply(this);
+    }
+
+    private boolean hold(Acknowledgment ack, boolean fresh) {
+        if (!this.holdingAcknowledgments || !this.inServerRoute()) {
+            return false;
+        }
+        this.routeAcknowledgments.add(new RouteAcknowledgment(ack, fresh, false));
+        return true;
+    }
+
+    // For a change a step applied at once: if the route's packet is dropped, the record's discard undoes it. The record never reaches the transport.
+    public void undoIfDropped(Supplier<Acknowledgment> undo) {
+        if (this.holdingAcknowledgments && this.inServerRoute()) {
+            this.routeAcknowledgments.add(new RouteAcknowledgment(undo.get(), false, true));
+        }
+    }
+
+    // Removes this acknowledgment from the voided ones, and says whether it was there.
+    public boolean takeVoided(Acknowledgment ack) {
+        return !this.voidedAcknowledgments.isEmpty() && this.voidedAcknowledgments.remove(ack);
+    }
+
+    // Whether a route of a packet to the client runs now on this thread.
+    public boolean inServerRoute() {
+        return this.serverRoutes > 0 && this.serverRouteThread == Thread.currentThread();
+    }
+
+    /**
+     * Begins the route of a packet to the client on this thread.
+     *
+     * @param hold whether the acknowledgments wait for the end of the route, which the outermost route decides
+     * @return what {@link #endServerRoute} takes, or -1 when a route of this player runs on another thread
+     */
+    public int beginServerRoute(boolean hold) {
+        if (this.serverRoutes == 0) {
+            this.serverRouteThread = Thread.currentThread();
+            this.holdingAcknowledgments = hold;
+        } else if (this.serverRouteThread != Thread.currentThread()) {
+            return -1;
+        }
+        this.serverRoutes++;
+        return this.routeAcknowledgments.size();
+    }
+
+    // Ends the route that beginServerRoute began. A dropped packet's acknowledgments are discarded, but not those of the packets Boar sent during its route, which went out.
+    public void endServerRoute(int start, boolean dropped) {
+        if (start < 0) {
+            return;
+        }
+        final boolean outermost = --this.serverRoutes == 0;
+        if (outermost) {
+            this.serverRouteThread = null;
+        }
+        if (start == this.routeAcknowledgments.size()) {
+            return;
+        }
+        final List<RouteAcknowledgment> route = this.routeAcknowledgments.subList(start, this.routeAcknowledgments.size());
+        if (dropped) {
+            for (final RouteAcknowledgment acknowledgment : route.reversed()) {
+                if (acknowledgment.kept) {
+                    continue;
+                }
+                if (acknowledgment.sent) {
+                    this.voidedAcknowledgments.add(acknowledgment.ack);
+                }
+                try {
+                    acknowledgment.ack.discard(this);
+                } catch (Throwable t) {
+                    this.fault("discard of " + acknowledgment.ack.getClass().getSimpleName(), null, t, Fault.Action.STATE_LOST, true);
+                }
+            }
+            route.removeIf(acknowledgment -> !acknowledgment.kept);
+        }
+        if (!outermost) {
+            route.forEach(acknowledgment -> acknowledgment.kept = true);
+            return;
+        }
+        final List<RouteAcknowledgment> ended = List.copyOf(this.routeAcknowledgments);
+        this.routeAcknowledgments.clear();
+        ended.forEach(this::send);
+    }
+
+    // Gives the transport the acknowledgments held so far, so that a flush in the middle of a route still carries them.
+    public void handOverHeldAcknowledgments() {
+        if (this.inServerRoute()) {
+            List.copyOf(this.routeAcknowledgments).forEach(this::send);
+        }
+    }
+
+    private void send(RouteAcknowledgment acknowledgment) {
+        if (acknowledgment.sent || acknowledgment.undoOnly) {
+            return;
+        }
+        acknowledgment.sent = true;
+        if (acknowledgment.fresh) {
+            this.ackTransport.send(acknowledgment.ack);
+        } else {
+            this.ackTransport.attach(acknowledgment.ack);
+        }
+    }
+
+    // fresh: queued with sendLatencyStack, not queueAcknowledgment. undoOnly: only undoes a change if the packet is dropped, and never goes to the transport.
+    // kept: of a packet Boar sent during the route. sent: already given to the transport.
+    private static final class RouteAcknowledgment {
+        private final Acknowledgment ack;
+        private final boolean fresh, undoOnly;
+        private boolean kept, sent;
+
+        private RouteAcknowledgment(Acknowledgment ack, boolean fresh, boolean undoOnly) {
+            this.ack = ack;
+            this.fresh = fresh;
+            this.undoOnly = undoOnly;
+        }
     }
 
     /**
@@ -259,7 +397,36 @@ public final class BoarPlayer extends PlayerData {
 
     // detail tells more about this one fault. Faults with different details are still counted together.
     public void fault(String place, String detail, Throwable cause) {
-        Boar.getInstance().getFaultRegistry().dispatch(Fault.of(this, place, detail, cause));
+        Boar.getInstance().getFaultRegistry().dispatch(Fault.of(this, place, detail, cause, Fault.Action.NONE, this.inServerRoute()));
+    }
+
+    // For a state that must not occur. Nothing is thrown, so the detail ends with the line that called this.
+    public void fault(String place, String detail) {
+        final String line = StackWalker.getInstance().walk(frames -> frames.skip(1).findFirst()).map(frame -> " at " + frame.toStackTraceElement()).orElse("");
+        this.fault(place, detail + line, (Throwable) null);
+    }
+
+    // serverPacket: the fault came from a packet to the client, also when no route of one runs now.
+    public void fault(String place, String detail, Throwable cause, Fault.Action action, boolean serverPacket) {
+        Boar.getInstance().getFaultRegistry().dispatch(Fault.of(this, place, detail, cause, action, serverPacket));
+    }
+
+    // Sends the player off the server, once, because Boar's own errors leave its model of the player wrong. A player with mitigations off stays.
+    public void removeForFaults(String lastKind) {
+        if (this.disableMitigations || !this.removedForFaults.compareAndSet(false, true)) {
+            return;
+        }
+        Boar.getInstance().getPlatform().logger().warn("Boar removed " + this.session.name() + " for faults, the last one: " + lastKind);
+        Boar.getInstance().getAlertManager().alert("§7Removed§3 " + this.session.name() + "§7 for faults, the last one:§6 " + lastKind);
+        this.session.disconnectFromServer(Boar.getInstance().getAlertManager().getPrefix() + " Something went wrong. Please join again.");
+    }
+
+    // For a player the platform moved to another server: Boar's timeout, its removal and the player's fault counts were about the last one.
+    public void serverChanged() {
+        this.timedOut = false;
+        this.removedForFaults.set(false);
+        this.latencyWaitFrom = System.currentTimeMillis();
+        Boar.getInstance().forgetFaults(this);
     }
 
     public boolean disableMitigations() {

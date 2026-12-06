@@ -56,7 +56,7 @@ import java.util.Set;
 // What Boar does with each packet to the client, in order. A packet type with no route gets the packet checks only.
 public final class BoarServerRoutes {
     private static final Map<Class<? extends BedrockPacket>, BoarRoute<?>> ROUTES = new IdentityHashMap<>();
-    private static final BoarRoute<BedrockPacket> CHECKS_ONLY = new BoarRoute<BedrockPacket>("to the client").always("checks", PacketCheckRunner::toClient);
+    private static final BoarRoute<BedrockPacket> CHECKS_ONLY = new BoarRoute<BedrockPacket>(false).keepsNoState().always("checks", PacketCheckRunner::toClient);
 
     static {
         final ServerEntityPackets entities = new ServerEntityPackets();
@@ -95,7 +95,7 @@ public final class BoarServerRoutes {
         server(MovementEffectPacket.class).modifies()
                 .always("glide boost", PlayerVelocityPackets::onMovementEffect)
                 .always("checks", PacketCheckRunner::toClient);
-        server(StartGamePacket.class).modifies()
+        server(StartGamePacket.class).modifies().mustPass()
                 .always("start game", ServerDataPackets::onStartGame)
                 .always("checks", PacketCheckRunner::toClient);
         server(SetPlayerGameTypePacket.class)
@@ -107,10 +107,10 @@ public final class BoarServerRoutes {
         server(UpdateAbilitiesPacket.class)
                 .always("abilities", ServerDataPackets::onAbilities)
                 .always("checks", PacketCheckRunner::toClient);
-        server(ChangeDimensionPacket.class)
+        server(ChangeDimensionPacket.class).mustPass()
                 .always("checks", PacketCheckRunner::toClient)
                 .always("dimension", AuthInputPackets::onChangeDimension);
-        server(RespawnPacket.class)
+        server(RespawnPacket.class).mustPass()
                 .always("checks", PacketCheckRunner::toClient)
                 .always("respawn", AuthInputPackets::onRespawn);
         server(EntityEventPacket.class)
@@ -134,7 +134,7 @@ public final class BoarServerRoutes {
         server(SetEntityLinkPacket.class)
                 .always("vehicle", VehiclePackets::onLink)
                 .always("checks", PacketCheckRunner::toClient);
-        server(NetworkStackLatencyPacket.class).modifies()
+        server(NetworkStackLatencyPacket.class).modifies().mustPass()
                 .always("latency", NetworkLatencyPackets::onPing)
                 .always("checks", PacketCheckRunner::toClient);
         server(ChunkRadiusUpdatedPacket.class)
@@ -185,7 +185,7 @@ public final class BoarServerRoutes {
     }
 
     private static <P extends BedrockPacket> BoarRoute<P> server(Class<P> type) {
-        final BoarRoute<P> route = new BoarRoute<>("to the client");
+        final BoarRoute<P> route = new BoarRoute<>(false);
         ROUTES.put(type, route);
         return route;
     }

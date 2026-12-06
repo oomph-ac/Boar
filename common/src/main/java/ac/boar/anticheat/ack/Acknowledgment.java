@@ -7,4 +7,8 @@ import ac.boar.anticheat.player.BoarPlayer;
  */
 public interface Acknowledgment {
     void apply(BoarPlayer player);
+
+    // Undoes what the step that queued this wrote at once, for a packet Boar dropped, which the client never gets.
+    default void discard(BoarPlayer player) {
+    }
 }

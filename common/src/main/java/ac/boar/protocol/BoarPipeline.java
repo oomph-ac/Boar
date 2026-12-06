@@ -15,7 +15,12 @@ public final class BoarPipeline {
     }
 
     public static void fromServer(BoarPacketContext context) {
-        run(context, BoarServerRoutes.get(context.packet().getClass()), false);
+        final int held = context.player().beginServerRoute(!context.mitigationsOff);
+        try {
+            run(context, BoarServerRoutes.get(context.packet().getClass()), false);
+        } finally {
+            context.player().endServerRoute(held, context.dropped);
+        }
     }
 
     // The packet types that have a route in Boar, from the client.
