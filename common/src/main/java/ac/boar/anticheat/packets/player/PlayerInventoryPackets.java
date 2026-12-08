@@ -433,11 +433,11 @@ public class PlayerInventoryPackets {
                     final MultiRecipeData recipe = (MultiRecipeData) data;
                     addRecipe(inv, recipe.getNetId(), recipe);
                 }
-                case SHAPED -> {
+                case SHAPED, SHAPED_CHEMISTRY -> {
                     final ShapedRecipeData recipe = (ShapedRecipeData) data;
                     addRecipe(inv, recipe.getNetId(), recipe);
                 }
-                case SHAPELESS -> {
+                case SHAPELESS, SHULKER_BOX, SHAPELESS_CHEMISTRY -> {
                     final ShapelessRecipeData recipe = (ShapelessRecipeData) data;
                     addRecipe(inv, recipe.getNetId(), recipe);
                 }
