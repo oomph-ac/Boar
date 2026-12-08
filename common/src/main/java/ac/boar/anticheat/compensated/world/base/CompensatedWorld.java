@@ -212,8 +212,9 @@ public class CompensatedWorld {
 
         final int chunkX = blockX >> 4;
         final int chunkZ = blockZ >> 4;
-        final int playerChunkX = GenericMath.floor(this.player.unvalidatedPosition.x) >> 4;
-        final int playerChunkZ = GenericMath.floor(this.player.unvalidatedPosition.z) >> 4;
+        // Boar's position, as a claimed one far away would drop the chunks around the player.
+        final int playerChunkX = GenericMath.floor(this.player.position.x) >> 4;
+        final int playerChunkZ = GenericMath.floor(this.player.position.z) >> 4;
         return !isChunkInView(this.viewDistance, chunkX, chunkZ, playerChunkX, playerChunkZ);
     }
 
