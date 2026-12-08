@@ -9,7 +9,9 @@ import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.enchantment.Enchantment;
+import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.data.input.PredictionData;
+import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.EntityContext;
@@ -64,10 +66,6 @@ public class PlayerData {
     public final EntityRegistry entityRegistry = new EntityRegistry();
     public final EntityContext entityContext = this.entityRegistry.createEntity();
 
-    @Getter
-    @Setter
-    private Set<PlayerAuthInputData> inputData = new HashSet<>();
-
     // Boar's own tick counter, +1 for every PlayerAuthInput. Use this for all timing, never the client's claimed tick.
     public long tick = -1; // Allow tick id 0.
     // The tick the client claims in PlayerAuthInput. Only use it to stamp packets the client matches to its own frames
@@ -97,13 +95,12 @@ public class PlayerData {
 
     // Position, rotation, other.
     public float yaw, pitch, prevYaw, prevPitch;
-    public Vec3 unvalidatedPosition = Vec3.ZERO, prevUnvalidatedPosition = Vec3.ZERO;
 
     public Vector2f interactRotation = Vector2f.ZERO, prevInteractRotation = Vector2f.ZERO;
 
     public Vec3 position = Vec3.ZERO, prevPosition = Vec3.ZERO;
     // Keep accepted packet origin Y separately since the feet conversion can lose float precision - yes, I tested that out
-    public float nativeOriginY, unvalidatedNativeOriginY;
+    public float nativeOriginY;
     public Vector3f rotation = Vector3f.ZERO;
 
     // Sprinting, sneaking, swimming and other status.
@@ -153,11 +150,10 @@ public class PlayerData {
         return this.activeEffects.get(effect);
     }
 
-    // Movement related, (movement input, player EOT, ...)
-    public Vec3 input = Vec3.ZERO;
-    public Vec3 unvalidatedTickEnd = Vec3.ZERO, prevUnvalidatedTickEnd = Vec3.ZERO;
+    // What the client sent for this tick, and the result it reports for this tick and the one before.
+    public ReplayableActorInput input = ReplayableActorInput.NONE;
+    public ClientClaim claim = ClientClaim.NONE, prevClaim = ClientClaim.NONE;
 
-    public Vector2f clientMotion = Vector2f.ZERO;
     public boolean prevUsingItemFlag;
     public long lastItemUseStateChangeTick = Long.MIN_VALUE / 4;
 
@@ -245,7 +241,7 @@ public class PlayerData {
     }
 
     public final float getPositionUlp() {
-        return Math.max(Math.max(Math.ulp(this.position.x), Math.ulp(this.position.z)), Math.max(Math.ulp(this.unvalidatedPosition.x), Math.ulp(this.unvalidatedPosition.z)));
+        return Math.max(Math.max(Math.ulp(this.position.x), Math.ulp(this.position.z)), Math.max(Math.ulp(this.claim.position().x), Math.ulp(this.claim.position().z)));
     }
 
     // An offset below this is accepted: the acceptance threshold plus one float step at the position (getPositionUlp).

@@ -8,8 +8,8 @@ import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.math.TrigMath;
 
 public class GlidingPredictionEngine extends PredictionEngine {
-    public GlidingPredictionEngine(final BoarPlayer player) {
-        super(player);
+    public GlidingPredictionEngine(final BoarPlayer player, final Vec3 input) {
+        super(player, input);
     }
 
     @Override

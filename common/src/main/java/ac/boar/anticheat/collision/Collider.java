@@ -25,7 +25,7 @@ public class Collider {
 
     public static Vec3 maybeBackOffFromEdge(final BoarPlayer player, final Vec3 movement) {
         // yes, vanilla does use SNEAK_DOWN here - refer to SneakMovementSystem::tickSneakMovementSystem and SendPlayerInputPacketSystem::fillInputPacket
-        if (!player.onGround || !player.getInputData().contains(PlayerAuthInputData.SNEAK_DOWN)) {
+        if (!player.onGround || !player.input.has(PlayerAuthInputData.SNEAK_DOWN)) {
             return movement;
         }
 
@@ -100,8 +100,8 @@ public class Collider {
     }
 
     private static boolean clientAcceptsAutoStep(final BoarPlayer player, final Vec3 collisionVelocity, final Vec3 stepVelocity) {
-        float collisionDistance = player.position.add(collisionVelocity).distanceTo(player.unvalidatedPosition);
-        float stepDistance = player.position.add(stepVelocity).distanceTo(player.unvalidatedPosition);
+        float collisionDistance = player.position.add(collisionVelocity).distanceTo(player.claim.position());
+        float stepDistance = player.position.add(stepVelocity).distanceTo(player.claim.position());
         final float correctionThreshold = Boar.getConfig().alertThreshold();
         return (correctionThreshold > 0.0F && collisionDistance > correctionThreshold) || stepDistance <= collisionDistance;
     }

@@ -93,11 +93,11 @@ public final class MovementTrace {
     /** Records the state of the player at the start of the tick. */
     private void snapshot() {
         log("tick=" + player.tick + " simFrame=" + player.simulationFrame);
-        log("client: pos=" + player.unvalidatedPosition + " prevPos=" + player.prevUnvalidatedPosition
-                + " claimedDelta=" + player.unvalidatedTickEnd + " analogMotion=" + player.clientMotion
+        log("client: pos=" + player.claim.position() + " prevPos=" + player.prevClaim.position()
+                + " claimedDelta=" + player.claim.delta() + " analogMotion=" + player.claim.motion()
                 + " yaw=" + player.yaw + " pitch=" + player.pitch);
         log("server: pos=" + player.position + " prevPos=" + player.prevPosition
-                + " nativeOriginY=" + player.nativeOriginY + " claimedNativeOriginY=" + player.unvalidatedNativeOriginY
+                + " nativeOriginY=" + player.nativeOriginY + " claimedNativeOriginY=" + player.claim.nativeOriginY()
                 + " vel=" + player.velocity + " lastTickFinalVel=" + player.lastTickFinalVelocity
                 + " certainVel=" + (player.certainVelocity == null ? "none"
                         : player.certainVelocity.getType() + ":" + player.certainVelocity.getVelocity()));
@@ -106,7 +106,7 @@ public final class MovementTrace {
                 + " fluidHeights=" + player.fluidHeight
                 + " stuckMul=" + this.player.stuckSpeedMultiplier + " consecutivelyPenetrated=" + this.player.depenetrationState.consecutivelyPenetrated()
                 + " fallDistance=" + player.fallDistance);
-        log("input: vec=" + player.input + " data=" + player.getInputData()
+        log("input: vec=" + player.input.moveVector() + " data=" + player.input.inputData()
                 + " inputMode=" + player.inputMode + " gameType=" + player.gameType);
         log("flags: " + player.getFlagTracker().cloneFlags() + " flying=" + player.getFlagTracker().isFlying()
                 + " wasFlying=" + player.getFlagTracker().isWasFlying() + " abilities=" + player.abilities);

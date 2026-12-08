@@ -67,21 +67,21 @@ public class TeleportHandler {
         player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, player.velocity.clone());
         player.bestPossibility = Vector.NONE;
         if (player.disableMitigations()) {
-            player.setPos(player.unvalidatedPosition.clone());
-            player.nativeOriginY = player.unvalidatedNativeOriginY;
+            player.setPos(player.claim.position().clone());
+            player.nativeOriginY = player.claim.nativeOriginY();
         }
     }
 
     protected void processExempted(BoarPlayer player) {
-        player.setPos(player.unvalidatedPosition);
-        player.nativeOriginY = player.unvalidatedNativeOriginY;
+        player.setPos(player.claim.position().clone());
+        player.nativeOriginY = player.claim.nativeOriginY();
 
         // Clear velocity out manually since we haven't handled em.
         player.certainVelocity = null;
 
         // This is fine, we only need tick end and use before and after to calculate ground.
-        player.predictionResult = new PredictionData(Vec3.ZERO, player.velocity.y < 0 && player.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION) ? new Vec3(0, 1, 0) : Vec3.ZERO, player.unvalidatedTickEnd);
-        player.velocity = player.unvalidatedTickEnd.clone();
+        player.predictionResult = new PredictionData(Vec3.ZERO, player.velocity.y < 0 && player.claim.verticalCollision() ? new Vec3(0, 1, 0) : Vec3.ZERO, player.claim.delta());
+        player.velocity = player.claim.delta().clone();
 
         player.bestPossibility = Vector.NONE;
     }

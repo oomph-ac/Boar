@@ -450,7 +450,7 @@ public final class BoarPlayer extends PlayerData {
             return true;
         }
         // After a leave, Boar's position can still follow a ride about a block from the client's, so the client's claim counts within 1.5 blocks, from Boar's height.
-        final Vec3 claim = this.unvalidatedPosition;
+        final Vec3 claim = this.claim.position();
         final float dx = claim.x - this.position.x, dz = claim.z - this.position.z;
         return this.vehicleData != null && dx * dx + dz * dz <= 1.5F * 1.5F && this.openToTheSky(claim.x, claim.z);
     }
@@ -660,8 +660,8 @@ public final class BoarPlayer extends PlayerData {
         // AutoJumpingInWater - "If an auto jump is currently triggering while touching water. Can be ignored if handling Jumping properly"
         // But they don't even send JUMPING input data if the player is auto jumping, nice job there mojang.
         // Matter of fact, this does not only apply to water, but lava as well! really misleading docs lol.
-        boolean autoJumping = this.getInputData().contains(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
-        boolean jumping = this.getInputData().contains(PlayerAuthInputData.JUMPING);
+        boolean autoJumping = this.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
+        boolean jumping = this.input.has(PlayerAuthInputData.JUMPING);
 
         boolean canJumpInWater = this.selectedFluid == Fluid.WATER, canJumpInLava = this.selectedFluid == Fluid.LAVA;
         if ((jumping || autoJumping) && (canJumpInWater || canJumpInLava)) {
@@ -672,7 +672,7 @@ public final class BoarPlayer extends PlayerData {
                 return canJumpInWater ? new Vec3(vec3.x, 0, vec3.z) : vec3; // MobJumpSystem::doMobJumpSystem
             }
             vec3 = vec3.add(0, 0.04F, 0);
-        } else if (this.onGround && this.getInputData().contains(PlayerAuthInputData.START_JUMPING)) {
+        } else if (this.onGround && this.input.has(PlayerAuthInputData.START_JUMPING)) {
             vec3 = this.jumpFromGround(vec3);
         }
 

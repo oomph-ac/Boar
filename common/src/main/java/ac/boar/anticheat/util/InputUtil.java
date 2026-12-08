@@ -5,13 +5,12 @@ import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
 public class InputUtil {
-    public static void processInput(final BoarPlayer player, final PlayerAuthInputPacket packet) {
+    public static Vec3 moveVector(final BoarPlayer player, final PlayerAuthInputPacket packet) {
         Vec3 input = Vec3.ZERO.clone();
 
         // Player literally can't move in these cases. An immobile player (the NO_AI flag) still sends the keys it holds, but Mob::isImmobile stops it from moving.
         if (player.doingInventoryAction || player.isImmobile() || packet.getMotion().getX() == 0 && packet.getMotion().getY() == 0) {
-            player.input = input;
-            return;
+            return input;
         }
 
         input = new Vec3(MathUtil.clamp(packet.getRawMoveVector().getX(), -1, 1), 0, MathUtil.clamp(packet.getRawMoveVector().getY(), -1, 1));
@@ -26,6 +25,6 @@ public class InputUtil {
             }
         }
 
-        player.input = input;
+        return input;
     }
 }

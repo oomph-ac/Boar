@@ -70,9 +70,8 @@ public class ServerDataPackets {
         }
         player.setPos(playerPosition, false);
         player.prevPosition = playerPosition.clone();
-        player.unvalidatedPosition = playerPosition.clone();
-        player.unvalidatedNativeOriginY = player.nativeOriginY;
-        player.prevUnvalidatedPosition = playerPosition.clone();
+        player.claim = player.claim.withPosition(playerPosition.clone(), player.nativeOriginY);
+        player.prevClaim = player.prevClaim.withPosition(playerPosition.clone());
         player.velocity = Vec3.ZERO.clone();
         player.lastTickFinalVelocity = Vec3.ZERO.clone();
         player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);

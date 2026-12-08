@@ -133,10 +133,10 @@ public class UncertainRunner {
         if (!MathUtil.finite(this.player.velocity)) {
             return "nonfinite-velocity";
         }
-        if (!MathUtil.finite(this.player.unvalidatedPosition)) {
+        if (!MathUtil.finite(this.player.claim.position())) {
             return "nonfinite-claim-position";
         }
-        if (!MathUtil.finite(this.player.unvalidatedTickEnd)) {
+        if (!MathUtil.finite(this.player.claim.delta())) {
             return "nonfinite-claim-velocity";
         }
         if (ride.box == null) {
@@ -171,7 +171,7 @@ public class UncertainRunner {
      * In-game testing showed this in flowing water: our start was pushed up and forward onto a block edge, the client's start straight up.
      */
     public Vec3 boatTakeoverShift(final BoatTakeoverStart start, final Vec3 prior) {
-        final Vec3 rest = this.player.unvalidatedPosition.subtract(this.player.position);
+        final Vec3 rest = this.player.claim.position().subtract(this.player.position);
         final Vec3 difference = prior == null ? rest : prior.add(rest);
         final float acceptance = this.player.getPosAcceptanceLimit();
         // A finite difference also means a finite rest: a NaN or infinite part of rest stays NaN or infinite after adding prior.
@@ -266,8 +266,8 @@ public class UncertainRunner {
     }
 
     public boolean acceptBoatTakeover(final float yawShift) {
-        final float offset = this.player.position.distanceTo(this.player.unvalidatedPosition);
-        final float velocityError = this.player.velocity.distanceTo(this.player.unvalidatedTickEnd);
+        final float offset = this.player.position.distanceTo(this.player.claim.position());
+        final float velocityError = this.player.velocity.distanceTo(this.player.claim.delta());
         final float yawError = Math.abs(MathUtil.wrapDegrees(this.player.vehicleData.vehicleRotation.getY() - this.player.vehicleData.yaw));
         // Normal physics from the new start must reach the claimed position. Never copy the claim here.
         // The normal post path then handles the sent move from this same start. A turned start must also end at the claimed yaw.
@@ -326,18 +326,18 @@ public class UncertainRunner {
     **/
     public void uncertainPushTowardsTheClosetSpace() {
         // Close enough, no uncertainty here, we're sure.
-        if (player.velocity.distanceTo(player.unvalidatedTickEnd) <= 1.0E-4) {
+        if (player.velocity.distanceTo(player.claim.delta()) <= 1.0E-4) {
             // TODO: Should we enforce this to prevent cheater from not being pushed out of block?
             return;
         }
 
         // Now let's account for pushing out of block uncertainty.
         // Since block push will only affect X and Z direction so this case no need to account for push, player velocity is wrong.
-        if (Math.abs(player.unvalidatedTickEnd.y - player.velocity.y) > 1.0E-4) {
+        if (Math.abs(player.claim.delta().y - player.velocity.y) > 1.0E-4) {
             return;
         }
         // Assuming that we're missing the push out of block velocity, then subtracting velocity will do the job.
-        Vec3 pushTowardsClosetSpaceVel = player.unvalidatedTickEnd.subtract(player.velocity);
+        Vec3 pushTowardsClosetSpaceVel = player.claim.delta().subtract(player.velocity);
 
         // The push towards velocity should ALWAYS be normalized in a way that the squared length will always be smaller than 0.01 or at least equals (unless small floating point errors).
         // So if the player push towards velocity is any larger than this... They're cheating.
@@ -362,9 +362,9 @@ public class UncertainRunner {
 //        }
 
         // TODO: Enforce this further.
-        player.getMovementTrace().log("uncertainty: push out of block, accepted client vel=" + player.unvalidatedTickEnd
+        player.getMovementTrace().log("uncertainty: push out of block, accepted client vel=" + player.claim.delta()
                 + " (push=" + pushTowardsClosetSpaceVel + ")");
-        player.velocity = player.unvalidatedTickEnd.clone();
+        player.velocity = player.claim.delta().clone();
     }
 
     public float extraOffset(float offset) {

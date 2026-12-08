@@ -108,14 +108,14 @@ public class VehiclePredictionRunner {
             }
         }
 
-        this.player.getMovementTrace().log("vehicle prediction done: predictedPos=" + this.player.position + " clientPos=" + this.player.unvalidatedPosition
-                + " predictedVel=" + this.player.velocity + " clientVel=" + this.player.unvalidatedTickEnd);
+        this.player.getMovementTrace().log("vehicle prediction done: predictedPos=" + this.player.position + " clientPos=" + this.player.claim.position()
+                + " predictedVel=" + this.player.velocity + " clientVel=" + this.player.claim.delta());
     }
 
     // The boat-format input is invalid when its position, tick end or motion is not finite. When it claims client prediction,
     // it is also invalid for another vehicle or without a finite vehicle rotation.
     private boolean hasInvalidBoatInput(final VehicleData vehicle) {
-        final boolean finitePayload = MathUtil.finite(this.player.unvalidatedPosition) && MathUtil.finite(this.player.unvalidatedTickEnd)
+        final boolean finitePayload = MathUtil.finite(this.player.claim.position()) && MathUtil.finite(this.player.claim.delta())
                 && Float.isFinite(vehicle.motion.getX()) && Float.isFinite(vehicle.motion.getY());
         if (!finitePayload) {
             return true;

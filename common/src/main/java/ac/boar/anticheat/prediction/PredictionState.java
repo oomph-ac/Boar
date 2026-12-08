@@ -22,7 +22,7 @@ public final class PredictionState {
     private final Box boundingBox;
     private final float nativeOriginY;
 
-    private final Vec3 velocity, lastTickFinalVelocity, input;
+    private final Vec3 velocity, lastTickFinalVelocity;
     private final Vector certainVelocity, bestPossibility;
     private final PredictionData predictionResult;
     private final Vec3 beforeCollision, afterCollision;
@@ -58,7 +58,6 @@ public final class PredictionState {
 
         this.velocity = player.velocity.clone();
         this.lastTickFinalVelocity = player.lastTickFinalVelocity.clone();
-        this.input = player.input.clone();
         this.certainVelocity = player.certainVelocity;
         this.bestPossibility = player.bestPossibility;
         this.predictionResult = player.predictionResult;
@@ -112,7 +111,6 @@ public final class PredictionState {
 
         player.velocity = this.velocity.clone();
         player.lastTickFinalVelocity = this.lastTickFinalVelocity.clone();
-        player.input = this.input.clone();
         player.certainVelocity = this.certainVelocity;
         player.bestPossibility = this.bestPossibility;
         player.predictionResult = this.predictionResult;

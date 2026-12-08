@@ -321,7 +321,7 @@ public class TeleportUtil {
                 + " pos=" + correction.getPosition() + " delta=" + correction.getDelta()
                 + " onGround=" + correction.isOnGround()
                 + " boarSprinting=" + player.getFlagTracker().has(org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag.SPRINTING)
-                + " clientVector=" + player.clientMotion + " rawInput=" + player.input.horizontalLength(), Boar.DebugMessage.WARNING);
+                + " clientVector=" + player.claim.motion() + " rawInput=" + player.input.moveVector().horizontalLength(), Boar.DebugMessage.WARNING);
     }
 
     private void syncBlocks() {

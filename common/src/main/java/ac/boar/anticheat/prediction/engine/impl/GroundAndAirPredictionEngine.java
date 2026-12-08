@@ -15,8 +15,8 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 public class GroundAndAirPredictionEngine extends PredictionEngine {
     private float prevSlipperiness = 0.6F;
 
-    public GroundAndAirPredictionEngine(BoarPlayer player) {
-        super(player);
+    public GroundAndAirPredictionEngine(final BoarPlayer player, final Vec3 input) {
+        super(player, input);
     }
 
     @Override
@@ -58,7 +58,7 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
         player.getMovementTrace().log("air/ground: slipperiness=" + f + " speed=" + speed);
 
         vec3 = this.moveRelative(vec3, speed);
-        final boolean collidedOrJumping = player.horizontalCollision || player.getInputData().contains(PlayerAuthInputData.JUMPING);
+        final boolean collidedOrJumping = player.horizontalCollision || player.input.has(PlayerAuthInputData.JUMPING);
         if (collidedOrJumping && (player.onClimbable() || player.getInBlockState().is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player))) {
             player.getMovementTrace().log("air/ground: climbable/powder snow ascent");
             vec3.y = 0.2F; // kb is overriden, see MobMovementClimb::tickAutoClimbingMob

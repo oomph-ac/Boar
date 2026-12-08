@@ -266,7 +266,7 @@ public final class ItemTransactionValidator {
                         Item item = geyserItemStack.item();
 
                         boolean heldItemExist = !heldItem.isEmpty();
-                        boolean doingSecondaryAction = player.getInputData().contains(PlayerAuthInputData.SNEAKING) && heldItemExist;
+                        boolean doingSecondaryAction = player.input.has(PlayerAuthInputData.SNEAKING) && heldItemExist;
 
                         if (!doingSecondaryAction) {
                             InteractionResult result = InteractionResult.TRY_WITH_EMPTY_HAND;

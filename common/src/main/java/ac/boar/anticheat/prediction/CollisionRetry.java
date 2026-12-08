@@ -65,7 +65,7 @@ public final class CollisionRetry {
         }
 
         final String name = player.getSession().name();
-        final Vec3 clientStart = player.prevUnvalidatedPosition;
+        final Vec3 clientStart = player.prevClaim.position();
         final float startOffset = clientStart.distanceTo(start.position());
         if (startOffset < MIN_START_OFFSET) {
             return;
@@ -95,7 +95,7 @@ public final class CollisionRetry {
         // Also start from the client's X/Z velocity when it is close to Boar's, or the kept run drifts from the client again over the next ticks.
         // Y stays Boar's so the client's velocity can't add jump height.
         final float maxStartVelocityOffset = config.retryMaxStartVelocityOffset();
-        final Vec3 clientStartVelocity = new Vec3(player.prevUnvalidatedTickEnd.x, player.velocity.y, player.prevUnvalidatedTickEnd.z);
+        final Vec3 clientStartVelocity = new Vec3(player.prevClaim.delta().x, player.velocity.y, player.prevClaim.delta().z);
         final boolean clientVelocity = maxStartVelocityOffset > 0 && player.certainVelocity == null
                 && clientStartVelocity.distanceTo(player.velocity) <= maxStartVelocityOffset;
         if (clientVelocity) {
@@ -107,8 +107,8 @@ public final class CollisionRetry {
 
         final float retryOffset = offset(player);
         final Outcome retryOutcome = Outcome.of(player);
-        final boolean claimedHorizontal = player.getInputData().contains(PlayerAuthInputData.HORIZONTAL_COLLISION);
-        final boolean claimedVertical = player.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION);
+        final boolean claimedHorizontal = player.claim.horizontalCollision();
+        final boolean claimedVertical = player.claim.verticalCollision();
 
         final String reason;
         if (retryOutcome.equals(firstOutcome)) {
@@ -142,7 +142,7 @@ public final class CollisionRetry {
     // Also used by BoatTopRetry.
     static float offset(final BoarPlayer player) {
         final UncertainRunner uncertainRunner = new UncertainRunner(player);
-        float offset = player.position.distanceTo(player.unvalidatedPosition);
+        float offset = player.position.distanceTo(player.claim.position());
         return offset - uncertainRunner.extraOffset(offset);
     }
 

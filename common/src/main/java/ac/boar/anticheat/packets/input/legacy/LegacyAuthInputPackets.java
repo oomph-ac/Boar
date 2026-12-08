@@ -6,6 +6,8 @@ import ac.boar.anticheat.check.impl.prediction.Prediction;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.PlayerItemInUse;
+import ac.boar.anticheat.data.input.ClientClaim;
+import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
@@ -22,7 +24,6 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
 import java.util.EnumSet;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
@@ -30,16 +31,14 @@ public class LegacyAuthInputPackets {
 
     private static final float MAX_CLIENT_DELTA = 16.0F;
 
-    public static void updateUnvalidatedPosition(final BoarPlayer player, final PlayerAuthInputPacket packet) {
-        player.prevUnvalidatedPosition = player.unvalidatedPosition.clone();
-        player.unvalidatedNativeOriginY = packet.getPosition().getY();
-        player.unvalidatedPosition = new Vec3(packet.getPosition().down(player.getYOffset()));
-        player.prevUnvalidatedTickEnd = player.unvalidatedTickEnd.clone();
-        player.unvalidatedTickEnd = new Vec3(
+    private static ClientClaim claimOf(final BoarPlayer player, final PlayerAuthInputPacket packet) {
+        final Vec3 delta = new Vec3(
                 MathUtil.clamp(packet.getDelta().getX(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA),
                 MathUtil.clamp(packet.getDelta().getY(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA),
                 MathUtil.clamp(packet.getDelta().getZ(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA)
         );
+        return new ClientClaim(new Vec3(packet.getPosition().down(player.getYOffset())), packet.getPosition().getY(), delta, packet.getMotion(),
+                packet.getInputData().contains(PlayerAuthInputData.HORIZONTAL_COLLISION), packet.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION));
     }
 
     public static void doPostPrediction(final BoarPlayer player, final PlayerAuthInputPacket packet) {
@@ -68,7 +67,7 @@ public class LegacyAuthInputPackets {
         final UncertainRunner uncertainRunner = new UncertainRunner(player);
 
         // Properly calculated offset by comparing position instead of poorly calculated velocity that get calculated using (pos - prevPos) to account for floating point errors.
-        float offset = player.position.distanceTo(player.unvalidatedPosition);
+        float offset = player.position.distanceTo(player.claim.position());
         final float rawOffset = offset;
         final boolean heldStaticSeat = player.staticSeat != null && player.staticSeat.heldThisTick(player);
         float extraOffset = heldStaticSeat ? 0 : uncertainRunner.extraOffset(offset);
@@ -79,7 +78,7 @@ public class LegacyAuthInputPackets {
 
         player.getMovementTrace().log("offset: raw=" + rawOffset + " extra=" + extraOffset
                 + " final=" + offset
-                + " predictedPos=" + player.position + " actualPos=" + player.unvalidatedPosition);
+                + " predictedPos=" + player.position + " actualPos=" + player.claim.position());
 
         for (Map.Entry<Class<?>, Check> entry : player.getCheckHolder().entrySet()) {
             Check v = entry.getValue();
@@ -107,35 +106,35 @@ public class LegacyAuthInputPackets {
             // The margin takes the extra offset too, as a glide faster than Boar by that much passes.
             final Prediction prediction = (Prediction) player.getCheckHolder().get(Prediction.class);
             final boolean failed = prediction != null && prediction.failedThisTick();
-            final Vec3 velocity = failed ? capped(player.unvalidatedTickEnd, player.velocity, player.getPosAcceptanceThreshold() + extraOffset) : player.unvalidatedTickEnd.clone();
+            final Vec3 velocity = failed ? capped(player.claim.delta(), player.velocity, player.getPosAcceptanceThreshold() + extraOffset) : player.claim.delta().clone();
             if (failed) {
-                player.getMovementTrace().log("post: capped claimed velocity " + player.unvalidatedTickEnd + " to " + velocity + " for a failed claim");
+                player.getMovementTrace().log("post: capped claimed velocity " + player.claim.delta() + " to " + velocity + " for a failed claim");
             }
             player.velocity = velocity;
             player.lastTickFinalVelocity = velocity.clone();
-            player.setPos(player.unvalidatedPosition.clone(), false);
-            player.nativeOriginY = player.unvalidatedNativeOriginY;
+            player.setPos(player.claim.position().clone(), false);
+            player.nativeOriginY = player.claim.nativeOriginY();
         } else {
             final boolean acceptVelocity = canAcceptClient
-                    && player.velocity.distanceTo(player.unvalidatedTickEnd) - extraOffset < player.getPosAcceptanceThreshold();
+                    && player.velocity.distanceTo(player.claim.delta()) - extraOffset < player.getPosAcceptanceThreshold();
 
             // Have to do this due to loss precision, especially elytra!
             if (acceptVelocity) {
-                player.getMovementTrace().log("post: accepted client velocity " + player.unvalidatedTickEnd);
-                player.velocity = player.unvalidatedTickEnd.clone();
+                player.getMovementTrace().log("post: accepted client velocity " + player.claim.delta());
+                player.velocity = player.claim.delta().clone();
             }
 
             if (acceptPosition) {
-                player.getMovementTrace().log("post: accepted client position " + player.unvalidatedPosition);
-                player.setPos(player.unvalidatedPosition.clone(), false);
-                player.nativeOriginY = player.unvalidatedNativeOriginY;
+                player.getMovementTrace().log("post: accepted client position " + player.claim.position());
+                player.setPos(player.claim.position().clone(), false);
+                player.nativeOriginY = player.claim.nativeOriginY();
             }
 
             // A zero threshold never accepts velocity, even an exact one, so finishing the repair needs an exact match.
             // An accepted velocity is a copy of the client's, so it matches.
             // Compare each component. Do not test for a zero distance: squaring a tiny difference can underflow (round down) to zero.
-            final boolean repairVelocityMatches = player.velocity.x == player.unvalidatedTickEnd.x && player.velocity.y == player.unvalidatedTickEnd.y
-                    && player.velocity.z == player.unvalidatedTickEnd.z;
+            final boolean repairVelocityMatches = player.velocity.x == player.claim.delta().x && player.velocity.y == player.claim.delta().y
+                    && player.velocity.z == player.claim.delta().z;
 
             if (vehicle != null && vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.inputClaimsClientPrediction
                     && vehicle.predictedVehicleUniqueId == vehicle.vehicleUniqueId && !vehicle.invalidVehicleInput && acceptPosition
@@ -199,53 +198,54 @@ public class LegacyAuthInputPackets {
             PlayerAuthInputData.AUTO_JUMPING_IN_WATER, PlayerAuthInputData.ASCEND_BLOCK, PlayerAuthInputData.DESCEND_BLOCK, PlayerAuthInputData.WANT_DOWN);
 
     public static void processAuthInput(final BoarPlayer player, final PlayerAuthInputPacket packet, boolean processInputData) {
-        if (player.isImmobile()) {
-            // A copy, so the packet the server gets keeps the keys the client sent.
-            // Preserve enum order when handlers apply multiple flags to the same state.
-            final Set<PlayerAuthInputData> inputData = EnumSet.noneOf(PlayerAuthInputData.class);
+        final boolean immobile = player.isImmobile();
+        Set<PlayerAuthInputData> inputData = packet.getInputData();
+        if (immobile) {
+            inputData = EnumSet.noneOf(PlayerAuthInputData.class);
             inputData.addAll(packet.getInputData());
             inputData.removeAll(IMMOBILE_IGNORED);
-            player.setInputData(inputData);
-        } else {
-            player.setInputData(packet.getInputData());
         }
-        player.clientMotion = packet.getMotion();
-
-        InputUtil.processInput(player, packet);
+        player.input = new ReplayableActorInput(inputData, packet.getRawMoveVector(), InputUtil.moveVector(player, packet), packet.getRotation(), packet.getInteractRotation(), packet.getInputMode());
+        // Stored after the input flags are handled, so that they see the claim of the last tick.
+        final ClientClaim claim = claimOf(player, packet);
 
         player.prevYaw = player.yaw;
         player.prevPitch = player.pitch;
-        player.yaw = packet.getRotation().getY();
-        player.pitch = packet.getRotation().getX();
+        player.yaw = player.input.rotation().getY();
+        player.pitch = player.input.rotation().getX();
 
-        player.rotation = packet.getRotation();
+        player.rotation = player.input.rotation();
 
         player.prevInteractRotation = player.interactRotation.clone();
-        player.interactRotation = packet.getInteractRotation().clone();
+        player.interactRotation = player.input.interactRotation().clone();
 
-        player.inputMode = packet.getInputMode();
+        player.inputMode = player.input.inputMode();
 
         if (processInputData) {
-            processInputData(player);
+            // The packet of an immobile player keeps the flags that Boar refuses.
+            processInputData(player, claim, immobile ? EnumSet.noneOf(PlayerAuthInputData.class) : packet.getInputData());
             updateVanillaOffset(player);
 
             // Player isn't moving forward but is sprinting and their flag sync, this shouldn't happen unless the player is swimming
             // The client keeps the swim and the sprint flag while the input vector's length is at least 0.7071 long, in any direction
             // as-per SwimTriggerSystem::doTick
-            if (player.input.z <= 0 && player.getFlagTracker().has(EntityFlag.SPRINTING) && !player.getFlagTracker().has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
+            if (player.input.moveVector().z <= 0 && player.getFlagTracker().has(EntityFlag.SPRINTING) && !player.getFlagTracker().has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
                 player.getFlagTracker().set(EntityFlag.SPRINTING, false);
                 if (!player.disableMitigations()) { // tell the server that the player "wants" to stop sprinting.
                     packet.getInputData().add(PlayerAuthInputData.STOP_SPRINTING);
                 }
             }
         }
+
+        player.prevClaim = player.claim.copy();
+        player.claim = claim;
     }
 
     private static boolean flagAtTickStart(BoarPlayer player, EntityFlag flag, PlayerAuthInputData start, PlayerAuthInputData stop) {
-        if (player.getInputData().contains(stop)) {
+        if (player.input.has(stop)) {
             return true;
         }
-        if (player.getInputData().contains(start)) {
+        if (player.input.has(start)) {
             return false;
         }
         return player.getFlagTracker().has(flag);
@@ -280,16 +280,18 @@ public class LegacyAuthInputPackets {
 
     // Returns true if the client is slowed by item use this tick. That includes a "using" the server's metadata put it in, which we don't track, so go by the client's own vector (raw 1.0 -> 0.1225 by default) and the START_USING_ITEM it echoes back.
     // The client won't start sprinting while this is true.
-    private static boolean isClientItemSlowed(final BoarPlayer player) {
-        if (player.getInputData().contains(PlayerAuthInputData.START_USING_ITEM)) {
+    private static boolean isClientItemSlowed(final BoarPlayer player, final ClientClaim claim, final Set<PlayerAuthInputData> refused) {
+        if (player.input.has(PlayerAuthInputData.START_USING_ITEM) && !refused.contains(PlayerAuthInputData.START_USING_ITEM)) {
             return true;
         }
-        final float rawLen = player.input.horizontalLength();
-        final float mx = player.clientMotion.getX(), my = player.clientMotion.getY();
+        final float rawLen = player.input.moveVector().horizontalLength();
+        final float mx = claim.motion().getX(), my = claim.motion().getY();
         return rawLen > 1.0E-4F && (float) Math.sqrt(mx * mx + my * my) < rawLen * 0.5F;
     }
 
-    public static void processInputData(final BoarPlayer player) {
+    // Removes the refused flags from packetInputData, so the server does not get them.
+    public static void processInputData(final BoarPlayer player, final ClientClaim claim, final Set<PlayerAuthInputData> packetInputData) {
+        final Set<PlayerAuthInputData> refused = EnumSet.noneOf(PlayerAuthInputData.class);
         player.tickRain();
         if (!player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
             player.sinceTridentUse = 0;
@@ -307,9 +309,8 @@ public class LegacyAuthInputPackets {
             player.ticksSinceCrawling = 0;
         }
 
-        final Iterator<PlayerAuthInputData> iterator = player.getInputData().iterator();
-        while (iterator.hasNext()) {
-            final PlayerAuthInputData input = iterator.next();
+        final Vec3 moveVector = player.input.moveVector();
+        for (final PlayerAuthInputData input : player.input.inputData()) {
             switch (input) {
                 case START_GLIDING -> {
                     final ContainerCache cache = player.compensatedInventory.armorContainer;
@@ -317,13 +318,13 @@ public class LegacyAuthInputPackets {
                     // Prevent player from spoofing elytra gliding, could false, considering that the compensated inventory is a bit half-baked but should works in most case.
                     player.getFlagTracker().set(EntityFlag.GLIDING, BoarItemStack.of(player.getSession(), cache.getBacking(1).getData()).is(Items.ELYTRA));
                     if (!player.getFlagTracker().has(EntityFlag.GLIDING) && !player.disableMitigations()) {
-                        iterator.remove();
+                        refused.add(input);
                     }
                 }
                 case STOP_GLIDING -> player.getFlagTracker().set(EntityFlag.GLIDING, false);
 
                 case START_SPRINTING -> {
-                    final boolean canSprint = player.input.getZ() > 0 && canStartSprinting(player);
+                    final boolean canSprint = moveVector.getZ() > 0 && canStartSprinting(player);
                     player.setSprinting(canSprint);
                     player.clientSprintIntent = true;
                     player.serverClearedSprint = false;
@@ -331,7 +332,7 @@ public class LegacyAuthInputPackets {
                     // Don't let player send an START_SPRINTING to force server to send back a sprinting attribute or allow the
                     // client to trick the server into letting it get sprinting speed while not moving forward.
                     if (!canSprint && !player.disableMitigations()) {
-                        iterator.remove();
+                        refused.add(input);
                     }
                 }
                 case STOP_SPRINTING -> {
@@ -354,7 +355,7 @@ public class LegacyAuthInputPackets {
                         player.stopRiptide();
                         player.velocity = player.velocity.multiply(-0.2F);
                     } else if (!player.disableMitigations()) {
-                        iterator.remove();
+                        refused.add(input);
                     }
                 }
 
@@ -369,7 +370,7 @@ public class LegacyAuthInputPackets {
                     final ItemData itemData = player.compensatedInventory.inventoryContainer.get(waitsForMobEquipment ? use.getSlot() : player.compensatedInventory.heldItemSlot).getData();
                     if (usesASlot && !waitsForMobEquipment && !use.isFromClaim() && !player.disableMitigations()
                             && (itemData.getDefinition() == null || itemData.getDefinition().getRuntimeId() != use.getStack().getDefinition().getRuntimeId())) {
-                        iterator.remove();
+                        refused.add(input);
                         continue;
                     }
                     BoarItemStack itemStack = BoarItemStack.of(player.getSession(), itemData);
@@ -381,7 +382,7 @@ public class LegacyAuthInputPackets {
 
                     // Still keep the server from starting a use with an item that can't be used
                     if (!player.getItemInUse().canBeUsed(itemData, itemStack.item()) && !player.disableMitigations()) {
-                        iterator.remove();
+                        refused.add(input);
                         continue;
                     }
 
@@ -416,16 +417,17 @@ public class LegacyAuthInputPackets {
             if (player.getFlagTracker().has(EntityFlag.SPRINTING)) {
                 player.serverClearedSprint = false;
             } else if (player.tick >= player.serverClearedSprintTick + 2
-                    && player.getInputData().contains(PlayerAuthInputData.SPRINT_DOWN)
-                    && player.input.getZ() >= 0.7071F
+                    && player.input.has(PlayerAuthInputData.SPRINT_DOWN)
+                    && moveVector.getZ() >= 0.7071F
                     && canStartSprinting(player)
-                    && !isClientItemSlowed(player)) {
+                    && !isClientItemSlowed(player, claim, refused)) {
                 player.setSprinting(true);
                 player.serverClearedSprint = false;
                 Boar.debug(player.getSession().name() + ": [sprint-debug] tick=" + player.tick + " silent re-sprint after server stop", Boar.DebugMessage.INFO);
             }
         }
 
+        packetInputData.removeAll(refused);
         player.dirtySpinStop = false;
     }
 }

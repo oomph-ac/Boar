@@ -48,7 +48,7 @@ public final class Velocity extends BaseCheck implements OffsetHandlerCheck {
             return;
         }
 
-        Vec3 took = player.unvalidatedPosition.subtract(player.prevUnvalidatedPosition);
+        Vec3 took = player.claim.position().subtract(player.prevClaim.position());
         Vec3 pred = player.position.subtract(player.prevPosition);
 
         this.checkVertical(took.y, pred.y);

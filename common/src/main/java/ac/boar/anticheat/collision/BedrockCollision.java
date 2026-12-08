@@ -123,7 +123,7 @@ public class BedrockCollision {
 
         if (state.is(Blocks.POWDER_SNOW)) {
             boolean leatherBoostOn = BoarItemStack.of(player.getSession(), player.compensatedInventory.armorContainer.getBacking(3).getData()).is(Items.LEATHER_BOOTS);
-            if (leatherBoostOn && player.position.y > vector3i.getY() + 1 - 1.0E-5f && !(player.getInputData().contains(PlayerAuthInputData.SNEAKING)|| player.getInputData().contains(PlayerAuthInputData.DESCEND_BLOCK))) {
+            if (leatherBoostOn && player.position.y > vector3i.getY() + 1 - 1.0E-5f && !(player.input.has(PlayerAuthInputData.SNEAKING)|| player.input.has(PlayerAuthInputData.DESCEND_BLOCK))) {
                 return SOLID_SHAPE;
             }
         }
@@ -233,7 +233,7 @@ public class BedrockCollision {
 
         if (state.is(Blocks.SCAFFOLDING)) {
             boolean above = player.boundingBox.minY > vector3i.getY() + 1 - 1.0E-5F;
-            if (above && !player.getInputData().contains(PlayerAuthInputData.WANT_DOWN)) {
+            if (above && !player.input.has(PlayerAuthInputData.WANT_DOWN)) {
                 return SCAFFOLDING_NORMAL_SHAPE;
             } else {
                 return EMPTY_SHAPE;

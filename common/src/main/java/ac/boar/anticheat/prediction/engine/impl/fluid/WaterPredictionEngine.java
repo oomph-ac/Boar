@@ -18,8 +18,8 @@ public class WaterPredictionEngine extends PredictionEngine {
 
     private float strideLevel;
 
-    public WaterPredictionEngine(BoarPlayer player) {
-        super(player);
+    public WaterPredictionEngine(final BoarPlayer player, final Vec3 input) {
+        super(player, input);
     }
 
     @Override
@@ -52,7 +52,7 @@ public class WaterPredictionEngine extends PredictionEngine {
         // see if player is actually water sprinting or not, since there is no actual way to tell.
         // MobMovementDrag::tickApplyWaterDrag reads the SPRINTING data flag so a sprint-swimming client keeps that flag set
         // for the whole swim, in every stick direction
-        boolean fastTickEnd = sprinting || player.getInputData().contains(PlayerAuthInputData.STOP_SWIMMING);
+        boolean fastTickEnd = sprinting || player.input.has(PlayerAuthInputData.STOP_SWIMMING);
 
         float f = fastTickEnd ? 0.9F : 0.8F;
         f += (0.54600006f - f) * (this.effectiveStrideLevel() / 3.0F);

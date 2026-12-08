@@ -50,7 +50,7 @@ public class FollowVehicleTicker extends VehicleTicker {
         this.player.setPos(seat.down(this.player.getYOffset()));
         this.player.nativeOriginY = seat.y;
         this.vehicle.yaw = yaw;
-        this.player.getMovementTrace().log("follow: server-driven seat=" + this.player.position + " client=" + this.player.unvalidatedPosition);
+        this.player.getMovementTrace().log("follow: server-driven seat=" + this.player.position + " client=" + this.player.claim.position());
     }
 
     @Override

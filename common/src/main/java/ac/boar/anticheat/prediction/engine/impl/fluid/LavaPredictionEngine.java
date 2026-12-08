@@ -6,8 +6,8 @@ import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.util.math.Vec3;
 
 public class LavaPredictionEngine extends PredictionEngine {
-    public LavaPredictionEngine(BoarPlayer player) {
-        super(player);
+    public LavaPredictionEngine(final BoarPlayer player, final Vec3 input) {
+        super(player, input);
     }
 
     @Override

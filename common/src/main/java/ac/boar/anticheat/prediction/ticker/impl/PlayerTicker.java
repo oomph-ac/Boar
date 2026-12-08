@@ -6,6 +6,7 @@ import ac.boar.anticheat.data.FluidState;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.MathUtil;
+import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
@@ -17,11 +18,11 @@ public class PlayerTicker extends LivingTicker {
     }
 
     @Override
-    public void applyInput() {
-        final float rawInputLen = player.input.horizontalLength();
+    public Vec3 applyInput(final Vec3 moveVector) {
+        final float rawInputLen = moveVector.horizontalLength();
 
-        super.applyInput();
-        boolean sneaking = player.getFlagTracker().has(EntityFlag.SNEAKING) || player.getInputData().contains(PlayerAuthInputData.STOP_SNEAKING);
+        Vec3 input = super.applyInput(moveVector);
+        boolean sneaking = player.getFlagTracker().has(EntityFlag.SNEAKING) || player.input.has(PlayerAuthInputData.STOP_SNEAKING);
         final boolean sneakSlowdown = (sneaking || player.ticksSinceCrawling > 0 || player.getFlagTracker().has(EntityFlag.GLIDING)) && !player.isInLava() && !player.touchingWater;
         if (sneakSlowdown) {
             player.ticksSinceCanSlowdown++;
@@ -36,9 +37,9 @@ public class PlayerTicker extends LivingTicker {
                 }
             }
 
-            player.input = player.input.multiply(MathUtil.clamp(sneakingMultiplier, 0, 1));
+            input = input.multiply(MathUtil.clamp(sneakingMultiplier, 0, 1));
             player.getMovementTrace().log("input: sneak slowdown x" + MathUtil.clamp(sneakingMultiplier, 0, 1)
-                    + ", input=" + player.input);
+                    + ", input=" + input);
         } else {
             player.ticksSinceCanSlowdown = 0;
         }
@@ -54,9 +55,9 @@ public class PlayerTicker extends LivingTicker {
         final boolean boarUsing = usingFlag && !player.getItemInUse().isUsingSpear();
         final boolean forced = boarUsing && player.getItemInUse().isSlowdownCertain() && !player.getItemInUse().isPastConsumeDuration();
         boolean applySlowdown = forced;
-        final float inputLen = player.input.horizontalLength();
+        final float inputLen = input.horizontalLength();
         final boolean unverifiedUse = usingFlag && !trackerHasItem;
-        final float mx = player.clientMotion.getX(), my = player.clientMotion.getY();
+        final float mx = player.claim.motion().getX(), my = player.claim.motion().getY();
         final float clientLen = (float) Math.sqrt(mx * mx + my * my);
         final float factor = player.getItemInUse().getSlowdownFactor();
         final float slowed = factor * factor;
@@ -74,14 +75,15 @@ public class PlayerTicker extends LivingTicker {
         }
 
         if (applySlowdown) {
-            player.input = player.input.multiply(slowed);
-            player.getMovementTrace().log("input: item use slowdown x" + slowed + " (" + reason + "), input=" + player.input + " clientVector=" + clientLen + " rawInput=" + rawInputLen);
+            input = input.multiply(slowed);
+            player.getMovementTrace().log("input: item use slowdown x" + slowed + " (" + reason + "), input=" + input + " clientVector=" + clientLen + " rawInput=" + rawInputLen);
         }
+        return input;
     }
 
     @Override
     public void aiStep() {
-        if (player.touchingWater && player.getInputData().contains(PlayerAuthInputData.SNEAKING) /*&& this.isAffectedByFluids()*/) {
+        if (player.touchingWater && player.input.has(PlayerAuthInputData.SNEAKING) /*&& this.isAffectedByFluids()*/) {
             player.velocity.y -= 0.04F;
             player.getMovementTrace().log("water: sneak sink, y velocity -0.04");
         }
@@ -90,13 +92,13 @@ public class PlayerTicker extends LivingTicker {
     }
 
     @Override
-    protected void travel() {
+    protected void travel(final Vec3 input) {
         this.swimControl();
-        super.travel();
+        super.travel(input);
     }
 
     public void applyWaterInputAfterTeleport() {
-        final boolean jumping = player.getInputData().contains(PlayerAuthInputData.JUMPING) || player.getInputData().contains(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
+        final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
         if (jumping && player.selectedFluid == Fluid.WATER) {
             this.updateHeadInWater();
             player.velocity = player.jump(player.velocity);
@@ -107,7 +109,7 @@ public class PlayerTicker extends LivingTicker {
     }
 
     private void swimControl() {
-        final boolean jumping = player.getInputData().contains(PlayerAuthInputData.JUMPING) || player.getInputData().contains(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
+        final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
         if (player.getFlagTracker().has(EntityFlag.SWIMMING) && !jumping) { // SwimControlSystem::tick
             float d = MathUtil.getRotationVector(player.pitch, player.yaw).y;
 

@@ -33,21 +33,21 @@ public final class BoatTopRetry {
         if (player.vehicleData != null || player.disableMitigations() || player.bestPossibility.getType() == VectorType.VELOCITY) {
             return;
         }
-        final boolean claimedVertical = player.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION);
+        final boolean claimedVertical = player.claim.verticalCollision();
         if (!claimedVertical && !player.verticalCollision) {
             return;
         }
         final float acceptance = player.getPosAcceptanceLimit();
         // Also when only the velocity is off: a different landing can still end at a matching position, and the gap shows one tick later.
         // In-game testing showed this in deep water.
-        if (CollisionRetry.offset(player) < acceptance && player.velocity.distanceTo(player.unvalidatedTickEnd) < acceptance) {
+        if (CollisionRetry.offset(player) < acceptance && player.velocity.distanceTo(player.claim.delta()) < acceptance) {
             return;
         }
         if (!(player.compensatedWorld instanceof CompensatedWorldImpl world)) {
             return;
         }
 
-        final Box claimed = player.dimensions.getBoxAt(player.unvalidatedPosition);
+        final Box claimed = player.dimensions.getBoxAt(player.claim.position());
         // A failed try puts this state back. Restoring clones it (PredictionState.restore), so one capture serves every boat.
         PredictionState first = null;
         for (final EntityCache boat : world.getEntities().values()) {
@@ -102,7 +102,7 @@ public final class BoatTopRetry {
                 // Velocity uses the same limit as position (threshold plus float precision).
                 // With a threshold of 0, "< threshold" alone refuses even an exact match.
                 keep = player.verticalCollision == claimedVertical && CollisionRetry.offset(player) < acceptance
-                        && player.velocity.distanceTo(player.unvalidatedTickEnd) < acceptance;
+                        && player.velocity.distanceTo(player.claim.delta()) < acceptance;
             } finally {
                 world.clearCollisionShift();
             }

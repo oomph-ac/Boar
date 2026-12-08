@@ -101,7 +101,6 @@ public class AuthInputPackets extends TeleportHandler {
         // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
         player.getItemInUse().preTick();
         LegacyAuthInputPackets.processAuthInput(player, packet, true);
-        LegacyAuthInputPackets.updateUnvalidatedPosition(player, packet);
 
         if (player.tick <= player.ackDebugUntilTick || (Boar.getConfig().debugMode() && player.getFlagTracker().has(EntityFlag.USING_ITEM))) {
             final var input = packet.getInputData();
@@ -197,7 +196,7 @@ public class AuthInputPackets extends TeleportHandler {
                     player.vehicleData = null;
                     player.getTeleportUtil().apply(teleport);
                     // This input already has the player position, not the vehicle position.
-                    player.unvalidatedPosition = new Vec3(packet.getPosition().down(player.getYOffset()));
+                    player.claim = player.claim.withPosition(new Vec3(packet.getPosition().down(player.getYOffset())));
                     player.getMovementTrace().log("path: vehicle, left it with the dismount teleport " + teleport.getPosition());
                     if (handledEarlier) {
                         // The client handled the teleport on the input we held (it had HANDLE_TELEPORT, so that tick skipped travel).
@@ -325,7 +324,7 @@ public class AuthInputPackets extends TeleportHandler {
         player.nativeOriginY = start.actorY();
         player.velocity = Vec3.ZERO.clone();
         player.certainVelocity = null;
-        player.unvalidatedPosition = new Vec3(packet.getPosition().down(player.getYOffset()));
+        player.claim = player.claim.withPosition(new Vec3(packet.getPosition().down(player.getYOffset())));
     }
 
     // Follower death exit, see VehicleData.isFollowerDeathExitMount.

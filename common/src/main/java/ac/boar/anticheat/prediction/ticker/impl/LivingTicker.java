@@ -34,7 +34,7 @@ public class LivingTicker extends EntityTicker {
     public void tick() {
         super.tick();
 
-        if (player.dirtyRiptide && player.getInputData().contains(PlayerAuthInputData.START_SPIN_ATTACK)) {
+        if (player.dirtyRiptide && player.input.has(PlayerAuthInputData.START_SPIN_ATTACK)) {
             player.getFlagTracker().set(EntityFlag.DAMAGE_NEARBY_MOBS, true);
             // System.out.println("Trying to riptide.");
 
@@ -83,7 +83,7 @@ public class LivingTicker extends EntityTicker {
         player.velocity.y = Math.abs(player.velocity.y) < 1.0E-8 ? 0 : player.velocity.y;
         player.velocity.z = Math.abs(player.velocity.z) < 1.0E-8 ? 0 : player.velocity.z;
 
-        this.applyInput();
+        final Vec3 input = this.applyInput(player.input.moveVector());
 
         // Stop invalid grounded gliding before the jump and travel calculations use it.
         final boolean stoppedGroundedGlide = player.getFlagTracker().has(EntityFlag.GLIDING) && player.onGround;
@@ -94,8 +94,8 @@ public class LivingTicker extends EntityTicker {
 
         boolean inAscendable = player.getFlagTracker().has(EntityFlag.IN_ASCENDABLE_BLOCK) || player.getFlagTracker().has(EntityFlag.IN_SCAFFOLDING);
         boolean onAscendable = player.getFlagTracker().has(EntityFlag.OVER_DESCENDABLE_BLOCK) || player.getFlagTracker().has(EntityFlag.OVER_SCAFFOLDING);
-        if (inAscendable && player.unvalidatedPosition.subtract(player.prevUnvalidatedPosition).y > 0) {
-            if (player.getInputData().contains(PlayerAuthInputData.JUMPING) || player.getInputData().contains(PlayerAuthInputData.ASCEND_BLOCK)) {
+        if (inAscendable && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
+            if (player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK)) {
                 player.getMovementTrace().log("ascendable: y velocity set to 0.15");
                 player.velocity.y = 0.15F;
             }
@@ -108,7 +108,7 @@ public class LivingTicker extends EntityTicker {
             }
         }
 
-        boolean descending = player.getInputData().contains(PlayerAuthInputData.SNEAKING) || player.getInputData().contains(PlayerAuthInputData.DESCEND_BLOCK);
+        boolean descending = player.input.has(PlayerAuthInputData.SNEAKING) || player.input.has(PlayerAuthInputData.DESCEND_BLOCK);
 
         player.scaffoldDescend = false;
         BoarBlockState state = player.compensatedWorld.getBlockState(player.getOnPos(1F), 0);
@@ -118,7 +118,7 @@ public class LivingTicker extends EntityTicker {
                 player.velocity.y = -0.15F;
             }
 
-            if (onAscendable && Math.abs(player.unvalidatedTickEnd.y) - 0.15F < 0.01F) {
+            if (onAscendable && Math.abs(player.claim.delta().y) - 0.15F < 0.01F) {
                 player.getMovementTrace().log("descend: scaffolding, y velocity set to -0.15");
                 player.velocity.y = -0.15F;
                 player.scaffoldDescend = true;
@@ -135,7 +135,7 @@ public class LivingTicker extends EntityTicker {
         Box oldBox = player.boundingBox.clone();
 
         this.player.depenetrationState.removeSeparatedOneWayBoxes(oldBox);
-        this.travelRidden();
+        this.travelRidden(input);
         this.applyEffectsFromBlocks();
 
         if (player.autoSpinAttackTicks > 0) {
@@ -195,7 +195,7 @@ public class LivingTicker extends EntityTicker {
         }
     }
 
-    protected void travelRidden() {
+    protected void travelRidden(final Vec3 input) {
 //        Vec3 vec32 = this.getRiddenInput(player, vec3);
 //        this.tickRidden(player, vec32);
 //        if (this.canSimulateMovement()) {
@@ -205,16 +205,16 @@ public class LivingTicker extends EntityTicker {
 //            this.setDeltaMovement(Vec3.ZERO);
 //        }
 
-        this.travel();
+        this.travel(input);
     }
 
-    public void applyInput() {
-        player.input = player.input.multiply(0.98F);
+    public Vec3 applyInput(final Vec3 moveVector) {
+        return moveVector.multiply(0.98F);
     }
 
-    protected void travel() {
+    protected void travel(final Vec3 input) {
         if (player.selectedFluid != Fluid.EMPTY) {
-            this.travelInFluid();
+            this.travelInFluid(input);
         } else if (player.getFlagTracker().has(EntityFlag.GLIDING)) {
 //            if (this.onClimbable()) {
 //                this.travelInAir(vec3);
@@ -223,16 +223,16 @@ public class LivingTicker extends EntityTicker {
 //            }
 
             player.getMovementTrace().log("engine: Gliding, velIn=" + player.velocity);
-            player.velocity = new GlidingPredictionEngine(player).travel(player.velocity);
+            player.velocity = new GlidingPredictionEngine(player, input).travel(player.velocity);
             player.getMovementTrace().log("engine: Gliding, velAfterTravel=" + player.velocity);
             this.doSelfMove(player.velocity.clone()); // this.move(MoverType.SELF, this.getDeltaMovement());
         } else {
-            travelInAir();
+            travelInAir(input);
         }
     }
 
-    private void travelInAir() {
-        final PredictionEngine engine = new GroundAndAirPredictionEngine(player);
+    private void travelInAir(final Vec3 input) {
+        final PredictionEngine engine = new GroundAndAirPredictionEngine(player, input);
         player.getMovementTrace().log("engine: GroundAndAir, velIn=" + player.velocity);
         player.velocity = engine.travel(player.velocity);
         player.getMovementTrace().log("engine: GroundAndAir, velAfterTravel=" + player.velocity);
@@ -241,14 +241,14 @@ public class LivingTicker extends EntityTicker {
         player.getMovementTrace().log("engine: GroundAndAir, velAfterFinalize=" + player.velocity);
     }
 
-    private void travelInFluid() {
+    private void travelInFluid(final Vec3 input) {
         float d = player.position.y;
         final PredictionEngine engine;
         // LiquidPhysicsSystem::_liquidBlockFetch
         if (player.selectedFluid == Fluid.LAVA) {
-            engine = new LavaPredictionEngine(player);
+            engine = new LavaPredictionEngine(player, input);
         } else {
-            engine = new WaterPredictionEngine(player);
+            engine = new WaterPredictionEngine(player, input);
         }
         player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velIn=" + player.velocity);
         player.velocity = engine.travel(player.velocity);

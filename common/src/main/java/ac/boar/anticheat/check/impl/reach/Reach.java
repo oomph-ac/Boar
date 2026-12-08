@@ -92,7 +92,7 @@ public final class Reach extends BaseCheck implements PacketCheck {
                 entity,
                 new Pair<>(player.prevPosition, player.position),
                 new Pair<>(entity.getCurrent().getPrevPos(), entity.getCurrent().getPos()),
-                player.position.squaredDistanceTo(player.unvalidatedPosition) > 0.000001 || player.prevPosition.squaredDistanceTo(player.prevUnvalidatedPosition) > 0.000001
+                player.position.squaredDistanceTo(player.claim.position()) > 0.000001 || player.prevPosition.squaredDistanceTo(player.prevClaim.position()) > 0.000001
         ));
     }
 

@@ -5,12 +5,17 @@ import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.block.Blocks;
-import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
-@RequiredArgsConstructor
 public abstract class PredictionEngine {
     protected final BoarPlayer player;
+    // The move vector of the tick after its slowdowns.
+    protected final Vec3 input;
+
+    protected PredictionEngine(final BoarPlayer player, final Vec3 input) {
+        this.player = player;
+        this.input = input;
+    }
 
     public abstract Vec3 travel(Vec3 vec3);
     public abstract void finalizeMovement();
@@ -20,7 +25,7 @@ public abstract class PredictionEngine {
     }
 
     protected final Vec3 moveRelative(Vec3 delta, float f) {
-        return delta.add(MathUtil.getInputVector(player.input, f, player.yaw));
+        return delta.add(MathUtil.getInputVector(this.input, f, player.yaw));
     }
 
     protected final Vec3 applyClimbingSpeed(final Vec3 motion) {

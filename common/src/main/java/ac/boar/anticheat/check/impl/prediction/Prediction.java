@@ -44,13 +44,13 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         final boolean staticSeatMismatch = this.player.staticSeat != null && this.player.staticSeat.mismatchedThisTick(this.player);
 
         if (!staticSeatMismatch && posDiff < acceptanceThreshold) {
-            player.position = player.unvalidatedPosition.clone();
-            player.nativeOriginY = player.unvalidatedNativeOriginY;
+            player.position = player.claim.position().clone();
+            player.nativeOriginY = player.claim.nativeOriginY();
             return;
         }
 
         if (posDiff > 1e-6) {
-            Boar.debug(player.getSession().name() + ": [movement-debug] prediction posDiff tick=" + player.tick + " posDiff=" + posDiff + " acceptance/max=" + acceptanceThreshold + " alert=" + alertThreshold + " type=" + player.bestPossibility.getType() + " predictedPos=" + player.position + " actualPos=" + player.unvalidatedPosition + " predictedDelta=" + player.velocity + " actualDelta=" + player.unvalidatedTickEnd, Boar.DebugMessage.WARNING);
+            Boar.debug(player.getSession().name() + ": [movement-debug] prediction posDiff tick=" + player.tick + " posDiff=" + posDiff + " acceptance/max=" + acceptanceThreshold + " alert=" + alertThreshold + " type=" + player.bestPossibility.getType() + " predictedPos=" + player.position + " actualPos=" + player.claim.position() + " predictedDelta=" + player.velocity + " actualDelta=" + player.claim.delta(), Boar.DebugMessage.WARNING);
         }
         if (!staticSeatMismatch && posDiff < alertThreshold) {
             // The difference is above the acceptance threshold but below the alert threshold.
@@ -61,14 +61,14 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         }
 
         // Dump the retained movement trace so the failure can be re-created and inspected.
-        final boolean claimedHorizontal = player.getInputData().contains(PlayerAuthInputData.HORIZONTAL_COLLISION);
-        final boolean claimedVertical = player.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION);
+        final boolean claimedHorizontal = player.claim.horizontalCollision();
+        final boolean claimedVertical = player.claim.verticalCollision();
         final String failureInfo = "prediction failure tick=" + player.tick
                 + " posDiff=" + posDiff + " alertThreshold=" + alertThreshold
                 + " acceptance=" + acceptanceThreshold
                 + " type=" + player.bestPossibility.getType()
-                + " predictedPos=" + player.position + " actualPos=" + player.unvalidatedPosition
-                + " predictedDelta=" + player.velocity + " actualDelta=" + player.unvalidatedTickEnd
+                + " predictedPos=" + player.position + " actualPos=" + player.claim.position()
+                + " predictedDelta=" + player.velocity + " actualDelta=" + player.claim.delta()
                 + " serverCollision=(h=" + player.horizontalCollision + ",v=" + player.verticalCollision + ")"
                 + " claimedCollision=(h=" + claimedHorizontal + ",v=" + claimedVertical + ")";
         player.getTeleportUtil().correct();
@@ -79,27 +79,27 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     public void onPredictedInput(final Vec3 start) {
         if (player.tick < 10 || !player.disableMitigations()
                 || player.compensatedWorld.isLoadedForPlayerAt(player.position.x, player.position.y, player.position.z)
-                && player.compensatedWorld.isChunkLoadedAt(player.unvalidatedPosition.x, player.unvalidatedPosition.z)
+                && player.compensatedWorld.isChunkLoadedAt(player.claim.position().x, player.claim.position().z)
                 || !this.canCheckUnloadedChunks()) {
             return;
         }
-        final float claimed = start.distanceTo(player.unvalidatedPosition);
+        final float claimed = start.distanceTo(player.claim.position());
         final float predicted = start.distanceTo(player.position);
         if (claimed > predicted + UNLOADED_CLAIM_MARGIN) {
             this.flag(claimed, "claim into an unloaded chunk tick=" + player.tick + " claimedMove=" + claimed + " predictedMove=" + predicted
-                    + " start=" + start + " actualPos=" + player.unvalidatedPosition);
+                    + " start=" + start + " actualPos=" + player.claim.position());
         }
     }
 
     // With mitigations off, flag a move from a claim in a column the server never sent: the client does not move the player there (InitialTickFilterSystem::validChunkFilterTickEntity 0x104a540bc).
     public void onUnloadedChunkInput() {
-        final Vec3 from = player.prevUnvalidatedPosition;
+        final Vec3 from = player.prevClaim.position();
         if (player.tick < 10 || !player.disableMitigations() || player.clientSideGeneration || player.compensatedWorld.wasSentAt(from.x, from.z) || !this.canCheckUnloadedChunks()) {
             return;
         }
-        final float moved = from.distanceTo(player.unvalidatedPosition);
+        final float moved = from.distanceTo(player.claim.position());
         if (moved > FROZEN_TOLERANCE) {
-            this.flag(moved, "moved in a chunk the server never sent tick=" + player.tick + " from=" + from + " actualPos=" + player.unvalidatedPosition);
+            this.flag(moved, "moved in a chunk the server never sent tick=" + player.tick + " from=" + from + " actualPos=" + player.claim.position());
         }
     }
 
@@ -174,7 +174,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
             return;
         }
 
-        final Vec3 diff = player.unvalidatedPosition.subtract(player.position);
+        final Vec3 diff = player.claim.position().subtract(player.position);
         player.setPos(player.position.add(
                 MathUtil.clamp(diff.x, -maxDrift, maxDrift),
                 0,
@@ -182,7 +182,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         ), false);
 
         if (diff.lengthSquared() > 1e-8) {
-            Boar.debug(player.getSession().name() + ": [movement-debug] drifted server position tick=" + player.tick + " newPos=" + player.position + " remaining=" + player.position.subtract(player.unvalidatedPosition), Boar.DebugMessage.INFO);
+            Boar.debug(player.getSession().name() + ": [movement-debug] drifted server position tick=" + player.tick + " newPos=" + player.position + " remaining=" + player.position.subtract(player.claim.position()), Boar.DebugMessage.INFO);
         }
     }
 
@@ -193,13 +193,13 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         }
 
         final Box serverBox = player.boundingBox.contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
-        final Box clientBox = player.dimensions.getBoxAt(player.unvalidatedPosition).contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
+        final Box clientBox = player.dimensions.getBoxAt(player.claim.position()).contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
         final boolean serverFree = player.compensatedWorld.noCollision(serverBox);
         final boolean clientFree = player.compensatedWorld.noCollision(clientBox);
         if (serverFree != clientFree) {
             Boar.debug(player.getSession().name() + ": [movement-debug] drift skipped reason=block-contact-mismatch tick=" + player.tick
                     + " serverFree=" + serverFree + " clientFree=" + clientFree
-                    + " serverPos=" + player.position + " clientPos=" + player.unvalidatedPosition, Boar.DebugMessage.INFO);
+                    + " serverPos=" + player.position + " clientPos=" + player.claim.position(), Boar.DebugMessage.INFO);
             return false;
         }
         return true;
@@ -218,7 +218,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         return !player.insideUnloadedChunk
                 && this.canFlagOutsideChunks()
                 && player.compensatedWorld.isChunkLoadedAt(player.position.x, player.position.z)
-                && player.compensatedWorld.isChunkLoadedAt(player.unvalidatedPosition.x, player.unvalidatedPosition.z);
+                && player.compensatedWorld.isChunkLoadedAt(player.claim.position().x, player.claim.position().z);
     }
 
     private boolean canFlagOutsideChunks() {
