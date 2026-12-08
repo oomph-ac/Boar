@@ -10,6 +10,7 @@ import ac.boar.anticheat.ack.types.HotbarSlotAck;
 import ac.boar.anticheat.ack.types.InventoryContentAck;
 import ac.boar.anticheat.ack.types.InventorySlotAck;
 import ac.boar.anticheat.ack.types.ItemStackResponseAck;
+import ac.boar.anticheat.ack.types.TrimDataAck;
 import ac.boar.anticheat.ack.types.UpdateTradeAck;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
@@ -59,7 +60,9 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.ItemUseTrans
 import org.cloudburstmc.protocol.bedrock.packet.*;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public class PlayerInventoryPackets {
@@ -348,6 +351,16 @@ public class PlayerInventoryPackets {
         recipes.addAll(packet.getSmithingTransformData());
         recipes.addAll(packet.getSmithingTrimData());
         player.queueAcknowledgment(new CraftingDataAck(recipes, packet.getPotionMixData(), packet.isCleanRecipes()));
+    }
+
+    // ClientNetworkHandler::handle(TrimDataPacket): the last pattern of an item counts (TrimPatternRegistry::initializeFromTrimPatterns), and the first material (TrimMaterialRegistry::getTrimMaterialByItemName).
+    // Both are keyed by the full item name, as the client compares it with the item's.
+    public static void onTrimData(final BoarPlayer player, final BoarPacketContext context, final TrimDataPacket packet) {
+        final Map<String, String> patterns = new HashMap<>();
+        packet.getPatterns().forEach(pattern -> patterns.put(pattern.getItemName(), pattern.getPatternId()));
+        final Map<String, String> materials = new HashMap<>();
+        packet.getMaterials().forEach(material -> materials.putIfAbsent(material.getItemName(), material.getMaterialId()));
+        player.queueAcknowledgment(new TrimDataAck(patterns, materials));
     }
 
     public static void onContainerOpen(final BoarPlayer player, final BoarPacketContext context, final ContainerOpenPacket packet) {

@@ -51,6 +51,7 @@ import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdatePlayerGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateSubChunkBlocksPacket;
+import org.cloudburstmc.protocol.bedrock.packet.TrimDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateTradePacket;
 
 import java.util.IdentityHashMap;
@@ -172,6 +173,9 @@ public final class BoarServerRoutes {
                 .always("checks", PacketCheckRunner::toClient);
         server(CraftingDataPacket.class)
                 .always("inventory", PlayerInventoryPackets::onCraftingData)
+                .always("checks", PacketCheckRunner::toClient);
+        server(TrimDataPacket.class)
+                .always("inventory", PlayerInventoryPackets::onTrimData)
                 .always("checks", PacketCheckRunner::toClient);
         server(ContainerOpenPacket.class)
                 .always("inventory", PlayerInventoryPackets::onContainerOpen)

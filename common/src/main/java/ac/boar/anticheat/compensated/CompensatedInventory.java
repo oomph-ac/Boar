@@ -50,6 +50,13 @@ public class CompensatedInventory {
     @Getter
     @Setter
     private List<EnchantOptionData> enchantOptions = List.of();
+    // The trim pattern of each template and the trim material of each addition, by the item's name, from the TrimData the server last sent.
+    @Getter
+    @Setter
+    private Map<String, String> trimPatterns = Map.of();
+    @Getter
+    @Setter
+    private Map<String, String> trimMaterials = Map.of();
 
     public int heldItemSlot;
 
