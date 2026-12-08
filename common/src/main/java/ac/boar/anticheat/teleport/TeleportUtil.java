@@ -375,7 +375,7 @@ public class TeleportUtil {
         if (player.vehicleData != null) {
             return;
         }
-        final AttributeInstance movement = player.attributes.get(Attribute.MOVEMENT.getIdentifier());
+        final AttributeInstance movement = player.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
         if (movement == null) {
             player.fault("movement speed sync", "no movement attribute");
             return;

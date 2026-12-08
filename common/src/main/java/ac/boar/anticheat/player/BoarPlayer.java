@@ -188,7 +188,7 @@ public final class BoarPlayer extends PlayerData {
         this.entityAccessor = entityAccessor;
         this.inventoryAccessor = inventoryAccessor;
 
-        this.attributes.putAll(defaultAttributes);
+        this.attributes.attributes.putAll(defaultAttributes);
     }
 
     void serverTick() {

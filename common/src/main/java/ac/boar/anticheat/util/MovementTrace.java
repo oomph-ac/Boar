@@ -147,7 +147,7 @@ public final class MovementTrace {
 
     private String speedString() {
         // The movement attribute can be absent right after login. Do not crash the snapshot for it.
-        final AttributeInstance movement = player.attributes.get(Attribute.MOVEMENT.getIdentifier());
+        final AttributeInstance movement = player.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
         return movement == null ? "unknown" : String.valueOf(player.getSpeed());
     }
 }

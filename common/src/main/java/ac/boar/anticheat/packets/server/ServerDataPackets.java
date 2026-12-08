@@ -458,7 +458,7 @@ public class ServerDataPackets {
                 player.hunger = data.getValue();
             }
 
-            final AttributeInstance attribute = player.attributes.get(data.getName());
+            final AttributeInstance attribute = player.attributes.attributes.get(data.getName());
             if (attribute == null) {
                 continue;
             }

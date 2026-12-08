@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.AttributesComponent;
 import ac.boar.anticheat.entity.component.AbilitiesComponent;
 import ac.boar.anticheat.entity.component.ActorGameTypeComponent;
 import ac.boar.anticheat.entity.component.MovementEffectsComponent;
@@ -165,10 +166,10 @@ public class PlayerData {
     public Vector certainVelocity;
 
     // Attribute related, abilities
-    public final Map<String, AttributeInstance> attributes = new HashMap<>();
+    public final AttributesComponent attributes = this.entityContext.addComponent(AttributesComponent.TYPE, new AttributesComponent());
     public Map<String, AttributeInstance> cloneAttributes() {
         final Map<String, AttributeInstance> map = new HashMap<>();
-        attributes.forEach((k, v) -> map.put(k, v.clone()));
+        this.attributes.attributes.forEach((k, v) -> map.put(k, v.clone()));
         return map;
     }
 
@@ -261,7 +262,7 @@ public class PlayerData {
 
     public final void setSprinting(boolean sprinting) {
         this.getFlagTracker().set(EntityFlag.SPRINTING, sprinting);
-        final AttributeInstance lv = this.attributes.get(Attribute.MOVEMENT.getIdentifier());
+        final AttributeInstance lv = this.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
         if (lv == null) {
             ((BoarPlayer) this).fault("sprint", "no movement attribute");
             return;
@@ -286,7 +287,7 @@ public class PlayerData {
     }
 
     public float getSpeed() {
-        AttributeInstance movementAttr = this.attributes.get(Attribute.MOVEMENT.getIdentifier());
+        AttributeInstance movementAttr = this.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
         return this.clientNeedsMovementSpeedAttributeUpdate ?
                 movementAttr.getBaseValueWithModifiers() :
                 movementAttr.getValue();
