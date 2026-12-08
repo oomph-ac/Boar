@@ -52,7 +52,7 @@ public class PlayerTicker extends LivingTicker {
 
         final long sinceChange = player.tick - player.lastItemUseStateChangeTick;
         final boolean boarUsing = usingFlag && !player.getItemInUse().isUsingSpear();
-        final boolean forced = boarUsing && player.getItemInUse().isSlowdownConfirmed() && !player.getItemInUse().isPastConsumeDuration();
+        final boolean forced = boarUsing && player.getItemInUse().isSlowdownCertain() && !player.getItemInUse().isPastConsumeDuration();
         boolean applySlowdown = forced;
         final float inputLen = player.input.horizontalLength();
         final boolean unverifiedUse = usingFlag && !trackerHasItem;
@@ -68,9 +68,9 @@ public class PlayerTicker extends LivingTicker {
             reason = "client vector (just changed)";
         } else if (!forced && inputLen > 1.0E-4F) {
             // The client's move vector already has the item use slowdown in it (raw 1.0 -> 0.1225 by default). For leniency, we cap the client instead of re-creating its state here. Until the slowdown is forced, use the client's move vector.
-            // A slowed vector is always accepted (delayed server metadata can slow the client after it let go), and an unslowed one is fine while the server hasn't confirmed the use yet.
+            // A slowed vector is always accepted (delayed server metadata can slow the client after it let go), and an unslowed one is fine while the server hasn't shown the use is real.
             applySlowdown = clientSlowed;
-            reason = boarUsing ? "client vector (server hasn't confirmed use yet)" : "client vector (slowed by server metadata?)";
+            reason = boarUsing ? "client vector (server hasn't shown the use is real)" : "client vector (slowed by server metadata?)";
         }
 
         if (applySlowdown) {

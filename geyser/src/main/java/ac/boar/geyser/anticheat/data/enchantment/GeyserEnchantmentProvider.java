@@ -20,6 +20,7 @@ public class GeyserEnchantmentProvider implements EnchantmentProvider {
             case SOUL_SPEED -> Enchantment.SOUL_SPEED;
             case SWIFT_SNEAK -> Enchantment.SWIFT_SNEAK;
             case BINDING_CURSE -> Enchantment.BINDING_CURSE;
+            case INFINITY -> Enchantment.INFINITY;
             default -> null;
         };
     }

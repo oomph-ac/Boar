@@ -44,9 +44,15 @@ public class PlayerItemInUse {
     // The tick Boar last stopped the use by the client's own rules.
     private long stopTick = Long.MIN_VALUE;
 
-    // Tick the click-air that started this use arrived, and whether the client has since received the server's "using" metadata. Some clients only slow down once that arrives, so we only force the slowdown after it.
+    // Tick the click-air that started this use arrived, and whether the client has since received the server's "using" metadata.
     private long transactionStartTick = -1;
     private boolean serverConfirmed;
+    // Since this use started, the server sent its "using" metadata.
+    private boolean serverSentUsing;
+    // The slowdown waits for the client's answer to the "using" metadata.
+    private boolean waitsForAnswer;
+    // Server flags of the player that the client has not answered yet.
+    private int unansweredServerFlags;
 
     public boolean isUsingSpear() {
         if (this.item == null) {
@@ -117,6 +123,8 @@ public class PlayerItemInUse {
         this.wasUsing = false;
         this.transactionStartTick = -1;
         this.serverConfirmed = false;
+        this.serverSentUsing = false;
+        this.waitsForAnswer = false;
         this.serverOnlyUse = false;
 
         this.player.lastItemUseStateChangeTick = this.player.tick;
@@ -148,6 +156,8 @@ public class PlayerItemInUse {
 
         this.transactionStartTick = this.player.tick;
         this.serverConfirmed = false;
+        this.serverSentUsing = false;
+        this.waitsForAnswer = this.unansweredServerFlags > 0 || this.hasCooldown(usedItem, identifier) || this.lacksAmmo(usedItem, item);
         this.serverOnlyUse = false;
         this.player.lastItemUseStateChangeTick = this.player.tick;
         this.stack = usedItem;
@@ -165,14 +175,68 @@ public class PlayerItemInUse {
         return true;
     }
 
+    // AssignSynchedActorDataSystem writes every flag, and StartOrStopUsingItemSystem (0x104a9d908) then stops a use whose flag is gone.
+    public void onServerFlagsSent(final boolean using) {
+        this.unansweredServerFlags++;
+        if (this.transactionStartTick < 0) {
+            return;
+        }
+        if (using) {
+            this.serverSentUsing = true;
+        } else {
+            this.waitsForAnswer = true;
+        }
+    }
+
+    public void onServerFlagsAnswered() {
+        this.unansweredServerFlags = Math.max(0, this.unansweredServerFlags - 1);
+    }
+
+    // The client slows itself from its own start, so the server's "using" is enough, unless flags without it may reach the client after the start and stop the use.
+    public boolean isSlowdownCertain() {
+        return this.serverConfirmed || this.serverSentUsing && !this.waitsForAnswer;
+    }
+
+    // GameMode::useItem (0x1093568d4) skips Item::use for an item on cooldown, but GameMode::baseUseItem still sends the click, and Boar does not know the cooldowns.
+    private boolean hasCooldown(final ItemData usedItem, final String identifier) {
+        if (identifier != null && COOLDOWN_IDENTIFIERS.contains(identifier)) {
+            return true;
+        }
+        try {
+            final NbtMap data = usedItem.getDefinition().getComponentData();
+            return data != null && data.getCompound("components").containsKey("minecraft:cooldown");
+        } catch (Exception e) {
+            this.player.fault("cooldown read", e);
+            return true;
+        }
+    }
+
+    // A bow or a crossbow starts only with something to shoot, and Boar takes only an arrow or a firework rocket it knows as one.
+    private boolean lacksAmmo(final ItemData usedItem, final Item item) {
+        if (!item.is(Items.BOW) && !item.is(Items.CROSSBOW) || this.player.gameType == GameType.CREATIVE || CompensatedInventory.getEnchantments(usedItem).containsKey(Enchantment.INFINITY)) {
+            return false;
+        }
+        final CompensatedInventory inventory = this.player.compensatedInventory;
+        for (int slot = 0; slot < inventory.inventoryContainer.getContainerSize(); slot++) {
+            if (isAmmo(inventory.inventoryContainer.get(slot).getData(), item)) {
+                return false;
+            }
+        }
+        return !isAmmo(inventory.handContainer.get(1).getData(), item);
+    }
+
+    private static boolean isAmmo(final ItemData data, final Item weapon) {
+        if (data == null || data.getDefinition() == null || data.getDefinition().getIdentifier() == null || UnknownItem.is(data)) {
+            return false;
+        }
+        final String identifier = StringUtil.sanitizePrefix(data.getDefinition().getIdentifier());
+        return identifier.equals("arrow") || identifier.equals("tipped_arrow") || identifier.equals("spectral_arrow") || weapon.is(Items.CROSSBOW) && identifier.equals("firework_rocket");
+    }
+
     public void onServerUsingAcked(final long sentTick) {
         if (this.transactionStartTick >= 0 && sentTick >= this.transactionStartTick) {
             this.serverConfirmed = true;
         }
-    }
-
-    public boolean isSlowdownConfirmed() {
-        return this.serverConfirmed;
     }
 
     // ItemUseSlowdownSystemImpl::doItemUseSlowdownSystem: 0.35, or for a component-based item with minecraft:use_modifiers its movement_modifier, and 1.0 when it has none.
@@ -225,6 +289,8 @@ public class PlayerItemInUse {
                 item.is(Items.TRIDENT) || item.is(Items.ENDER_EYE) ||
                 item.is(Items.SPYGLASS) || item.is(Items.OMINOUS_BOTTLE) || item.is(Items.POTION);
     }
+
+    private static final Set<String> COOLDOWN_IDENTIFIERS = Set.of("chorus_fruit", "ender_pearl", "goat_horn", "shield");
 
     private static final Map<String, Integer> CONSUME_TICKS = Map.of(
             "dried_kelp", 16,

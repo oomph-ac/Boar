@@ -7,6 +7,7 @@ import ac.boar.anticheat.ack.types.GameTypeAck;
 import ac.boar.anticheat.ack.types.PlayerMetadataAck;
 import ac.boar.anticheat.ack.types.RainAck;
 import ac.boar.anticheat.ack.types.SeatOffsetAck;
+import ac.boar.anticheat.ack.types.ServerFlagsAck;
 import ac.boar.anticheat.ack.types.UpdateAbilitiesAck;
 import ac.boar.anticheat.ack.types.UpdateAttributesAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
@@ -170,6 +171,11 @@ public class ServerDataPackets {
             if (height != null || width != null || scale != null) {
                 player.queueAcknowledgment(new PlayerMetadataAck(width, height, scale, null, null, null, player.tick));
             }
+            // Boar does not apply flags sent while the player rides, but they may still stop a use on the client.
+            if (packet.getMetadata().getFlags() != null) {
+                player.getItemInUse().onServerFlagsSent(false);
+                player.queueAcknowledgment(new ServerFlagsAck());
+            }
             return;
         }
 
@@ -197,6 +203,10 @@ public class ServerDataPackets {
             });
         } else {
             flagsCopy = null;
+        }
+        if (flagsCopy != null) {
+            player.getItemInUse().onServerFlagsSent(flagsCopy.contains(EntityFlag.USING_ITEM));
+            player.queueAcknowledgment(new ServerFlagsAck());
         }
         // Dimension seems to be controlled server-side as far as I know (tested with clumsy).
         final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, flagsCopy, swimming, bedPosition, player.tick);
