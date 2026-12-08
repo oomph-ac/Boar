@@ -208,7 +208,9 @@ public final class ItemTransactionValidator {
 
                 float distance = player.position.toVector3f().distanceSquared(position.getX(), position.getY(), position.getZ());
                 boolean isValidPos = MathUtil.isValid(position);
-                if (!isValidPos || distance > 12 * 12 && position.getX() + position.getY() + position.getZ() != 0) {
+                // ItemUseInventoryTransaction::handle checks no reach for a click on the air or a spear jab, which name no block. GameMode::baseUseItemAsAttack sends the jab as action 3 at 0, 0, 0.
+                final boolean jab = packet.getActionType() == 3 && Vector3i.ZERO.equals(packet.getBlockPosition());
+                if (!isValidPos || packet.getActionType() != 1 && !jab && distance > 12 * 12) {
                     if (isValidPos) {
                         BlockUtil.restoreCorrectBlock(player, BlockUtil.getBlockPosition(position, packet.getBlockFace()));
                         BlockUtil.restoreCorrectBlock(player, position);
