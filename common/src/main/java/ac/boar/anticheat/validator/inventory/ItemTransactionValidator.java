@@ -161,7 +161,9 @@ public final class ItemTransactionValidator {
                     return true;
                 }
 
-                if (packet.getActionType() == 0 && inventory.inventoryContainer.getHeldItem().is(Items.TRIDENT)) {
+                // TridentItem::releaseUsing spins the player only in water or rain and out of a vehicle. The client may have left a vehicle whose leave Boar still waits for.
+                if (packet.getActionType() == 0 && inventory.inventoryContainer.getHeldItem().is(Items.TRIDENT) && (player.vehicleData == null || player.vehicleData.pendingLeave)
+                        && player.isInWaterOrRain()) {
                     player.setDirtyRiptide(player.sinceTridentUse, held);
                 }
                 if (player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
@@ -632,12 +634,9 @@ public final class ItemTransactionValidator {
             "minecraft:leash_knot", "minecraft:painting"
     );
 
-    private static final Box FULL_BLOCK = new Box(0, 0, 0, 1, 1, 1);
-
     // A full block with stone's friction and jump, that does not bounce and is not climbed.
     private static boolean movesAsStone(final BoarBlockState state) {
-        final List<Box> boxes = state.getCollisionBoxes();
-        return boxes.size() == 1 && boxes.getFirst().equals(FULL_BLOCK) && state.getFriction() == 0.6F && state.getJumpFactor() == 1 && state.getBlockBounciness() == 0
+        return state.isFullBlock() && state.getFriction() == 0.6F && state.getJumpFactor() == 1 && state.getBlockBounciness() == 0
                 && !BlockMappings.get().getClimbableBlocks().contains(state.block());
     }
 

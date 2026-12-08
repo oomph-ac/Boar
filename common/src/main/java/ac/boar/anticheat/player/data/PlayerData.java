@@ -169,6 +169,14 @@ public class PlayerData {
     public boolean dirtyRiptide, dirtySpinStop, thisTickSpinAttack;
     public int autoSpinAttackTicks, sinceTridentUse;
     public ItemData riptideItem = ItemData.AIR;
+    // The server's rain level, and a bound over the client's.
+    public float rainTarget, rainLevel;
+    public float startGameRain;
+    // The client's level falls to the server's by 0.01 a tick (Weather::tick).
+    public void tickRain() {
+        this.rainLevel = Math.max(this.rainTarget, this.rainLevel - 0.01F);
+    }
+
     public void setDirtyRiptide(int j, ItemData data) {
         if (j < 10 || !CompensatedInventory.getEnchantments(data).containsKey(Enchantment.RIPTIDE)) {
             return;

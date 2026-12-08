@@ -59,6 +59,11 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
     }
 
     @Override
+    public boolean isVanilla() {
+        return delegate.isVanilla();
+    }
+
+    @Override
     public boolean is(Block block) {
         return delegate.is(block);
     }

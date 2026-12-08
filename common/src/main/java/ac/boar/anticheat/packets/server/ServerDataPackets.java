@@ -5,6 +5,7 @@ import ac.boar.anticheat.ack.types.EntityAttributesAck;
 import ac.boar.anticheat.ack.types.EntityMetadataAck;
 import ac.boar.anticheat.ack.types.GameTypeAck;
 import ac.boar.anticheat.ack.types.PlayerMetadataAck;
+import ac.boar.anticheat.ack.types.RainAck;
 import ac.boar.anticheat.ack.types.SeatOffsetAck;
 import ac.boar.anticheat.ack.types.UpdateAbilitiesAck;
 import ac.boar.anticheat.ack.types.UpdateAttributesAck;
@@ -31,6 +32,8 @@ import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
+import org.cloudburstmc.protocol.bedrock.data.LevelEvent;
+import org.cloudburstmc.protocol.bedrock.packet.LevelEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetPlayerGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
@@ -49,6 +52,8 @@ public class ServerDataPackets {
         player.runtimeEntityId = start.getRuntimeEntityId();
         player.uniqueEntityId = start.getUniqueEntityId();
         player.sneakingEyeHeightReduction = VanillaOffsetUtil.sneakingEyeHeightReduction(start.getVanillaVersion());
+        player.startGameRain = Math.min(start.getRainLevel(), 1);
+        player.rainTarget = player.rainLevel = player.startGameRain;
 
         final Vec3 wirePosition = new Vec3(start.getPlayerPosition());
         final Vec3 playerPosition = wirePosition.down(player.getYOffset());
@@ -73,6 +78,21 @@ public class ServerDataPackets {
         player.serverBreakBlockValidator = (ServerBreakBlockValidator) player.getCheckHolder().get(ServerBreakBlockValidator.class);
 
         player.sendLatencyStack(new GameTypeAck(start.getPlayerGameType()));
+    }
+
+    // Weather::levelEvent: the data of a start of rain is the level it goes to, times 65535.
+    public static void onLevelEvent(final BoarPlayer player, final BoarPacketContext context, final LevelEventPacket packet) {
+        if (packet.getType() == LevelEvent.START_RAINING) {
+            player.sendLatencyStack(new RainAck(packet.getData() / 65535.0F));
+        } else if (packet.getType() == LevelEvent.STOP_RAINING) {
+            player.sendLatencyStack(new RainAck(0));
+        }
+    }
+
+    public static void applyRain(final BoarPlayer player, final RainAck ack) {
+        player.rainTarget = Math.min(ack.level(), 1);
+        // Boar takes a rise at once, so its level stays at or over the client's.
+        player.rainLevel = Math.max(player.rainLevel, player.rainTarget);
     }
 
     public static void onSetGameType(final BoarPlayer player, final BoarPacketContext context, final SetPlayerGameTypePacket packet) {

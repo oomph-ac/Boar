@@ -35,6 +35,11 @@ public interface BoarBlockStateDelegate {
 
     int getLayer();
 
+    // A block of the game's own, not one the server added.
+    default boolean isVanilla() {
+        return false;
+    }
+
     // True if placing a block against this one replaces it (tall grass, snow layer, etc.) instead of going next to it
     default boolean isReplaceable(BoarPlayer player) {
         return false;

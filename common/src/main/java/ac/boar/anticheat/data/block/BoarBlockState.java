@@ -56,6 +56,15 @@ public interface BoarBlockState {
 
     List<Box> getCollisionBoxes();
 
+    default boolean isFullBlock() {
+        final List<Box> boxes = this.getCollisionBoxes();
+        return boxes.size() == 1 && boxes.getFirst().equals(Box.FULL_BLOCK);
+    }
+
+    default boolean isVanilla() {
+        return false;
+    }
+
     float getJumpFactor();
 
     float getFriction();

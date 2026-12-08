@@ -29,6 +29,7 @@ import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.util.LatencyUtil;
+import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.MovementTrace;
 import ac.boar.anticheat.util.math.Box;
@@ -431,6 +432,40 @@ public final class BoarPlayer extends PlayerData {
 
     public boolean disableMitigations() {
         return this.disableMitigations;
+    }
+
+    // Actor::isInWaterOrRain. Boar has no biomes, so rain falls everywhere in the overworld, and only a full vanilla block over the top of the player's box is a roof.
+    public boolean isInWaterOrRain() {
+        if (this.touchingWater) {
+            return true;
+        }
+        if (this.rainLevel <= 0.2F || this.compensatedWorld.getDimension() != Dimension.OVERWORLD) {
+            return false;
+        }
+        // Boar's position in a vehicle is not the client's.
+        if (this.vehicleData != null && !this.vehicleData.pendingLeave) {
+            return true;
+        }
+        if (this.openToTheSky(this.position.x, this.position.z)) {
+            return true;
+        }
+        // After a leave, Boar's position can still follow a ride about a block from the client's, so the client's claim counts within 1.5 blocks, from Boar's height.
+        final Vec3 claim = this.unvalidatedPosition;
+        final float dx = claim.x - this.position.x, dz = claim.z - this.position.z;
+        return this.vehicleData != null && dx * dx + dz * dz <= 1.5F * 1.5F && this.openToTheSky(claim.x, claim.z);
+    }
+
+    // Weather::isPrecipitatingAt tests from the actor's position, at the eyes, plus its box height.
+    private boolean openToTheSky(final float feetX, final float feetZ) {
+        final int x = GenericMath.floor(feetX), z = GenericMath.floor(feetZ);
+        for (int y = GenericMath.floor(this.position.y + this.getPlayerYOffset() + this.dimensions.height()); y < this.compensatedWorld.getHeightY(); y++) {
+            final BoarBlockState state = this.compensatedWorld.getBlockState(x, y, z, 0);
+            // Boar does not know whether the barrier and invisible bedrock stop rain on the client.
+            if (state.isVanilla() && state.isFullBlock() && !state.block().is(Blocks.BARRIER) && !state.block().is(Blocks.INVISIBLE_BEDROCK)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public void kick(String reason) {

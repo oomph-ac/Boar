@@ -1,6 +1,7 @@
 package ac.boar.anticheat.data;
 
 import ac.boar.anticheat.compensated.CompensatedInventory;
+import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -134,6 +135,12 @@ public class PlayerItemInUse {
             return false;
         }
 
+        // TridentItem::use: a trident with Riptide only in water or rain, and none that is broken. The client tests no vehicle here.
+        if (item.is(Items.TRIDENT) && (usedItem.getTag() != null && (short) usedItem.getTag().getInt("Damage", 0) >= TRIDENT_MAX_DAMAGE
+                || CompensatedInventory.getEnchantments(usedItem).containsKey(Enchantment.RIPTIDE) && !this.player.isInWaterOrRain())) {
+            return false;
+        }
+
         final String identifier = identifier(usedItem);
         if (identifier != null && CONSUMABLE_IDENTIFIERS.contains(identifier) && !identifier.equals("shield") && !ALWAYS_EDIBLE.contains(identifier) && this.player.hunger >= 20 && this.player.gameType != GameType.CREATIVE) {
             return false;
@@ -225,6 +232,8 @@ public class PlayerItemInUse {
     );
     private static final int DEFAULT_CONSUME_TICKS = 32;
     private static final float DEFAULT_SLOWDOWN_FACTOR = 0.35F;
+    // TridentItem::getMaxDamage of the vanilla trident.
+    private static final int TRIDENT_MAX_DAMAGE = 250;
     // The use of an item Boar does not know the time of never runs out.
     private static final int NO_LIMIT = Integer.MAX_VALUE;
 

@@ -41,6 +41,7 @@ import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityLinkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityMotionPacket;
+import org.cloudburstmc.protocol.bedrock.packet.LevelEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetPlayerGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
 import org.cloudburstmc.protocol.bedrock.packet.SubChunkPacket;
@@ -100,6 +101,9 @@ public final class BoarServerRoutes {
                 .always("checks", PacketCheckRunner::toClient);
         server(StartGamePacket.class).modifies().mustPass()
                 .always("start game", ServerDataPackets::onStartGame)
+                .always("checks", PacketCheckRunner::toClient);
+        server(LevelEventPacket.class)
+                .always("weather", ServerDataPackets::onLevelEvent)
                 .always("checks", PacketCheckRunner::toClient);
         server(SetPlayerGameTypePacket.class).mustPassWhen((player, packet) -> true)
                 .always("game type", ServerDataPackets::onSetGameType)
