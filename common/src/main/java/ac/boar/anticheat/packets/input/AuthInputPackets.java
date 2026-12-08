@@ -252,8 +252,10 @@ public class AuthInputPackets extends TeleportHandler {
             player.getMovementTrace().log("path: unloaded chunk, no movement expected");
             processImmobile(player);
         } else {
-            if (player.isMovementExempted() || player.sinceLoadingScreen < 2) {
+            // The client moves with the change of a packet whose step threw from the input after its answer, and Boar may have missed part of that change.
+            if (player.isMovementExempted() || player.sinceLoadingScreen < 2 || player.lostStateInput) {
                 player.getMovementTrace().log("path: exempted (movementExempt=" + player.isMovementExempted()
+                        + " lostStateInput=" + player.lostStateInput
                         + " inLoadingScreen=" + player.inLoadingScreen
                         + " sinceLoadingScreen=" + player.sinceLoadingScreen + ")");
                 processExempted(player);
@@ -268,6 +270,7 @@ public class AuthInputPackets extends TeleportHandler {
             }
         }
 
+        player.lostStateInput = false;
         player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.position.x, player.position.y, player.position.z);
         player.compensatedWorld.cleanChunksAtPlayerPosition();
 

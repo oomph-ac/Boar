@@ -76,6 +76,10 @@ public class ServerDataPackets {
     }
 
     public static void onSetGameType(final BoarPlayer player, final BoarPacketContext context, final SetPlayerGameTypePacket packet) {
+        // Boar keeps its game type for a mode it does not know.
+        if (packet.getGamemode() < 0 || packet.getGamemode() >= GameType.values().length) {
+            return;
+        }
         player.sendLatencyStack(new GameTypeAck(GameType.from(packet.getGamemode())));
     }
 

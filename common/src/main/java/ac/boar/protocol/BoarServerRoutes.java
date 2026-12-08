@@ -62,7 +62,8 @@ public final class BoarServerRoutes {
 
     static {
         final ServerEntityPackets entities = new ServerEntityPackets();
-        server(SetEntityMotionPacket.class).modifies()
+        // The player's own movement and privilege packets pass a step that throws, as the server applied them.
+        server(SetEntityMotionPacket.class).modifies().mustPassWhen((player, packet) -> packet.getRuntimeEntityId() == player.runtimeEntityId)
                 .always("rewind", ServerRewindPackets::onMotion)
                 .always("seat", ServerEntityPackets::onSeatMovement)
                 .always("entities", entities::onMotion)
@@ -76,37 +77,37 @@ public final class BoarServerRoutes {
                 .always("seat", ServerEntityPackets::onSeatMovement)
                 .always("entities", entities::onMoveAbsolute)
                 .always("checks", PacketCheckRunner::toClient);
-        server(MovePlayerPacket.class).modifies()
+        server(MovePlayerPacket.class).modifies().mustPassWhen((player, packet) -> packet.getRuntimeEntityId() == player.runtimeEntityId)
                 .always("rewind", ServerRewindPackets::onMovePlayer)
                 .always("seat", ServerEntityPackets::onSeatMovement)
                 .always("entities", entities::onMovePlayer)
                 .always("checks", PacketCheckRunner::toClient)
                 .always("teleport", AuthInputPackets::onMovePlayer);
-        server(MobEffectPacket.class).modifies()
+        server(MobEffectPacket.class).modifies().mustPassWhen((player, packet) -> packet.getRuntimeEntityId() == player.runtimeEntityId)
                 .always("rewind", ServerRewindPackets::onMobEffect)
                 .always("effects", PlayerEffectPackets::onMobEffect)
                 .always("checks", PacketCheckRunner::toClient);
-        server(SetEntityDataPacket.class).modifies()
+        server(SetEntityDataPacket.class).modifies().mustPassWhen((player, packet) -> packet.getRuntimeEntityId() == player.runtimeEntityId)
                 .always("rewind", ServerRewindPackets::onEntityData)
                 .always("metadata", ServerDataPackets::onEntityData)
                 .always("checks", PacketCheckRunner::toClient);
-        server(UpdateAttributesPacket.class).modifies()
+        server(UpdateAttributesPacket.class).modifies().mustPassWhen((player, packet) -> packet.getRuntimeEntityId() == player.runtimeEntityId)
                 .always("rewind", ServerRewindPackets::onAttributes)
                 .always("attributes", ServerDataPackets::onAttributes)
                 .always("checks", PacketCheckRunner::toClient);
-        server(MovementEffectPacket.class).modifies()
+        server(MovementEffectPacket.class).modifies().mustPassWhen((player, packet) -> packet.getEntityRuntimeId() == player.runtimeEntityId)
                 .always("glide boost", PlayerVelocityPackets::onMovementEffect)
                 .always("checks", PacketCheckRunner::toClient);
         server(StartGamePacket.class).modifies().mustPass()
                 .always("start game", ServerDataPackets::onStartGame)
                 .always("checks", PacketCheckRunner::toClient);
-        server(SetPlayerGameTypePacket.class)
+        server(SetPlayerGameTypePacket.class).mustPassWhen((player, packet) -> true)
                 .always("game type", ServerDataPackets::onSetGameType)
                 .always("checks", PacketCheckRunner::toClient);
-        server(UpdatePlayerGameTypePacket.class)
+        server(UpdatePlayerGameTypePacket.class).mustPassWhen((player, packet) -> packet.getEntityId() == player.uniqueEntityId)
                 .always("game type", ServerDataPackets::onUpdateGameType)
                 .always("checks", PacketCheckRunner::toClient);
-        server(UpdateAbilitiesPacket.class)
+        server(UpdateAbilitiesPacket.class).mustPassWhen((player, packet) -> packet.getUniqueEntityId() == player.uniqueEntityId)
                 .always("abilities", ServerDataPackets::onAbilities)
                 .always("checks", PacketCheckRunner::toClient);
         server(ChangeDimensionPacket.class).mustPass()
@@ -133,7 +134,7 @@ public final class BoarServerRoutes {
         server(PlayerListPacket.class)
                 .always("vehicle", VehiclePackets::onPlayerList)
                 .always("checks", PacketCheckRunner::toClient);
-        server(SetEntityLinkPacket.class)
+        server(SetEntityLinkPacket.class).mustPassWhen((player, packet) -> packet.getEntityLink() != null && packet.getEntityLink().getTo() == player.uniqueEntityId)
                 .always("vehicle", VehiclePackets::onLink)
                 .always("checks", PacketCheckRunner::toClient);
         server(NetworkStackLatencyPacket.class).modifies().mustPass()

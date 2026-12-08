@@ -76,6 +76,10 @@ public class PlayerData {
     public int sinceLoadingScreen;
 
     public int pendingDimensionSwitches;
+    // The next input is the first after the client answered a packet about the player whose step threw.
+    public boolean lostStateInput;
+    // When an answer last made an input exempt.
+    public long lostStateExemptionMs = Long.MIN_VALUE / 2;
     public boolean insideUnloadedChunk;
 
     public boolean dead;
