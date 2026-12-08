@@ -1,5 +1,7 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.AbilitiesComponent;
+import ac.boar.anticheat.entity.component.ActorGameTypeComponent;
 import ac.boar.anticheat.entity.component.MovementEffectsComponent;
 import ac.boar.anticheat.entity.component.MobEffectsComponent;
 import ac.boar.anticheat.entity.component.SwimAmountComponent;
@@ -95,7 +97,7 @@ public class PlayerData {
 
     public boolean dead;
 
-    public GameType gameType = GameType.DEFAULT;
+    public final ActorGameTypeComponent actorGameType = this.entityContext.addComponent(ActorGameTypeComponent.TYPE, new ActorGameTypeComponent());
     public InputMode inputMode = InputMode.UNDEFINED;
 
     // Position, rotation, other.
@@ -170,7 +172,7 @@ public class PlayerData {
         return map;
     }
 
-    public final Set<Ability> abilities = new HashSet<>();
+    public final AbilitiesComponent abilities = this.entityContext.addComponent(AbilitiesComponent.TYPE, new AbilitiesComponent());
 
     // Riptide related
     public boolean dirtyRiptide, dirtySpinStop, thisTickSpinAttack;

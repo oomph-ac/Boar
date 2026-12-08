@@ -276,7 +276,7 @@ public class LegacyAuthInputPackets {
 
     // SprintTriggerSystem: no sprint start with 6 food or less without MayFly (doSetRequestTick), or while the used item slows the player (doIntentTick).
     private static boolean canStartSprinting(final BoarPlayer player) {
-        return (player.hunger > 6 || player.abilities.contains(Ability.MAY_FLY))
+        return (player.hunger > 6 || player.abilities.abilities.contains(Ability.MAY_FLY))
                 && !(player.getFlagTracker().has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlowdownFactor() != 1.0F);
     }
 
@@ -349,7 +349,7 @@ public class LegacyAuthInputPackets {
                 case START_SNEAKING -> player.getFlagTracker().set(EntityFlag.SNEAKING, true);
                 case STOP_SNEAKING -> player.getFlagTracker().set(EntityFlag.SNEAKING, false);
 
-                case START_FLYING -> player.getFlagTracker().setFlying(player.abilities.contains(Ability.MAY_FLY) || player.abilities.contains(Ability.FLYING));
+                case START_FLYING -> player.getFlagTracker().setFlying(player.abilities.abilities.contains(Ability.MAY_FLY) || player.abilities.abilities.contains(Ability.FLYING));
                 case STOP_FLYING -> player.getFlagTracker().setFlying(false);
 
                 case STOP_SPIN_ATTACK -> {

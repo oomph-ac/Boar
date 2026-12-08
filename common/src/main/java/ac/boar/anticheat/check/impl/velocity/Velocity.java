@@ -28,8 +28,8 @@ public final class Velocity extends BaseCheck implements OffsetHandlerCheck {
         final TeleportUtil teleports = player.getTeleportUtil();
         return player.bestPossibility.getType() == VectorType.VELOCITY
                 && !player.isMovementExempted()
-                && player.gameType != GameType.CREATIVE
-                && player.gameType != GameType.SPECTATOR
+                && player.actorGameType.gameType != GameType.CREATIVE
+                && player.actorGameType.gameType != GameType.SPECTATOR
                 && player.getFlagTracker().has(EntityFlag.HAS_GRAVITY)
                 && !player.getFlagTracker().has(EntityFlag.NO_AI)
                 && !player.dead

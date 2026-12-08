@@ -392,7 +392,7 @@ public final class BoarPlayer extends PlayerData {
             this.fault("exempt permission check", e);
         }
 
-        return this.abilities.contains(Ability.MAY_FLY) || this.getFlagTracker().isFlying() || this.getFlagTracker().isWasFlying();
+        return this.abilities.abilities.contains(Ability.MAY_FLY) || this.getFlagTracker().isFlying() || this.getFlagTracker().isWasFlying();
     }
 
     public void fault(String place, Throwable cause) {

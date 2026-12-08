@@ -119,8 +119,8 @@ public final class CraftHandlerCrafting extends CraftHandlerBase {
     }
 
     private Craft handleCreative(final CraftCreativeAction creative) {
-        if (this.player.gameType != GameType.CREATIVE) {
-            return Craft.failed("CRAFT_CREATIVE: not in creative, gameType=" + this.player.gameType);
+        if (this.player.actorGameType.gameType != GameType.CREATIVE) {
+            return Craft.failed("CRAFT_CREATIVE: not in creative, gameType=" + this.player.actorGameType.gameType);
         }
         final ItemData item = this.inventory().getCreativeData().get(creative.getCreativeItemNetworkId());
         if (item == null) {

@@ -152,7 +152,7 @@ public class PlayerInventoryPackets {
                     + ", clickPos=" + packet.getClickPosition()
                     + ", itemInHand=" + ItemTransactionValidator.describe(packet.getItemInHand())
                     + ", actions=" + packet.getActions().size()
-                    + ", gameType=" + player.gameType;
+                    + ", gameType=" + player.actorGameType.gameType;
 
             if (context.mitigationsOff()) {
                 player.getCheckHolder().manuallyFail(Inventory.class, details);
@@ -205,7 +205,7 @@ public class PlayerInventoryPackets {
             Boar.debug(player.getSession().name() + ": item stack " + describeRequest(request)
                     + " | openContainer=" + (inventory.openContainer == null ? "none"
                             : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
-                    + ", gameType=" + player.gameType, Boar.DebugMessage.INFO);
+                    + ", gameType=" + player.actorGameType.gameType, Boar.DebugMessage.INFO);
         }
 
         // TODO: Reverse engineer the 1.26.30 client and compare against other server software(s) to make sure inventory handling is matching.
@@ -229,7 +229,7 @@ public class PlayerInventoryPackets {
         if (request == null || !packet.getInputData().contains(PlayerAuthInputData.PERFORM_ITEM_STACK_REQUEST)) {
             return;
         }
-        Boar.debug(player.getSession().name() + ": item stack " + describeRequest(request) + " in PlayerAuthInputPacket, gameType=" + player.gameType, Boar.DebugMessage.INFO);
+        Boar.debug(player.getSession().name() + ": item stack " + describeRequest(request) + " in PlayerAuthInputPacket, gameType=" + player.actorGameType.gameType, Boar.DebugMessage.INFO);
         player.compensatedInventory.inputRequest = request.getRequestId();
         if (!player.transactionValidator.handle(List.of(request))) {
             reportFailedRequests(player, context, 1);
@@ -250,7 +250,7 @@ public class PlayerInventoryPackets {
                 + " | requests=" + requests
                 + ", openContainer=" + (inventory.openContainer == null ? "none"
                         : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
-                + ", gameType=" + player.gameType;
+                + ", gameType=" + player.actorGameType.gameType;
 
         if (context.mitigationsOff()) {
             player.getCheckHolder().manuallyFail(Inventory.class, details);

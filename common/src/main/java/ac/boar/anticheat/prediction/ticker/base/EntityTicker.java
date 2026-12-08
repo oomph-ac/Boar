@@ -299,7 +299,7 @@ public class EntityTicker {
     }
 
     public final BounceGravityCorrection doSelfMove(Vec3 vec3) {
-        if (player.abilities.contains(Ability.NO_CLIP)) {
+        if (player.abilities.abilities.contains(Ability.NO_CLIP)) {
             player.getMovementTrace().log("move: noclip, no collision applied");
             player.setPos(player.position.add(vec3));
             return null;

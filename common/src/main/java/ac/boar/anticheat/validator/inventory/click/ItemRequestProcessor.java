@@ -77,7 +77,7 @@ public class ItemRequestProcessor {
             };
         }
 
-        if (player.gameType != GameType.CREATIVE) {
+        if (player.actorGameType.gameType != GameType.CREATIVE) {
             boolean hasCraft = false;
             boolean hasConsume = false;
             for (final ItemStackRequestAction action : request.getActions()) {
@@ -214,7 +214,7 @@ public class ItemRequestProcessor {
                 int count = transferAction.getCount();
                 // Source data is air, or count is invalid.
                 // Exempt this if player is grabbing from creative menu....
-                if (!(create && player.gameType == GameType.CREATIVE) && (sourceData.getData().isNull() || count <= 0 || count > sourceData.count())) {
+                if (!(create && player.actorGameType.gameType == GameType.CREATIVE) && (sourceData.getData().isNull() || count <= 0 || count > sourceData.count())) {
                     return fail(type + ": invalid count, requested=" + count
                             + ", available=" + sourceData.count()
                             + ", source=" + ItemTransactionValidator.describe(sourceData.getData())
@@ -301,7 +301,7 @@ public class ItemRequestProcessor {
                     if (createdOutput == null) {
                         return skip("DROP: the created output holds a result Boar does not know");
                     }
-                    if (player.gameType != GameType.CREATIVE && (dropAction.getCount() <= 0 || dropAction.getCount() > createdOutput.count())) {
+                    if (player.actorGameType.gameType != GameType.CREATIVE && (dropAction.getCount() <= 0 || dropAction.getCount() > createdOutput.count())) {
                         return fail("DROP: invalid count from the created output, requested=" + dropAction.getCount() + ", available=" + createdOutput.count()
                                 + ", item=" + ItemTransactionValidator.describe(createdOutput.getData()));
                     }

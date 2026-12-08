@@ -111,9 +111,9 @@ public final class MovementTrace {
                 + " stuckMul=" + this.player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier + " consecutivelyPenetrated=" + this.player.depenetration.consecutivelyPenetrated()
                 + " fallDistance=" + player.fallDistance);
         log("input: vec=" + player.input.moveVector() + " data=" + player.input.inputData()
-                + " inputMode=" + player.inputMode + " gameType=" + player.gameType);
+                + " inputMode=" + player.inputMode + " gameType=" + player.actorGameType.gameType);
         log("flags: " + player.getFlagTracker().cloneFlags() + " flying=" + player.getFlagTracker().isFlying()
-                + " wasFlying=" + player.getFlagTracker().isWasFlying() + " abilities=" + player.abilities);
+                + " wasFlying=" + player.getFlagTracker().isWasFlying() + " abilities=" + player.abilities.abilities);
         log("effects: " + this.effectsString() + " speedAttr=" + this.speedString());
         log("counters: glideBoost=" + player.movementEffects.glideBoostTicks + " swimAmount=" + player.swimAmount.swimAmount
                 + " sinceCrawl=" + player.ticksSinceCrawling + " sinceCanSlowdown=" + player.ticksSinceCanSlowdown

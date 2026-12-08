@@ -456,7 +456,7 @@ public final class ItemTransactionValidator {
                             }
 
                             player.compensatedWorld.updateBlock(position, layer, player.mappingInfo.airId());
-                            if (player.gameType != GameType.CREATIVE) {
+                            if (player.actorGameType.gameType != GameType.CREATIVE) {
                                 fillHeldBucket(inventory, heldItem, BoarItemStack.of(player.getSession(), itemRef, 1).toItemData(player.getSession()));
                             }
                         }
@@ -516,7 +516,7 @@ public final class ItemTransactionValidator {
                                 }
                             }
 
-                            if (player.gameType != GameType.CREATIVE) {
+                            if (player.actorGameType.gameType != GameType.CREATIVE) {
                                 if (heldItem.count() - 1 <= 0) {
                                     inventory.inventoryContainer.set(inventory.heldItemSlot, ItemCache.AIR);
                                 } else {
@@ -695,7 +695,7 @@ public final class ItemTransactionValidator {
         if (isEmpty(worn)) {
             return true;
         }
-        return !lockedInSlot(worn) && (player.gameType == GameType.CREATIVE || !CompensatedInventory.getEnchantments(worn).containsKey(Enchantment.BINDING_CURSE))
+        return !lockedInSlot(worn) && (player.actorGameType.gameType == GameType.CREATIVE || !CompensatedInventory.getEnchantments(worn).containsKey(Enchantment.BINDING_CURSE))
                 && (componentsIfWearable(item) == null || item.getCount() == 1);
     }
 
@@ -712,7 +712,7 @@ public final class ItemTransactionValidator {
         // The minecraft:wearable use puts one item into an empty slot and takes it from the hand only outside creative.
         if (componentsIfWearable(held) != null && isEmpty(worn)) {
             inventory.armorContainer.set(armorSlot, held.toBuilder().count(1).build());
-            if (player.gameType != GameType.CREATIVE) {
+            if (player.actorGameType.gameType != GameType.CREATIVE) {
                 inventory.inventoryContainer.set(inventory.heldItemSlot, held.getCount() > 1 ? held.toBuilder().count(held.getCount() - 1).build() : ItemData.AIR);
             }
             return;
@@ -812,7 +812,7 @@ public final class ItemTransactionValidator {
 
     // BucketItem::_useOn leaves a player in creative the full bucket.
     private void emptyHeldBucket(final CompensatedInventory inventory) {
-        if (player.gameType != GameType.CREATIVE) {
+        if (player.actorGameType.gameType != GameType.CREATIVE) {
             inventory.inventoryContainer.set(inventory.heldItemSlot, BoarItemStack.of(player.getSession(), Items.BUCKET, 1).toItemData(player.getSession()));
         }
     }

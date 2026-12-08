@@ -69,7 +69,7 @@ public final class Reach extends BaseCheck implements PacketCheck {
             return;
         }
 
-        if (player.gameType == GameType.CREATIVE || player.gameType == GameType.SPECTATOR) {
+        if (player.actorGameType.gameType == GameType.CREATIVE || player.actorGameType.gameType == GameType.SPECTATOR) {
             return;
         }
 

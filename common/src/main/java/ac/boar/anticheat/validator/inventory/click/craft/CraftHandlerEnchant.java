@@ -42,7 +42,7 @@ public final class CraftHandlerEnchant extends CraftHandlerBase {
         // EnchantingContainerManagerController::enchantResult takes as many lapis as the option's place in the list, outside creative.
         final ItemData lapis = this.uiItem(ContainerSlotType.ENCHANTING_MATERIAL);
         final boolean isLapis = this.is(lapis, Items.LAPIS_LAZULI) || UnknownItem.is(lapis);
-        if (this.player.gameType != GameType.CREATIVE && (!isLapis || lapis.getCount() < index + 1)) {
+        if (this.player.actorGameType.gameType != GameType.CREATIVE && (!isLapis || lapis.getCount() < index + 1)) {
             return Craft.failed("CRAFT_RECIPE: enchant option " + index + " with " + ItemTransactionValidator.describe(lapis));
         }
         if (UnknownItem.is(input)) {

@@ -166,7 +166,7 @@ public final class ItemStackRequestActionCraftHandler {
         if (claimed.size() != this.computed.size()) {
             return CraftCheck.failed("CRAFT_RESULTS: " + claimed.size() + " results, the craft makes " + this.computed.size());
         }
-        final boolean creative = this.player.gameType == GameType.CREATIVE;
+        final boolean creative = this.player.actorGameType.gameType == GameType.CREATIVE;
         for (int i = 0; i < claimed.size(); i++) {
             final CraftResult made = this.computed.get(i);
             final ItemData named = claimed.get(i);

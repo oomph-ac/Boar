@@ -127,6 +127,6 @@ public final class BlockUtil {
         }
 
         float destroyTime = state.block().destroyTime();
-        return destroyTime != -1 || player.gameType == GameType.CREATIVE;
+        return destroyTime != -1 || player.actorGameType.gameType == GameType.CREATIVE;
     }
 }

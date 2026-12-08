@@ -363,7 +363,7 @@ public class ServerDataPackets {
     }
 
     public static void applyGameType(final BoarPlayer player, final GameTypeAck ack) {
-        player.gameType = ack.gameType();
+        player.actorGameType.gameType = ack.gameType();
     }
 
     public static void applyUpdateAbilities(final BoarPlayer player, final UpdateAbilitiesAck ack) {
@@ -379,9 +379,9 @@ public class ServerDataPackets {
         for (final AbilityLayer layer : layers.values()) {
             for (final Ability ability : layer.getAbilitiesSet()) {
                 if (layer.getAbilityValues().contains(ability)) {
-                    player.abilities.add(ability);
+                    player.abilities.abilities.add(ability);
                 } else {
-                    player.abilities.remove(ability);
+                    player.abilities.abilities.remove(ability);
                 }
             }
             setsFlying |= layer.getAbilitiesSet().contains(Ability.FLYING);
@@ -389,7 +389,7 @@ public class ServerDataPackets {
         }
         // A packet that sets neither FLYING nor MAY_FLY leaves the flight as it is. A FLYING kept from an earlier packet does not make a player who has stopped flying fly again.
         if (setsFlying || setsMayFly) {
-            player.getFlagTracker().setFlying(setsFlying && player.abilities.contains(Ability.FLYING) || player.abilities.contains(Ability.MAY_FLY) && player.getFlagTracker().isFlying());
+            player.getFlagTracker().setFlying(setsFlying && player.abilities.abilities.contains(Ability.FLYING) || player.abilities.abilities.contains(Ability.MAY_FLY) && player.getFlagTracker().isFlying());
         }
     }
 

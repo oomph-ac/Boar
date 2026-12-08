@@ -150,7 +150,7 @@ public class PlayerItemInUse {
         }
 
         final String identifier = identifier(usedItem);
-        if (identifier != null && CONSUMABLE_IDENTIFIERS.contains(identifier) && !identifier.equals("shield") && !ALWAYS_EDIBLE.contains(identifier) && this.player.hunger >= 20 && this.player.gameType != GameType.CREATIVE) {
+        if (identifier != null && CONSUMABLE_IDENTIFIERS.contains(identifier) && !identifier.equals("shield") && !ALWAYS_EDIBLE.contains(identifier) && this.player.hunger >= 20 && this.player.actorGameType.gameType != GameType.CREATIVE) {
             return false;
         }
 
@@ -213,7 +213,7 @@ public class PlayerItemInUse {
 
     // A bow or a crossbow starts only with something to shoot, and Boar takes only an arrow or a firework rocket it knows as one.
     private boolean lacksAmmo(final ItemData usedItem, final Item item) {
-        if (!item.is(Items.BOW) && !item.is(Items.CROSSBOW) || this.player.gameType == GameType.CREATIVE || CompensatedInventory.getEnchantments(usedItem).containsKey(Enchantment.INFINITY)) {
+        if (!item.is(Items.BOW) && !item.is(Items.CROSSBOW) || this.player.actorGameType.gameType == GameType.CREATIVE || CompensatedInventory.getEnchantments(usedItem).containsKey(Enchantment.INFINITY)) {
             return false;
         }
         final CompensatedInventory inventory = this.player.compensatedInventory;
