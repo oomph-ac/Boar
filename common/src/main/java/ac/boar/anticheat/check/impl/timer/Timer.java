@@ -13,11 +13,12 @@ import ac.boar.api.anticheat.annotations.Experimental;
 public final class Timer extends BaseCheck implements PingBasedCheck {
 
     private static final long AVERAGE_DISTANCE = (long) 5e+7;
-    private static final long MAX_LOADING_SCREEN_SKIP_MS = 10_000L;
+    private static final long LOADING_SCREEN_CREDIT = (long) 1e+9;
 
     private long lastNS, balance;
     private long loseBalance;
     private boolean beforeAuthInput;
+    private int creditedLoadingScreens;
 
     public Timer(final BoarPlayer player) {
         super(player);
@@ -38,10 +39,14 @@ public final class Timer extends BaseCheck implements PingBasedCheck {
     }
 
     public boolean isInvalid() {
-        final boolean skipLoadingScreen = player.inLoadingScreen ? System.currentTimeMillis() - player.loadingScreenStartMs < MAX_LOADING_SCREEN_SKIP_MS : player.sinceLoadingScreen < 200;
-        if (this.lastNS == 0 || skipLoadingScreen) {
+        // The client does not tick faster than real time in a loading screen either: Timer::advanceTime (0x108c41c1c) takes at most 0.1 s of each frame and drops the rest.
+        // One credit when a loading screen starts, for inputs that reach Boar bunched; the next latency answer cuts it.
+        if (this.creditedLoadingScreens != player.loadingScreens) {
+            this.creditedLoadingScreens = player.loadingScreens;
+            this.balance = Math.min(this.balance, -LOADING_SCREEN_CREDIT);
+        }
+        if (this.lastNS == 0) {
             this.lastNS = System.nanoTime();
-            this.balance = 0;
             return false;
         }
 

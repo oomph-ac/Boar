@@ -79,7 +79,7 @@ public class ServerDataPackets {
         player.getTeleportUtil().reset(wirePosition);
         player.currentLoadingScreen = null;
         player.inLoadingScreen = true;
-        player.loadingScreenStartMs = System.currentTimeMillis();
+        player.loadingScreens++;
 
         start.setAuthoritativeMovementMode(AuthoritativeMovementMode.SERVER_WITH_REWIND);
         start.setRewindHistorySize(Boar.getConfig().rewindHistory());

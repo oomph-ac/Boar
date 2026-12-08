@@ -72,8 +72,9 @@ public class PlayerData {
 
     public Integer currentLoadingScreen = null;
     public boolean inLoadingScreen;
-    public long loadingScreenStartMs;
     public int sinceLoadingScreen;
+    // How many loading screens the client has started.
+    public int loadingScreens;
 
     public int pendingDimensionSwitches;
     // The next input is the first after the client answered a packet about the player whose step threw.

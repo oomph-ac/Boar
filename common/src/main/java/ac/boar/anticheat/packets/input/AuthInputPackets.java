@@ -644,7 +644,7 @@ public class AuthInputPackets extends TeleportHandler {
         if (player.compensatedWorld.getDimension() != ack.dimension()) {
             player.currentLoadingScreen = ack.loadingScreenId();
             player.inLoadingScreen = true;
-            player.loadingScreenStartMs = System.currentTimeMillis();
+            player.loadingScreens++;
         }
         player.compensatedWorld.clearChunks();
         player.compensatedWorld.setDimension(ack.dimension());
