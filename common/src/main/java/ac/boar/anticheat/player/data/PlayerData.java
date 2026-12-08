@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.ActorRotationComponent;
 import ac.boar.anticheat.entity.component.AttributesComponent;
 import ac.boar.anticheat.entity.component.AbilitiesComponent;
 import ac.boar.anticheat.entity.component.ActorGameTypeComponent;
@@ -102,14 +103,13 @@ public class PlayerData {
     public InputMode inputMode = InputMode.UNDEFINED;
 
     // Position, rotation, other.
-    public float yaw, pitch, prevYaw, prevPitch;
+    public final ActorRotationComponent actorRotation = this.entityContext.addComponent(ActorRotationComponent.TYPE, new ActorRotationComponent());
 
     public Vector2f interactRotation = Vector2f.ZERO, prevInteractRotation = Vector2f.ZERO;
 
     public Vec3 position = Vec3.ZERO, prevPosition = Vec3.ZERO;
     // Keep accepted packet origin Y separately since the feet conversion can lose float precision - yes, I tested that out
     public float nativeOriginY;
-    public Vector3f rotation = Vector3f.ZERO;
 
     // Sprinting, sneaking, swimming and other status.
     @Getter

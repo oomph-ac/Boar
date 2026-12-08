@@ -211,12 +211,10 @@ public class LegacyAuthInputPackets {
         // Stored after the input flags are handled, so that they see the claim of the last tick.
         final ClientClaim claim = claimOf(player, packet);
 
-        player.prevYaw = player.yaw;
-        player.prevPitch = player.pitch;
-        player.yaw = player.input.rotation().getY();
-        player.pitch = player.input.rotation().getX();
-
-        player.rotation = player.input.rotation();
+        player.actorRotation.prevYaw = player.actorRotation.yaw;
+        player.actorRotation.prevPitch = player.actorRotation.pitch;
+        player.actorRotation.yaw = player.input.rotation().getY();
+        player.actorRotation.pitch = player.input.rotation().getX();
 
         player.prevInteractRotation = player.interactRotation.clone();
         player.interactRotation = player.input.interactRotation().clone();

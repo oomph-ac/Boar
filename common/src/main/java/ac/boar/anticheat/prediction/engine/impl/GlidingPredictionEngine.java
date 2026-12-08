@@ -14,10 +14,10 @@ public class GlidingPredictionEngine extends PredictionEngine {
 
     @Override
     public Vec3 travel(Vec3 movement) {
-        final Vec3 lookAngle = MathUtil.getRotationVector(player.pitch, player.yaw);
+        final Vec3 lookAngle = MathUtil.getRotationVector(player.actorRotation.pitch, player.actorRotation.yaw);
 
         // Based off https://mcsrc.dev/1/26.1.2/net/minecraft/world/entity/LivingEntity#L2536
-        float leanAngle = player.pitch * MathUtil.DEGREE_TO_RAD;
+        float leanAngle = player.actorRotation.pitch * MathUtil.DEGREE_TO_RAD;
         float lookHorLength = lookAngle.horizontalLength();
         float moveHorLength = movement.horizontalLength();
 

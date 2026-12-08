@@ -69,7 +69,7 @@ public class TeleportUtil {
         final MovePlayerPacket packet = new MovePlayerPacket();
         packet.setRuntimeEntityId(player.runtimeEntityId);
         packet.setPosition(vec3.toVector3f());
-        packet.setRotation(player.rotation);
+        packet.setRotation(player.input.rotation());
         packet.setOnGround(false);
         packet.setMode(MovePlayerPacket.Mode.TELEPORT);
         packet.setTeleportationCause(MovePlayerPacket.TeleportationCause.BEHAVIOR);

@@ -99,7 +99,7 @@ public final class MovementTrace {
         log("tick=" + player.tick + " simFrame=" + player.simulationFrame);
         log("client: pos=" + player.claim.position() + " prevPos=" + player.prevClaim.position()
                 + " claimedDelta=" + player.claim.delta() + " analogMotion=" + player.claim.motion()
-                + " yaw=" + player.yaw + " pitch=" + player.pitch);
+                + " yaw=" + player.actorRotation.yaw + " pitch=" + player.actorRotation.pitch);
         log("server: pos=" + player.position + " prevPos=" + player.prevPosition
                 + " nativeOriginY=" + player.nativeOriginY + " claimedNativeOriginY=" + player.claim.nativeOriginY()
                 + " vel=" + player.velocity + " lastTickFinalVel=" + player.lastTickFinalVelocity

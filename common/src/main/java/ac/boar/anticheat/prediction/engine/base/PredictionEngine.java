@@ -25,7 +25,7 @@ public abstract class PredictionEngine {
     }
 
     protected final Vec3 moveRelative(Vec3 delta, float f) {
-        return delta.add(MathUtil.getInputVector(this.input, f, player.yaw));
+        return delta.add(MathUtil.getInputVector(this.input, f, player.actorRotation.yaw));
     }
 
     protected final Vec3 applyClimbingSpeed(final Vec3 motion) {

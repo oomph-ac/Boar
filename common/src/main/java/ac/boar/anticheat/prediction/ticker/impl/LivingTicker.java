@@ -44,8 +44,8 @@ public class LivingTicker extends EntityTicker {
 
             // SpinAttackSystem::_tickSpinAttackAction
             final int level = CompensatedInventory.getEnchantments(player.riptideItem).get(Enchantment.RIPTIDE);
-            final float yawIndex = player.rotation.getY() * MathUtil.DEGREE_TO_RAD * 10430.378F;
-            final float pitchIndex = player.rotation.getX() * MathUtil.DEGREE_TO_RAD * 10430.378F;
+            final float yawIndex = player.actorRotation.yaw * MathUtil.DEGREE_TO_RAD * 10430.378F;
+            final float pitchIndex = player.actorRotation.pitch * MathUtil.DEGREE_TO_RAD * 10430.378F;
             final float cosPitch = MathUtil.sin(pitchIndex + 16384.0F);
             final float x = -(MathUtil.sin(yawIndex) * cosPitch);
             final float sinPitch = MathUtil.sin(pitchIndex);

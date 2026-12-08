@@ -151,8 +151,8 @@ public class HorseTicker extends VehicleTicker {
             this.player.velocity = this.player.velocity.add(push);
             this.player.getMovementTrace().log("horse: liquid push " + push);
         }
-        this.travelYaw = HorseJumpPhysics.turn(this.vehicle.yaw, this.player.yaw);
-        this.travelPitch = MathUtil.wrapYaw(this.player.pitch * 0.5F);
+        this.travelYaw = HorseJumpPhysics.turn(this.vehicle.yaw, this.player.actorRotation.yaw);
+        this.travelPitch = MathUtil.wrapYaw(this.player.actorRotation.pitch * 0.5F);
         final HorseGround.State mountGround = cache.getHorseGround().state();
         if (mountAlternatives && mountGround != HorseGround.State.TRUE) {
             this.mountTrial = new MountTrial(mountGround, predictSimulation(cache, this.player.velocity, box, false, false));

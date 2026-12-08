@@ -112,7 +112,7 @@ public class PlayerTicker extends LivingTicker {
     private void swimControl() {
         final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
         if (player.getFlagTracker().has(EntityFlag.SWIMMING) && !jumping) { // SwimControlSystem::tick
-            float d = MathUtil.getRotationVector(player.pitch, player.yaw).y;
+            float d = MathUtil.getRotationVector(player.actorRotation.pitch, player.actorRotation.yaw).y;
 
             // Seems to be the case, on JE they check for fluid state 0.9 blocks up to prevent player from resurfacing when swimming
             // But on BE they seem to be setting the y motion to 0 instead (you can press space to swim up on JE but not on BE when near water surface)
