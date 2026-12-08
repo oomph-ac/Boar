@@ -44,7 +44,6 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemSt
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryActionData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventorySource;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.ItemUseTransaction;
-import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.LegacySetItemSlotData;
 import org.cloudburstmc.protocol.bedrock.packet.InventorySlotPacket;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
@@ -547,6 +546,9 @@ public final class ItemTransactionValidator {
                                     this.handleUseClick(packet.getItemInHand(), claimed.item());
                                 }
                             }
+                            if (UnknownItem.is(SD1)) {
+                                this.wearUnknown(packet.getItemInHand());
+                            }
                             return true;
                         }
 
@@ -564,11 +566,8 @@ public final class ItemTransactionValidator {
 
                         this.handleUseClick(SD1, item.item());
 
-                        // Container 6 is the armor.
-                        List<LegacySetItemSlotData> legacySlots = packet.getLegacySlots();
-                        if (packet.getActions().size() == 1 && !legacySlots.isEmpty() && legacySlots.get(0).getContainerId() == 6) {
-                            this.wear(SD1);
-                        }
+                        // The server wears the item whatever actions or legacy slots the click lists (ItemUseInventoryTransaction::handle).
+                        this.wear(SD1);
                     }
                 }
             }
@@ -683,7 +682,19 @@ public final class ItemTransactionValidator {
         return null;
     }
 
-    // HumanoidArmorItem::use and the minecraft:wearable use (0x109696764): a piece with Curse of Binding stays on outside creative, and an item locked in its slot does not move.
+    // HumanoidArmorItem::use and the minecraft:wearable use (0x109696764): whether a click with this item puts it on over this worn piece.
+    // A piece with Curse of Binding stays on outside creative, an item locked in its slot does not move, and the minecraft:wearable use swaps with a worn piece only a stack of 1.
+    private boolean wears(final ItemData item, final ItemData worn) {
+        if (lockedInSlot(item)) {
+            return false;
+        }
+        if (isEmpty(worn)) {
+            return true;
+        }
+        return !lockedInSlot(worn) && (player.gameType == GameType.CREATIVE || !CompensatedInventory.getEnchantments(worn).containsKey(Enchantment.BINDING_CURSE))
+                && (componentsIfWearable(item) == null || item.getCount() == 1);
+    }
+
     private void wear(final ItemData held) {
         final CompensatedInventory inventory = player.compensatedInventory;
         final int armorSlot = armorSlotOf(held);
@@ -691,26 +702,34 @@ public final class ItemTransactionValidator {
             return;
         }
         final ItemData worn = inventory.armorContainer.get(armorSlot).getData();
-        final boolean creative = player.gameType == GameType.CREATIVE;
-        if (lockedInSlot(held) || !isEmpty(worn) && (lockedInSlot(worn) || !creative && CompensatedInventory.getEnchantments(worn).containsKey(Enchantment.BINDING_CURSE))) {
+        if (!this.wears(held, worn)) {
             return;
         }
-        // The minecraft:wearable use puts one item into an empty slot and takes it from the hand only outside creative, and swaps with a worn piece only a stack of 1.
-        if (componentsIfWearable(held) != null) {
-            if (isEmpty(worn)) {
-                inventory.armorContainer.set(armorSlot, held.toBuilder().count(1).build());
-                if (!creative) {
-                    inventory.inventoryContainer.set(inventory.heldItemSlot, held.getCount() > 1 ? held.toBuilder().count(held.getCount() - 1).build() : ItemData.AIR);
-                }
-                return;
+        // The minecraft:wearable use puts one item into an empty slot and takes it from the hand only outside creative.
+        if (componentsIfWearable(held) != null && isEmpty(worn)) {
+            inventory.armorContainer.set(armorSlot, held.toBuilder().count(1).build());
+            if (player.gameType != GameType.CREATIVE) {
+                inventory.inventoryContainer.set(inventory.heldItemSlot, held.getCount() > 1 ? held.toBuilder().count(held.getCount() - 1).build() : ItemData.AIR);
             }
-            if (held.getCount() > 1) {
-                return;
-            }
+            return;
         }
         // HumanoidArmorItem::use swaps the whole stack.
         inventory.inventoryContainer.set(inventory.heldItemSlot, inventory.armorContainer.getBacking(armorSlot));
         inventory.armorContainer.set(armorSlot, held);
+    }
+
+    // The server wears the item Boar does not know if it is the armor the client claims, so Boar knows neither the piece worn nor the one left in the hand.
+    private void wearUnknown(final ItemData claimed) {
+        final CompensatedInventory inventory = player.compensatedInventory;
+        final int armorSlot = armorSlotOf(claimed);
+        if (armorSlot < 0) {
+            return;
+        }
+        if (!this.wears(claimed, inventory.armorContainer.get(armorSlot).getData())) {
+            return;
+        }
+        inventory.armorContainer.set(armorSlot, UnknownItem.of(1));
+        inventory.inventoryContainer.set(inventory.heldItemSlot, UnknownItem.of(inventory.inventoryContainer.get(inventory.heldItemSlot).getData().getCount()));
     }
 
     // ItemStackBase::getArmorSlot, whatever slot the transaction names: the slot of a minecraft:wearable component, else the kind a vanilla armor name ends in, or -1 for an item not worn by a click, as heads and pumpkins are not.
