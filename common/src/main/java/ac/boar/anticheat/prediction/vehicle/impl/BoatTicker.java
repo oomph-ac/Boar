@@ -11,7 +11,7 @@ import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
-import ac.boar.anticheat.prediction.PredictionState;
+import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.UncertainRunner;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -127,7 +127,7 @@ public class BoatTicker extends VehicleTicker {
         final UncertainRunner uncertain = new UncertainRunner(this.player);
         final var takeoverStart = firstControl ? uncertain.boatTakeoverStart(cache) : null;
         final Vec3 canonicalStart = this.player.stateVector.position.clone();
-        final BoatTickState startState = takeoverStart == null ? null : BoatTickState.capture(this.player, cache);
+        final BoatTickState startState = takeoverStart == null ? null : BoatTickState.extract(this.player, cache);
         this.simulate(cache);
         this.publishActor(cache, takeoverStart == null ? canonicalStart : this.takeover(cache, uncertain, takeoverStart, startState, canonicalStart));
         this.breakLilyPads();
@@ -157,7 +157,7 @@ public class BoatTicker extends VehicleTicker {
     private Vec3 takeover(final EntityCache cache, final UncertainRunner uncertain, final UncertainRunner.BoatTakeoverStart takeoverStart,
                           final BoatTickState startState, final Vec3 canonicalStart) {
         final float yawShift = uncertain.boatTakeoverYawShift(takeoverStart, this.vehicle.yaw);
-        final BoatTickState canonical = BoatTickState.capture(this.player, cache);
+        final BoatTickState canonical = BoatTickState.extract(this.player, cache);
         final List<Vector3i> canonicalLilyBreaks = this.lilyBreaks;
         boolean changed = false, keep = false;
         this.chosenStart = canonicalStart;
@@ -189,7 +189,7 @@ public class BoatTicker extends VehicleTicker {
             }
         } finally {
             if (changed && !keep) {
-                canonical.restore(this.player, cache);
+                canonical.unpack(this.player, cache);
                 this.lilyBreaks = canonicalLilyBreaks;
             }
         }
@@ -199,7 +199,7 @@ public class BoatTicker extends VehicleTicker {
     // One takeover run: the tick again from startState, with the start yaw turned by yawShift. When offset is not null, the boat is also moved by offset
     // and chosenStart is set to that start. Returns true when every collision read in the run was known.
     private boolean rerun(final EntityCache cache, final BoatTickState startState, final float yawShift, final Vec3 offset) {
-        startState.restore(this.player, cache);
+        startState.unpack(this.player, cache);
         this.vehicle.yaw = startState.yaw() + yawShift;
         if (offset != null) {
             this.vehicle.box = this.vehicle.box.offset(offset.x, offset.y, offset.z);
@@ -225,17 +225,17 @@ public class BoatTicker extends VehicleTicker {
     }
 
     // Box is immutable (all fields final), so the box is stored and restored without a copy.
-    private record BoatTickState(PredictionState playerState, Box box, float pitch, float yaw, float yawVelocity, boolean onGround, int paddleTick,
+    private record BoatTickState(MovementSnapshotComponent playerState, Box box, float pitch, float yaw, float yawVelocity, boolean onGround, int paddleTick,
                                  PaddleState first, PaddleState second, DepenetrationComponent depenetration, Vec3 slowdown) {
-        static BoatTickState capture(final BoarPlayer player, final EntityCache cache) {
+        static BoatTickState extract(final BoarPlayer player, final EntityCache cache) {
             final var vehicle = player.vehicleData;
-            return new BoatTickState(PredictionState.capture(player), vehicle.box, vehicle.pitch, vehicle.yaw, vehicle.yawVelocity, vehicle.onGround,
+            return new BoatTickState(MovementSnapshotComponent.extract(player), vehicle.box, vehicle.pitch, vehicle.yaw, vehicle.yawVelocity, vehicle.onGround,
                     vehicle.paddleTick, PaddleState.capture(vehicle.firstPaddle), PaddleState.capture(vehicle.secondPaddle),
                     cache.getDepenetration().copy(), vehicle.slowdown == null ? null : vehicle.slowdown.clone());
         }
 
-        void restore(final BoarPlayer player, final EntityCache cache) {
-            this.playerState.restore(player);
+        void unpack(final BoarPlayer player, final EntityCache cache) {
+            this.playerState.unpack(player);
             final var vehicle = player.vehicleData;
             vehicle.setActorBox(this.box, cache.getDimensions());
             vehicle.pitch = this.pitch;
@@ -245,7 +245,7 @@ public class BoatTicker extends VehicleTicker {
             vehicle.paddleTick = this.paddleTick;
             this.first.restore(vehicle.firstPaddle);
             this.second.restore(vehicle.secondPaddle);
-            cache.getDepenetration().restore(this.depenetration);
+            cache.getDepenetration().copyFrom(this.depenetration);
             vehicle.slowdown = this.slowdown == null ? null : this.slowdown.clone();
         }
     }

@@ -36,7 +36,7 @@ public final class CollisionRetry {
         }
     }
 
-    public static void attempt(final BoarPlayer player, final PredictionState start) {
+    public static void attempt(final BoarPlayer player, final MovementSnapshotComponent start) {
         final Config config = Boar.getConfig();
         final float maxOffset = config.retryMaxOffset();
         if (!config.retryEnabled() || maxOffset <= 0 || player.disableMitigations() || player.actorDataFlag.has(EntityFlag.GLIDING)) {
@@ -89,10 +89,10 @@ public final class CollisionRetry {
             return;
         }
 
-        final PredictionState first = PredictionState.capture(player);
+        final MovementSnapshotComponent first = MovementSnapshotComponent.extract(player);
         final Outcome firstOutcome = Outcome.of(player);
 
-        start.restore(player);
+        start.unpack(player);
         player.setPos(clientStart.clone(), false);
         // Also start from the client's X/Z velocity when it is close to Boar's, or the kept run drifts from the client again over the next ticks.
         // Y stays Boar's so the client's velocity can't add jump height.
@@ -136,7 +136,7 @@ public final class CollisionRetry {
             return;
         }
 
-        first.restore(player);
+        first.unpack(player);
         log(player, "failed reason=" + reason + " " + info);
         chat(player, "§cretry failed at sim tick " + player.simulationFrame + ": " + reason + " (miss " + retryOffset + ")");
     }

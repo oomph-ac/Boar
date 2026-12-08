@@ -1,5 +1,6 @@
 package ac.boar.anticheat.entity.component;
 
+import ac.boar.anticheat.entity.CopyableComponent;
 import ac.boar.anticheat.entity.TypeInfo;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
@@ -8,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // How far a move may push the entity out of blocks (entt::type_info<DepenetrationComponent> 104b4c2d0)
-public final class DepenetrationComponent {
+public final class DepenetrationComponent implements CopyableComponent<DepenetrationComponent> {
     public static final TypeInfo<DepenetrationComponent> TYPE = TypeInfo.of(DepenetrationComponent.class);
 
     private static final float PENETRATION_THRESHOLD = 1.0E-6F;
@@ -92,24 +93,25 @@ public final class DepenetrationComponent {
         this.oneWayBoxes.removeIf(box -> !box.intersects(actorBox));
     }
 
+    @Override
     public DepenetrationComponent copy() {
         final DepenetrationComponent copy = new DepenetrationComponent();
-        copy.restore(this);
+        copy.copyFrom(this);
         return copy;
     }
 
-    // Copy again on every restore, so retrying from one snapshot cannot change that snapshot.
-    public void restore(final DepenetrationComponent snapshot) {
-        if (snapshot == this) {
+    @Override
+    public void copyFrom(final DepenetrationComponent source) {
+        if (source == this) {
             return;
         }
-        this.flags = snapshot.flags;
-        this.intrinsic = snapshot.intrinsic.clone();
+        this.flags = source.flags;
+        this.intrinsic = source.intrinsic.clone();
         this.oneWayBoxes.clear();
-        for (final Box box : snapshot.oneWayBoxes) {
+        for (final Box box : source.oneWayBoxes) {
             this.oneWayBoxes.add(box.clone());
         }
-        this.lastPenetrationSum = snapshot.lastPenetrationSum;
+        this.lastPenetrationSum = source.lastPenetrationSum;
     }
 
     private static Vec3 maximum(final Vec3 a, final Vec3 b) {

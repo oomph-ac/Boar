@@ -45,7 +45,7 @@ public final class TypeInfo<T> {
         return this.index;
     }
 
-    long bit() {
+    public long bit() {
         return 1L << this.index;
     }
 

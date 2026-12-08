@@ -30,7 +30,7 @@ public final class BoatTopRetry {
     private BoatTopRetry() {
     }
 
-    public static void attempt(final BoarPlayer player, final PredictionState start) {
+    public static void attempt(final BoarPlayer player, final MovementSnapshotComponent start) {
         if (player.vehicleData != null || player.disableMitigations() || player.bestPossibility.getType() == VectorType.VELOCITY) {
             return;
         }
@@ -49,8 +49,8 @@ public final class BoatTopRetry {
         }
 
         final Box claimed = player.dimensions.getBoxAt(player.claim.position());
-        // A failed try puts this state back. Restoring clones it (PredictionState.restore), so one capture serves every boat.
-        PredictionState first = null;
+        // A failed try puts this state back. Unpacking copies it again (MovementSnapshotComponent.unpack), so one copy serves every boat.
+        MovementSnapshotComponent first = null;
         for (final EntityCache boat : world.getEntities().values()) {
             if (boat.getVehicleType() != VehicleType.BOAT) {
                 continue;
@@ -93,9 +93,9 @@ public final class BoatTopRetry {
             }
 
             if (first == null) {
-                first = PredictionState.capture(player);
+                first = MovementSnapshotComponent.extract(player);
             }
-            start.restore(player);
+            start.unpack(player);
             world.setCollisionShift(boat, shift);
             boolean keep = false;
             try {
@@ -114,7 +114,7 @@ public final class BoatTopRetry {
             if (keep) {
                 return;
             }
-            first.restore(player);
+            first.unpack(player);
         }
     }
 }

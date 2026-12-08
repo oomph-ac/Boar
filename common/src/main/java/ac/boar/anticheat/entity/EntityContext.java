@@ -64,7 +64,7 @@ public final class EntityContext {
         }
     }
 
-    long mask() {
+    public long mask() {
         this.components();
         return this.mask;
     }

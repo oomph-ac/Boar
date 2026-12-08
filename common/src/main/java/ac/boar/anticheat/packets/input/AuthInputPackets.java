@@ -17,7 +17,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
 import ac.boar.anticheat.prediction.PredictionRunner;
-import ac.boar.anticheat.prediction.PredictionState;
+import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.vehicle.VehiclePredictionRunner;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
@@ -266,7 +266,7 @@ public class AuthInputPackets extends TeleportHandler {
                 processExempted(player);
             } else {
                 player.getMovementTrace().log("path: prediction");
-                final PredictionState start = PredictionState.capture(player);
+                final MovementSnapshotComponent start = MovementSnapshotComponent.extract(player);
                 final PredictionRunner runner = new PredictionRunner(player);
                 runner.run();
                 CollisionRetry.attempt(player, start);
