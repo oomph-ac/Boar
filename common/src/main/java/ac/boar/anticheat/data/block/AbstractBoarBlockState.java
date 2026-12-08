@@ -161,15 +161,15 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
             return;
         }
 
-        final boolean xLargerThanThreshold = Math.abs(player.stuckSpeedMultiplier.x) >= 1.0E-7;
-        final boolean yLargerThanThreshold = Math.abs(player.stuckSpeedMultiplier.y) >= 1.0E-7;
-        final boolean zLargerThanThreshold = Math.abs(player.stuckSpeedMultiplier.z) >= 1.0E-7;
+        final boolean xLargerThanThreshold = Math.abs(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.x) >= 1.0E-7;
+        final boolean yLargerThanThreshold = Math.abs(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.y) >= 1.0E-7;
+        final boolean zLargerThanThreshold = Math.abs(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.z) >= 1.0E-7;
         if (xLargerThanThreshold || yLargerThanThreshold || zLargerThanThreshold) {
-            player.stuckSpeedMultiplier.x = Math.min(player.stuckSpeedMultiplier.x, movementMultiplier.x);
-            player.stuckSpeedMultiplier.y = Math.min(player.stuckSpeedMultiplier.y, movementMultiplier.y);
-            player.stuckSpeedMultiplier.z = Math.min(player.stuckSpeedMultiplier.z, movementMultiplier.z);
+            player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.x = Math.min(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.x, movementMultiplier.x);
+            player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.y = Math.min(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.y, movementMultiplier.y);
+            player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.z = Math.min(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.z, movementMultiplier.z);
         } else {
-            player.stuckSpeedMultiplier = movementMultiplier;
+            player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier = movementMultiplier;
         }
     }
 

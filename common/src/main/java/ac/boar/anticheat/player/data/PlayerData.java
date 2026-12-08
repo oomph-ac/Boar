@@ -1,7 +1,9 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.BlockMovementSlowdownMultiplierComponent;
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
-import ac.boar.anticheat.collision.DepenetrationState;
+import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.EntityDimensions;
@@ -210,16 +212,14 @@ public class PlayerData {
     public Vec3 beforeCollision = Vec3.ZERO, afterCollision = Vec3.ZERO;
     public boolean edgeBackedOffX, edgeBackedOffZ;
 
-    public boolean onGround;
-
-    public Vec3 stuckSpeedMultiplier = Vec3.ZERO;
+    public final BlockMovementSlowdownMultiplierComponent blockMovementSlowdownMultiplier = this.entityContext.addComponent(BlockMovementSlowdownMultiplierComponent.TYPE, new BlockMovementSlowdownMultiplierComponent());
 
     public float fallDistance = 0;
 
     public boolean touchingWater;
     public Fluid selectedFluid = Fluid.EMPTY;
-    public boolean horizontalCollision, verticalCollision;
-    public final DepenetrationState depenetrationState = new DepenetrationState(new Vec3(.01F, .01F, .01F));
+    public final DepenetrationComponent depenetration = this.entityContext.addComponent(DepenetrationComponent.TYPE, new DepenetrationComponent(new Vec3(.01F, .01F, .01F)));
+    private final HorizontalCollisionFlagComponent horizontalCollisionFlag = new HorizontalCollisionFlagComponent();
 
     public final Map<Fluid, Float> fluidHeight = new HashMap<>();
     public float getFluidHeight(Fluid tagKey) {
@@ -312,13 +312,26 @@ public class PlayerData {
 
     public void setDimensions(final EntityDimensions dimensions) {
         if (this.dimensions.width() != dimensions.width() || this.dimensions.height() != dimensions.height()) {
-            this.depenetrationState.onSizeChanged();
+            this.depenetration.onSizeChanged();
         }
         this.dimensions = dimensions;
     }
 
     public final void setBoundingBox(Vec3 vec3) {
         this.boundingBox = this.dimensions.getBoxAt(vec3.x, vec3.y, vec3.z);
+    }
+
+    // Sets x and z, and removes the component when neither holds, as FinalizeMoveSystemImpl::tickFinalizeMoveSystem (1051a3204) does.
+    public final void setHorizontalCollision(final boolean x, final boolean z) {
+        if (!x && !z) {
+            this.entityContext.removeComponent(HorizontalCollisionFlagComponent.TYPE);
+            return;
+        }
+        if (!this.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
+            this.entityContext.addComponent(HorizontalCollisionFlagComponent.TYPE, this.horizontalCollisionFlag);
+        }
+        this.horizontalCollisionFlag.x = x;
+        this.horizontalCollisionFlag.z = z;
     }
 
     public int fromRawBlockId(int id) {

@@ -1,6 +1,9 @@
 package ac.boar.anticheat.prediction;
 
-import ac.boar.anticheat.collision.DepenetrationState;
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.input.PredictionData;
@@ -28,8 +31,8 @@ public final class PredictionState {
     private final Vec3 beforeCollision, afterCollision;
     private final boolean edgeBackedOffX, edgeBackedOffZ;
 
-    private final boolean onGround, horizontalCollision, verticalCollision;
-    private final DepenetrationState depenetrationState;
+    private final boolean onGround, horizontalCollisionX, horizontalCollisionZ, verticalCollision;
+    private final DepenetrationComponent depenetration;
     private final Vec3 stuckSpeedMultiplier;
 
     private final boolean touchingWater, headInWater;
@@ -66,11 +69,13 @@ public final class PredictionState {
         this.edgeBackedOffX = player.edgeBackedOffX;
         this.edgeBackedOffZ = player.edgeBackedOffZ;
 
-        this.onGround = player.onGround;
-        this.horizontalCollision = player.horizontalCollision;
-        this.verticalCollision = player.verticalCollision;
-        this.depenetrationState = player.depenetrationState.copy();
-        this.stuckSpeedMultiplier = player.stuckSpeedMultiplier.clone();
+        this.onGround = player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
+        final HorizontalCollisionFlagComponent horizontalCollision = player.entityContext.tryGetComponent(HorizontalCollisionFlagComponent.TYPE);
+        this.horizontalCollisionX = horizontalCollision != null && horizontalCollision.x;
+        this.horizontalCollisionZ = horizontalCollision != null && horizontalCollision.z;
+        this.verticalCollision = player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE);
+        this.depenetration = player.depenetration.copy();
+        this.stuckSpeedMultiplier = player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.clone();
 
         this.touchingWater = player.touchingWater;
         this.headInWater = player.headInWater;
@@ -119,11 +124,11 @@ public final class PredictionState {
         player.edgeBackedOffX = this.edgeBackedOffX;
         player.edgeBackedOffZ = this.edgeBackedOffZ;
 
-        player.onGround = this.onGround;
-        player.horizontalCollision = this.horizontalCollision;
-        player.verticalCollision = this.verticalCollision;
-        player.depenetrationState.restore(this.depenetrationState);
-        player.stuckSpeedMultiplier = this.stuckSpeedMultiplier.clone();
+        player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, this.onGround);
+        player.setHorizontalCollision(this.horizontalCollisionX, this.horizontalCollisionZ);
+        player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, this.verticalCollision);
+        player.depenetration.restore(this.depenetration);
+        player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier = this.stuckSpeedMultiplier.clone();
 
         player.touchingWater = this.touchingWater;
         player.headInWater = this.headInWater;

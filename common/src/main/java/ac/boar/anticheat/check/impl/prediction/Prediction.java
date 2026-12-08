@@ -1,5 +1,7 @@
 package ac.boar.anticheat.check.impl.prediction;
 
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.check.api.BaseCheck;
 import ac.boar.anticheat.check.api.Check;
@@ -69,7 +71,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
                 + " type=" + player.bestPossibility.getType()
                 + " predictedPos=" + player.position + " actualPos=" + player.claim.position()
                 + " predictedDelta=" + player.velocity + " actualDelta=" + player.claim.delta()
-                + " serverCollision=(h=" + player.horizontalCollision + ",v=" + player.verticalCollision + ")"
+                + " serverCollision=(h=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) + ",v=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + ")"
                 + " claimedCollision=(h=" + claimedHorizontal + ",v=" + claimedVertical + ")";
         player.getTeleportUtil().correct();
         this.flag(posDiff, failureInfo);

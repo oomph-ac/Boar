@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.types.StaticSeatAck;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -202,7 +203,7 @@ public final class StaticSeatTracker {
                     player.horseJumpInput.invalidate();
                 }
                 player.vehicleData = null;
-                player.staticSeat = new StaticSeatData(actor, player.onGround);
+                player.staticSeat = new StaticSeatData(actor, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
             }
             case UNLINK -> {
                 actor.linked = false;

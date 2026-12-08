@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player;
 
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.Acknowledgment;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
@@ -616,7 +617,7 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public float getFrictionInfluencedSpeed(float slipperiness) {
-        if (this.onGround) {
+        if (this.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
             // GroundTravelTypeSystem::calcMoveRelativeSpeed - soul sand (without Soul Speed) only raises the friction used here, not the friction that slows velocity down at the end of the tick.
             float friction = slipperiness;
             if (this.compensatedWorld.getBlockState(this.getBlockPosBelowThatAffectsMyMovement(), 0).is(Blocks.SOUL_SAND) &&
@@ -672,7 +673,7 @@ public final class BoarPlayer extends PlayerData {
                 return canJumpInWater ? new Vec3(vec3.x, 0, vec3.z) : vec3; // MobJumpSystem::doMobJumpSystem
             }
             vec3 = vec3.add(0, 0.04F, 0);
-        } else if (this.onGround && this.input.has(PlayerAuthInputData.START_JUMPING)) {
+        } else if (this.entityContext.hasComponent(OnGroundFlagComponent.TYPE) && this.input.has(PlayerAuthInputData.START_JUMPING)) {
             vec3 = this.jumpFromGround(vec3);
         }
 

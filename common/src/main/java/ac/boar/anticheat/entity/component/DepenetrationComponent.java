@@ -1,12 +1,15 @@
-package ac.boar.anticheat.collision;
+package ac.boar.anticheat.entity.component;
 
+import ac.boar.anticheat.entity.TypeInfo;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public final class DepenetrationState {
+// How far a move may push the entity out of blocks (entt::type_info<DepenetrationComponent> 104b4c2d0)
+public final class DepenetrationComponent {
+    public static final TypeInfo<DepenetrationComponent> TYPE = TypeInfo.of(DepenetrationComponent.class);
 
     private static final float PENETRATION_THRESHOLD = 1.0E-6F;
 
@@ -23,11 +26,11 @@ public final class DepenetrationState {
     private final List<Box> oneWayBoxes = new ArrayList<>();
     private float lastPenetrationSum;
 
-    public DepenetrationState() {
+    public DepenetrationComponent() {
         this(new Vec3(0, 0, 0));
     }
 
-    public DepenetrationState(final Vec3 intrinsic) {
+    public DepenetrationComponent(final Vec3 intrinsic) {
         this.intrinsic = intrinsic.clone();
     }
 
@@ -89,14 +92,14 @@ public final class DepenetrationState {
         this.oneWayBoxes.removeIf(box -> !box.intersects(actorBox));
     }
 
-    public DepenetrationState copy() {
-        final DepenetrationState copy = new DepenetrationState();
+    public DepenetrationComponent copy() {
+        final DepenetrationComponent copy = new DepenetrationComponent();
         copy.restore(this);
         return copy;
     }
 
     // Copy again on every restore, so retrying from one snapshot cannot change that snapshot.
-    public void restore(final DepenetrationState snapshot) {
+    public void restore(final DepenetrationComponent snapshot) {
         if (snapshot == this) {
             return;
         }

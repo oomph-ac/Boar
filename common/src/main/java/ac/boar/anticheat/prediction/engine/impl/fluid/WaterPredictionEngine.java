@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction.engine.impl.fluid;
 
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.enchantment.Enchantment;
@@ -63,7 +64,7 @@ public class WaterPredictionEngine extends PredictionEngine {
 
     // ref WaterTravelSystem::doTickWaterTravelSystem and MobMovementDrag::tickApplyWaterDrag
     private float effectiveStrideLevel() {
-        return player.onGround ? this.strideLevel : this.strideLevel * 0.5F;
+        return player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) ? this.strideLevel : this.strideLevel * 0.5F;
     }
 
     private Vec3 getFluidFallingAdjustedMovement(float gravity, Vec3 motion, BounceGravityCorrection correction) {

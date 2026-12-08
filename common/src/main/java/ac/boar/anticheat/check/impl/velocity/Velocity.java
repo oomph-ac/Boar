@@ -1,5 +1,6 @@
 package ac.boar.anticheat.check.impl.velocity;
 
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.check.api.BaseCheck;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -38,7 +39,7 @@ public final class Velocity extends BaseCheck implements OffsetHandlerCheck {
                 && !player.insideUnloadedChunk
                 && player.pendingDimensionSwitches == 0
                 && !player.thisTickSpinAttack && !player.dirtyRiptide
-                && !player.depenetrationState.penetratedLastMove()
+                && !player.depenetration.penetratedLastMove()
                 && !teleports.isTeleporting() && !teleports.correctedWithin(2)
                 && !teleports.hasPendingCorrection() && !teleports.isCorrectionCooldown();
     }
@@ -72,7 +73,7 @@ public final class Velocity extends BaseCheck implements OffsetHandlerCheck {
     }
 
     private void checkHorizontal(Vec3 took, Vec3 predicted) {
-        if (player.horizontalCollision) {
+        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
             return;
         }
 

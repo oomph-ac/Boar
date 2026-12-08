@@ -1,5 +1,7 @@
 package ac.boar.anticheat.prediction;
 
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.check.impl.prediction.Prediction;
 import ac.boar.anticheat.config.Config;
@@ -26,7 +28,7 @@ public final class CollisionRetry {
             final boolean collidedX = Math.abs(asked.x - moved.x) >= COLLISION_EPSILON;
             final boolean collidedZ = Math.abs(asked.z - moved.z) >= COLLISION_EPSILON;
             final boolean steppedUp = moved.y > Math.max(asked.y, 0.0F) + COLLISION_EPSILON;
-            return new Outcome(collidedX, collidedZ, player.verticalCollision, player.onGround, steppedUp, player.edgeBackedOffX, player.edgeBackedOffZ);
+            return new Outcome(collidedX, collidedZ, player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE), player.entityContext.hasComponent(OnGroundFlagComponent.TYPE), steppedUp, player.edgeBackedOffX, player.edgeBackedOffZ);
         }
 
         boolean horizontal() {

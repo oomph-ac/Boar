@@ -1,5 +1,7 @@
 package ac.boar.anticheat.prediction.ticker.impl;
 
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.collision.util.CuboidBlockIterator;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
@@ -58,7 +60,7 @@ public class LivingTicker extends EntityTicker {
             final float strength = ((float) level + 1.0F) * 0.25F * 3.0F;
             float pushY = strength * dirY;
             // No 1.2 block lift like Java. On the ground the client only changes the Y push.
-            if (player.onGround) {
+            if (player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
                 if (player.touchingWater && !player.headInWater) {
                     pushY = (pushY / 0.8F) * 0.98F;
                 } else {
@@ -67,7 +69,7 @@ public class LivingTicker extends EntityTicker {
             }
 
             player.velocity = player.velocity.add(strength * dirX, pushY, strength * dirZ);
-            player.getMovementTrace().log("riptide: vel=" + player.velocity + " onGround=" + player.onGround);
+            player.getMovementTrace().log("riptide: vel=" + player.velocity + " onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
             player.autoSpinAttackTicks = 20;
 
             player.thisTickSpinAttack = true;
@@ -86,7 +88,7 @@ public class LivingTicker extends EntityTicker {
         final Vec3 input = this.applyInput(player.input.moveVector());
 
         // Stop invalid grounded gliding before the jump and travel calculations use it.
-        final boolean stoppedGroundedGlide = player.getFlagTracker().has(EntityFlag.GLIDING) && player.onGround;
+        final boolean stoppedGroundedGlide = player.getFlagTracker().has(EntityFlag.GLIDING) && player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
         if (stoppedGroundedGlide) {
             player.getMovementTrace().log("glide: stopped, player is on ground");
             player.getFlagTracker().set(EntityFlag.GLIDING, false);
@@ -104,7 +106,7 @@ public class LivingTicker extends EntityTicker {
             player.velocity = player.jump(player.velocity);
             if (beforeJump.x != player.velocity.x || beforeJump.y != player.velocity.y || beforeJump.z != player.velocity.z) {
                 player.getMovementTrace().log("jump: " + beforeJump + " -> " + player.velocity
-                        + " (onGround=" + player.onGround + " jumpPower=" + player.getJumpPower() + ")");
+                        + " (onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) + " jumpPower=" + player.getJumpPower() + ")");
             }
         }
 
@@ -134,7 +136,7 @@ public class LivingTicker extends EntityTicker {
 
         Box oldBox = player.boundingBox.clone();
 
-        this.player.depenetrationState.removeSeparatedOneWayBoxes(oldBox);
+        this.player.depenetration.removeSeparatedOneWayBoxes(oldBox);
         this.travelRidden(input);
         this.applyEffectsFromBlocks();
 
@@ -186,7 +188,7 @@ public class LivingTicker extends EntityTicker {
                 // player.velocity = player.velocity.multiply(-0.2F);
                 break;
             }
-        } else if (player.horizontalCollision) {
+        } else if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
             player.stopRiptide();
         }
 
@@ -258,7 +260,7 @@ public class LivingTicker extends EntityTicker {
         player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velAfterFinalize=" + player.velocity);
 
         Vec3 vec33 = player.velocity;
-        if (player.horizontalCollision && player.doesNotCollide(vec33.x, vec33.y + 0.6f - player.position.y + d, vec33.z)) {
+        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.doesNotCollide(vec33.x, vec33.y + 0.6f - player.position.y + d, vec33.z)) {
             player.getMovementTrace().log("fluid: edge hop, y velocity set to 0.3");
             player.velocity.y = 0.3F;
         }

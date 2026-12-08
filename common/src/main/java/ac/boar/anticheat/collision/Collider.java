@@ -1,5 +1,7 @@
 package ac.boar.anticheat.collision;
 
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
+import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -25,7 +27,7 @@ public class Collider {
 
     public static Vec3 maybeBackOffFromEdge(final BoarPlayer player, final Vec3 movement) {
         // yes, vanilla does use SNEAK_DOWN here - refer to SneakMovementSystem::tickSneakMovementSystem and SendPlayerInputPacketSystem::fillInputPacket
-        if (!player.onGround || !player.input.has(PlayerAuthInputData.SNEAK_DOWN)) {
+        if (!player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || !player.input.has(PlayerAuthInputData.SNEAK_DOWN)) {
             return movement;
         }
 
@@ -52,28 +54,26 @@ public class Collider {
     }
 
     // The player's move: the player box, auto-step at PlayerData.STEP_HEIGHT, and the client step test (clientAcceptsAutoStep).
-    public static MoveResult collideMove(final BoarPlayer player, final Vec3 requestedMovement, final DepenetrationState state,
+    public static MoveResult collideMove(final BoarPlayer player, final Vec3 requestedMovement, final DepenetrationComponent state,
                                          final boolean pushTowardsClosestSpaceFlag) {
-        return collideBox(player, player.boundingBox, requestedMovement, PlayerData.STEP_HEIGHT, player.onGround, state, pushTowardsClosestSpaceFlag, true);
+        return collideBox(player, player.boundingBox, requestedMovement, PlayerData.STEP_HEIGHT, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE), state, pushTowardsClosestSpaceFlag, true);
     }
 
-    // Moves any box without a DepenetrationState: no push-out limit and no state change (unlimitedContext).
-    // Auto-step runs when stepHeight is above zero. Used for the horse (HorseTicker).
+    // Moves any box with no push-out limit and no change to a DepenetrationComponent. Auto-step runs when stepHeight is above zero.
     public static MoveResult collideBox(final BoarPlayer player, final Box box, final Vec3 requestedMovement, final float stepHeight, final boolean onGround) {
         return collideBox(player, box, requestedMovement, stepHeight, onGround, null, false, false);
     }
 
-    // Moves an actor box with its own DepenetrationState, like collideMove: the push-out limit comes from that state and from nearby actors,
-    // and the move updates the state. No auto-step. Used for the boat (BoatTicker).
-    public static MoveResult collideActorBox(final BoarPlayer player, final Box box, final Vec3 requestedMovement, final DepenetrationState state,
+    // Moves an actor box with its own DepenetrationComponent, like collideMove, but with no auto-step.
+    public static MoveResult collideActorBox(final BoarPlayer player, final Box box, final Vec3 requestedMovement, final DepenetrationComponent state,
                                              final boolean pushTowardsClosestSpaceFlag) {
         return collideBox(player, box, requestedMovement, 0, false, state, pushTowardsClosestSpaceFlag, false);
     }
 
-    // state: the mover's DepenetrationState, or null for no push-out limit.
+    // state: the mover's DepenetrationComponent, or null for no push-out limit.
     // clientStepTest: an auto-step is also kept only when clientAcceptsAutoStep passes. Only the player's move (collideMove) uses it.
     private static MoveResult collideBox(final BoarPlayer player, final Box box, final Vec3 requestedMovement, final float stepHeight, final boolean onGround,
-                                         final DepenetrationState state, final boolean pushTowardsClosestSpaceFlag, final boolean clientStepTest) {
+                                         final DepenetrationComponent state, final boolean pushTowardsClosestSpaceFlag, final boolean clientStepTest) {
         final CollisionContext context = state == null ? unlimitedContext() : movementContext(player, box, state);
         final Vec3 movement = MovementCollision.clampMovement(requestedMovement);
         final Box volume = MovementCollision.collectionVolume(box, movement, stepHeight);
@@ -169,13 +169,12 @@ public class Collider {
         return result.penetration <= component(context.allowed, result.depenetratingAxis) ? result.depenetratingVelocity : result.clippedVelocity;
     }
 
-    private static CollisionContext movementContext(final BoarPlayer player, final Box box, final DepenetrationState state) {
+    private static CollisionContext movementContext(final BoarPlayer player, final Box box, final DepenetrationComponent state) {
         final Vec3 nearby = player.compensatedWorld.nearbyDepenetrationMagnitude(box);
         return new CollisionContext(state.maxPushOut(nearby));
     }
 
-    // For callers without a DepenetrationState: the public collideBox (HorseTicker's ground probe and horse move).
-    // No push-out limit: a box inside a block is always pushed out. No depenetration state changes.
+    // No push-out limit: a box inside a block is always pushed out.
     private static CollisionContext unlimitedContext() {
         final float allowance = Float.POSITIVE_INFINITY;
         return new CollisionContext(new Vec3(allowance, allowance, allowance));

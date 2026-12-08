@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction.vehicle.impl;
 
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -31,8 +32,8 @@ public class FollowVehicleTicker extends VehicleTicker {
             cache = this.vehicle.matchesMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
         }
         this.player.velocity = Vec3.ZERO.clone();
-        this.player.horizontalCollision = false;
-        this.player.verticalCollision = false;
+        this.player.setHorizontalCollision(false, false);
+        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);
 
         if (cache == null || cache.getCurrent() == null) {
             this.vehicle.needsVehicleRestart = true;

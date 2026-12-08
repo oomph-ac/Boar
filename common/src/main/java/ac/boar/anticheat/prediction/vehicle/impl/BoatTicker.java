@@ -1,8 +1,9 @@
 package ac.boar.anticheat.prediction.vehicle.impl;
 
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.Collider;
-import ac.boar.anticheat.collision.DepenetrationState;
+import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.collision.OneWayCollision;
 import ac.boar.anticheat.compensated.cache.entity.BoatBuoyancy;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
@@ -225,12 +226,12 @@ public class BoatTicker extends VehicleTicker {
 
     // Box is immutable (all fields final), so the box is stored and restored without a copy.
     private record BoatTickState(PredictionState playerState, Box box, float pitch, float yaw, float yawVelocity, boolean onGround, int paddleTick,
-                                 PaddleState first, PaddleState second, DepenetrationState depenetration, Vec3 slowdown) {
+                                 PaddleState first, PaddleState second, DepenetrationComponent depenetration, Vec3 slowdown) {
         static BoatTickState capture(final BoarPlayer player, final EntityCache cache) {
             final var vehicle = player.vehicleData;
             return new BoatTickState(PredictionState.capture(player), vehicle.box, vehicle.pitch, vehicle.yaw, vehicle.yawVelocity, vehicle.onGround,
                     vehicle.paddleTick, PaddleState.capture(vehicle.firstPaddle), PaddleState.capture(vehicle.secondPaddle),
-                    cache.getDepenetrationState().copy(), vehicle.slowdown == null ? null : vehicle.slowdown.clone());
+                    cache.getDepenetration().copy(), vehicle.slowdown == null ? null : vehicle.slowdown.clone());
         }
 
         void restore(final BoarPlayer player, final EntityCache cache) {
@@ -244,7 +245,7 @@ public class BoatTicker extends VehicleTicker {
             vehicle.paddleTick = this.paddleTick;
             this.first.restore(vehicle.firstPaddle);
             this.second.restore(vehicle.secondPaddle);
-            cache.getDepenetrationState().restore(this.depenetration);
+            cache.getDepenetration().restore(this.depenetration);
             vehicle.slowdown = this.slowdown == null ? null : this.slowdown.clone();
         }
     }
@@ -269,15 +270,15 @@ public class BoatTicker extends VehicleTicker {
         this.vehicle.slowdown = null;
         final var before = seed.before();
         this.vehicle.firstControlRenderPose = new VehicleData.BoatRenderPose(new Vec3(before.x(), before.y() - cache.getYOffset(), before.z()), before.yaw());
-        this.player.horizontalCollision = false;
-        this.player.verticalCollision = false;
+        this.player.setHorizontalCollision(false, false);
+        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);
         final var startHistory = cache.getFollowerHistory();
         final String envelopeControl = startHistory == null || startHistory.envelopeControlSet() == null
                 ? "none"
                 : "trusted=" + startHistory.envelopeControlTrusted() + " " + startHistory.envelopeControlSet();
         final String startLine = "boat: first control start pose position=" + this.player.position + " velocity=" + this.player.velocity
                 + " pitch=" + this.vehicle.pitch + " yaw=" + this.vehicle.yaw + " angularVelocity=" + this.vehicle.yawVelocity + " box=" + this.vehicle.box
-                + " dpFlags=" + cache.getDepenetrationState().flags() + " before=(" + before.x() + "," + before.y() + "," + before.z() + ")"
+                + " dpFlags=" + cache.getDepenetration().flags() + " before=(" + before.x() + "," + before.y() + "," + before.z() + ")"
                 + " envControl{" + envelopeControl + "}";
         this.player.getMovementTrace().log(startLine);
         if (Boar.getConfig().debugMode()) {
@@ -368,8 +369,8 @@ public class BoatTicker extends VehicleTicker {
             this.player.getMovementTrace().log("boat: block slowdown " + slowdown + " applied, velocity zeroed");
         }
         final boolean pushTowardsClosestSpace = cache.hasFlag(EntityFlag.PUSH_TOWARDS_CLOSEST_SPACE);
-        cache.getDepenetrationState().removeSeparatedOneWayBoxes(box);
-        final Collider.MoveResult result = Collider.collideActorBox(this.player, box, movement, cache.getDepenetrationState(), pushTowardsClosestSpace);
+        cache.getDepenetration().removeSeparatedOneWayBoxes(box);
+        final Collider.MoveResult result = Collider.collideActorBox(this.player, box, movement, cache.getDepenetration(), pushTowardsClosestSpace);
         final Vec3 moved = result.clippedMovement();
 
         final Vec3 stopped = VehicleTicker.stopOnCollision(this.player, movement, moved, vx, vy, vz);
@@ -380,7 +381,7 @@ public class BoatTicker extends VehicleTicker {
 
         this.vehicle.box = result.finalBox();
         this.player.setPos(VehicleData.boxPosition(this.vehicle.box));
-        OneWayCollision.collectInsideActor(this.player, cache.getDepenetrationState(), this.vehicle.box);
+        OneWayCollision.collectInsideActor(this.player, cache.getDepenetration(), this.vehicle.box);
 
         // Blocks the boat is inside act before gravity (see insideBlocks). Gravity comes before the float step.
         // Buoyancy (floating) checks use the new native origin, after the move.

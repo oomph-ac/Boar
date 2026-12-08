@@ -1,5 +1,7 @@
 package ac.boar.anticheat.prediction.engine.impl;
 
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -22,7 +24,7 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
     @Override
     public Vec3 travel(Vec3 vec3) {
         Vector3i blockPos = player.getBlockPosBelowThatAffectsMyMovement();
-        this.prevSlipperiness = player.onGround ? player.compensatedWorld.getBlockState(blockPos, 0).getFriction() : 1.0f;
+        this.prevSlipperiness = player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) ? player.compensatedWorld.getBlockState(blockPos, 0).getFriction() : 1.0f;
         return this.halfRelativeMovementCalculate(vec3, this.prevSlipperiness);
     }
 
@@ -33,7 +35,7 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
 
     @Override
     public void finalizeMovement(final BounceGravityCorrection correction) {
-        if (!player.scaffoldDescend || player.onGround) {
+        if (!player.scaffoldDescend || player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
             final StatusEffect effect = player.getEffect(Effect.LEVITATION);
             if (effect != null) {
                 player.velocity.y += (0.05f * (effect.getAmplifier() + 1) - player.velocity.y) * 0.2f;
@@ -45,7 +47,7 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
         player.velocity.y *= 0.98F;
 
         // Seems to be the case here!
-        if (player.horizontalCollision && (player.onClimbable() || player.getInBlockState().is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player))) {
+        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && (player.onClimbable() || player.getInBlockState().is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player))) {
             player.velocity.y = 0.2F;
         }
 
@@ -58,7 +60,7 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
         player.getMovementTrace().log("air/ground: slipperiness=" + f + " speed=" + speed);
 
         vec3 = this.moveRelative(vec3, speed);
-        final boolean collidedOrJumping = player.horizontalCollision || player.input.has(PlayerAuthInputData.JUMPING);
+        final boolean collidedOrJumping = player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) || player.input.has(PlayerAuthInputData.JUMPING);
         if (collidedOrJumping && (player.onClimbable() || player.getInBlockState().is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player))) {
             player.getMovementTrace().log("air/ground: climbable/powder snow ascent");
             vec3.y = 0.2F; // kb is overriden, see MobMovementClimb::tickAutoClimbingMob

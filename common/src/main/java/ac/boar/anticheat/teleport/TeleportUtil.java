@@ -1,5 +1,6 @@
 package ac.boar.anticheat.teleport;
 
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.types.MovementCorrectionAck;
 import ac.boar.anticheat.ack.types.TeleportAcceptAck;
@@ -128,7 +129,7 @@ public class TeleportUtil {
         // No ride here, so no matched claim to clear. accept calls this only when there is no ride.
         // The other callers end the ride (player.vehicleData = null) first: the LEFT path in AuthInputPackets and VehiclePackets.endRide.
         this.acceptedTeleport = data;
-        player.onGround = data.isOnGround();
+        player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, data.isOnGround());
         if (data.getSource() == TeleportData.Source.MOVE_PLAYER_NORMAL) {
             final Vec3 origin = new Vec3(player.position.x, player.nativeOriginY, player.position.z);
             player.velocity = data.getPosition().subtract(origin);
@@ -276,7 +277,7 @@ public class TeleportUtil {
         final Vec3 position = boatActor != null ? boatActor.position() : this.player.position;
         final float yOffset = vehicleCorrection ? this.player.getYOffset() : this.player.getYOffset() + 0.001f;
         correction.setPosition(position.add(0, yOffset, 0).toVector3f());
-        correction.setOnGround(vehicleCorrection ? this.player.vehicleData.onGround : this.player.onGround);
+        correction.setOnGround(vehicleCorrection ? this.player.vehicleData.onGround : this.player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         correction.setTick(player.simulationFrame);
         correction.setDelta((boatActor != null ? boatActor.velocity() : this.player.velocity).toVector3f());
         // A vehicle correction only works for a vehicle the client simulates. Other riders get a player correction: the client ignores a vehicle one.

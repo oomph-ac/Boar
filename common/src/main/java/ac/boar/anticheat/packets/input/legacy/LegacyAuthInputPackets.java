@@ -1,5 +1,7 @@
 package ac.boar.anticheat.packets.input.legacy;
 
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.check.api.Check;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.check.impl.prediction.Prediction;
@@ -181,11 +183,11 @@ public class LegacyAuthInputPackets {
         packet.getInputData().remove(PlayerAuthInputData.HORIZONTAL_COLLISION);
         packet.getInputData().remove(PlayerAuthInputData.VERTICAL_COLLISION);
 
-        if (player.horizontalCollision) {
+        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
             packet.getInputData().add(PlayerAuthInputData.HORIZONTAL_COLLISION);
         }
 
-        if (player.verticalCollision) {
+        if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE)) {
             packet.getInputData().add(PlayerAuthInputData.VERTICAL_COLLISION);
         }
 

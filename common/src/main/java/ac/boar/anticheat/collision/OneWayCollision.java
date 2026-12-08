@@ -1,5 +1,6 @@
 package ac.boar.anticheat.collision;
 
+import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Box;
@@ -14,7 +15,7 @@ import org.cloudburstmc.math.vector.Vector3i;
 public final class OneWayCollision {
     private OneWayCollision() {}
 
-    private static void collectInsideBlock(final BoarPlayer player, final DepenetrationState depenetration, final Box actorBox, final BoarBlockState state,
+    private static void collectInsideBlock(final BoarPlayer player, final DepenetrationComponent depenetration, final Box actorBox, final BoarBlockState state,
                                            final Vector3i position) {
         final Block block = state.block();
         final BlockMappings mappings = BlockMappings.get();
@@ -31,7 +32,7 @@ public final class OneWayCollision {
         }
     }
 
-    public static void collectInsideActor(final BoarPlayer player, final DepenetrationState depenetration, final Box actorBox) {
+    public static void collectInsideActor(final BoarPlayer player, final DepenetrationComponent depenetration, final Box actorBox) {
         // These sums must round as floats before flooring, also at large world coordinates.
         final Vector3i min = Vector3i.from(actorBox.minX + 0.001F, actorBox.minY + 0.001F, actorBox.minZ + 0.001F);
         final Vector3i max = Vector3i.from(actorBox.maxX - 0.001F, actorBox.maxY - 0.001F, actorBox.maxZ - 0.001F);

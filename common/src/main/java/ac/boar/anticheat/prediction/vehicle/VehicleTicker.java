@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction.vehicle;
 
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -30,8 +31,8 @@ public abstract class VehicleTicker {
         this.vehicle.onGround = false;
         this.vehicle.box = null;
         this.player.velocity = Vec3.ZERO.clone();
-        this.player.horizontalCollision = false;
-        this.player.verticalCollision = false;
+        this.player.setHorizontalCollision(false, false);
+        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);
         this.player.getMovementTrace().log("vehicle: held still, " + reason);
     }
 
@@ -71,8 +72,8 @@ public abstract class VehicleTicker {
     // After a vehicle move: sets the player's collision flags and returns the velocity with each axis the collision cut short set to zero.
     // movement: the move we asked for. moved: the move after collision.
     protected static Vec3 stopOnCollision(final BoarPlayer player, final Vec3 movement, final Vec3 moved, float vx, float vy, float vz) {
-        player.horizontalCollision = moved.x != movement.x || moved.z != movement.z;
-        player.verticalCollision = moved.y != movement.y;
+        player.setHorizontalCollision(moved.x != movement.x, moved.z != movement.z);
+        player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, moved.y != movement.y);
         if (moved.x != movement.x) {
             vx = 0;
         }

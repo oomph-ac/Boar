@@ -1,5 +1,8 @@
 package ac.boar.anticheat.util;
 
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.vanilla.Attribute;
@@ -101,10 +104,10 @@ public final class MovementTrace {
                 + " vel=" + player.velocity + " lastTickFinalVel=" + player.lastTickFinalVelocity
                 + " certainVel=" + (player.certainVelocity == null ? "none"
                         : player.certainVelocity.getType() + ":" + player.certainVelocity.getVelocity()));
-        log("state: onGround=" + player.onGround + " hColl=" + player.horizontalCollision
-                + " vColl=" + player.verticalCollision + " touchingWater=" + player.touchingWater
+        log("state: onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) + " hColl=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)
+                + " vColl=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + player.touchingWater
                 + " fluidHeights=" + player.fluidHeight
-                + " stuckMul=" + this.player.stuckSpeedMultiplier + " consecutivelyPenetrated=" + this.player.depenetrationState.consecutivelyPenetrated()
+                + " stuckMul=" + this.player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier + " consecutivelyPenetrated=" + this.player.depenetration.consecutivelyPenetrated()
                 + " fallDistance=" + player.fallDistance);
         log("input: vec=" + player.input.moveVector() + " data=" + player.input.inputData()
                 + " inputMode=" + player.inputMode + " gameType=" + player.gameType);

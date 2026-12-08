@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.vector.Vector3f;
@@ -78,7 +79,7 @@ public final class StaticSeatData {
         player.nativeOriginY = origin.getY();
         player.clearMovementForImmobileInput();
         player.lastTickFinalVelocity = Vec3.ZERO.clone();
-        player.onGround = this.mountGround;
+        player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, this.mountGround);
     }
 
     private Vector3f seatOrigin(BoarPlayer player) {

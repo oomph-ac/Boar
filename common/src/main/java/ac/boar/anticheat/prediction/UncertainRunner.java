@@ -142,10 +142,10 @@ public class UncertainRunner {
         if (ride.box == null) {
             return "missing-box";
         }
-        if (entity.getDepenetrationState().flags() != 0) {
+        if (entity.getDepenetration().flags() != 0) {
             return "depenetration";
         }
-        if (!entity.getDepenetrationState().oneWayBoxes().isEmpty()) {
+        if (!entity.getDepenetration().oneWayBoxes().isEmpty()) {
             return "one-way-collision";
         }
         if (this.player.lastAcceptedBoatTakeoverInput != Long.MIN_VALUE

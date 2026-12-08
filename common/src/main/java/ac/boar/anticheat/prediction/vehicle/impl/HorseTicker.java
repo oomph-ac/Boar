@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction.vehicle.impl;
 
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.Collider;
 import ac.boar.anticheat.collision.MovementCollision;
@@ -658,7 +659,7 @@ public class HorseTicker extends VehicleTicker {
             vz = Math.abs(vz) <= GenericMath.FLT_EPSILON ? 0 : vz * friction;
         }
         this.vehicle.box = result.finalBox();
-        if (this.inWater && this.player.horizontalCollision) {
+        if (this.inWater && this.player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
             // ClimbOutOfLiquid (0x105b3cd8c): after drag and gravity, a horizontal collision in water sets vy = 0.3 (CLIMB_OUT_VELOCITY) if the box
             // moved by (vx, start y - end y + 0.6 + vy, vz) holds no liquid and hits no block. Same test as the player's edge hop. Lava is not modeled.
             final float lift = (startY - VehicleData.boxPosition(this.vehicle.box).y) + CLIMB_OUT_LIFT + vy;

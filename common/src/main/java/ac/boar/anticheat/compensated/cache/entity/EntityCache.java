@@ -1,6 +1,6 @@
 package ac.boar.anticheat.compensated.cache.entity;
 
-import ac.boar.anticheat.collision.DepenetrationState;
+import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.compensated.cache.entity.state.CachedEntityState;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -48,7 +48,7 @@ public final class EntityCache {
     private long acknowledgedMotionTick;
 
     private EntityDimensions dimensions;
-    private final DepenetrationState depenetrationState = new DepenetrationState();
+    private final DepenetrationComponent depenetration = new DepenetrationComponent();
     private Vec3 serverPosition = Vec3.ZERO;
     private Vec3 acknowledgedPositionTarget = Vec3.ZERO;
     // Last boat velocity we know for sure. Zero (a safe default) until we see any motion.
@@ -332,7 +332,7 @@ public final class EntityCache {
 
     public void setDimensions(final EntityDimensions dimensions) {
         if (this.dimensions != null && (this.dimensions.width() != dimensions.width() || this.dimensions.height() != dimensions.height())) {
-            this.depenetrationState.onSizeChanged();
+            this.depenetration.onSizeChanged();
         }
         this.dimensions = dimensions;
     }

@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction;
 
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.CompensatedWorldImpl;
@@ -34,7 +35,7 @@ public final class BoatTopRetry {
             return;
         }
         final boolean claimedVertical = player.claim.verticalCollision();
-        if (!claimedVertical && !player.verticalCollision) {
+        if (!claimedVertical && !player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE)) {
             return;
         }
         final float acceptance = player.getPosAcceptanceLimit();
@@ -101,7 +102,7 @@ public final class BoatTopRetry {
                 new PredictionRunner(player).run();
                 // Velocity uses the same limit as position (threshold plus float precision).
                 // With a threshold of 0, "< threshold" alone refuses even an exact match.
-                keep = player.verticalCollision == claimedVertical && CollisionRetry.offset(player) < acceptance
+                keep = player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) == claimedVertical && CollisionRetry.offset(player) < acceptance
                         && player.velocity.distanceTo(player.claim.delta()) < acceptance;
             } finally {
                 world.clearCollisionShift();
