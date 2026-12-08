@@ -4,6 +4,7 @@ import ac.boar.anticheat.check.api.Check;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
 import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.data.PlayerItemInUse;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
@@ -335,7 +336,17 @@ public class LegacyAuthInputPackets {
                 case START_USING_ITEM -> {
                     // We prefer to obtain the item use state only from transactions now (click-air starts, release/finish stops)
                     // This input can arrive after the client already let go (since PAI is end-of-tick), so it must not turn "using" back on
-                    final ItemData itemData = player.compensatedInventory.inventoryContainer.getHeldItemData();
+                    final PlayerItemInUse use = player.getItemInUse();
+                    final boolean usesASlot = player.getFlagTracker().has(EntityFlag.USING_ITEM) && use.getSlot() >= 0;
+                    // The first input after a click comes before the MobEquipment of the clicked slot, so it is checked against that slot.
+                    final boolean waitsForMobEquipment = usesASlot && use.getSlot() != player.compensatedInventory.heldItemSlot && !use.isSelectedSinceStart()
+                            && player.tick <= use.getTransactionStartTick() + 1;
+                    final ItemData itemData = player.compensatedInventory.inventoryContainer.get(waitsForMobEquipment ? use.getSlot() : player.compensatedInventory.heldItemSlot).getData();
+                    if (usesASlot && !waitsForMobEquipment && !use.isFromClaim() && !player.disableMitigations()
+                            && (itemData.getDefinition() == null || itemData.getDefinition().getRuntimeId() != use.getStack().getDefinition().getRuntimeId())) {
+                        iterator.remove();
+                        continue;
+                    }
                     BoarItemStack itemStack = BoarItemStack.of(player.getSession(), itemData);
 
                     // TODO: Try and debug inventory issues further.

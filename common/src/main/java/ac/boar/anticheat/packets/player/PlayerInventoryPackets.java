@@ -189,7 +189,9 @@ public class PlayerInventoryPackets {
         if (packet.getTransactionType() == InventoryTransactionType.ITEM_USE && packet.getBlockPosition() != null && MathUtil.isValid(packet.getBlockPosition())) {
             BlockUtil.syncBlock(player, BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace()));
             BlockUtil.syncBlock(player, packet.getBlockPosition());
-            player.getInventoryAccessor().updateSlot(player.getInventoryAccessor().heldItemSlot());
+            if (packet.getHotbarSlot() >= 0 && packet.getHotbarSlot() <= 8) {
+                player.getInventoryAccessor().updateSlot(packet.getHotbarSlot());
+            }
         }
     }
 

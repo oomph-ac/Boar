@@ -92,6 +92,7 @@ public class CompensatedInventory {
         }
 
         this.heldItemSlot = slot;
+        this.player.getItemInUse().selected();
         return true;
     }
 

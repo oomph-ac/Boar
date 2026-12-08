@@ -29,6 +29,8 @@ public class PlayerItemInUse {
     private ItemData stack = ItemData.AIR;
     private Item item;
     private int slot = -1;
+    // A MobEquipment selected a slot since the use started.
+    private boolean selectedSinceStart;
     private int duration;
     private float slowdownFactor = DEFAULT_SLOWDOWN_FACTOR;
     // Whether the last tick had the use, so its time runs from the tick after the one it started in.
@@ -67,8 +69,9 @@ public class PlayerItemInUse {
         // Player::normalTick stops the use when the selected slot is another, when its item is not the same item (ItemStackBase::sameItem, without the count or the damage), and when the time runs out.
         if (this.stack != ItemData.AIR && this.item != null) {
             final CompensatedInventory inventory = this.player.compensatedInventory;
-            final ItemData held = inventory.inventoryContainer.getHeldItemData();
-            final boolean heldEmpty = inventory.inventoryContainer.getHeldItemCache().isEmpty() || UnknownItem.is(held);
+            final ItemCache usedSlot = inventory.inventoryContainer.get(this.slot);
+            final ItemData held = usedSlot.getData();
+            final boolean heldEmpty = usedSlot.isEmpty() || UnknownItem.is(held);
             // Boar's empty or unknown slot under a use of the claimed item is a gap in Boar's inventory, not the client's, so the item rules wait until the slot has an item Boar knows.
             if (this.fromClaim && !heldEmpty) {
                 this.fromClaim = false;
@@ -79,7 +82,9 @@ public class PlayerItemInUse {
                 }
             }
             final boolean sameItem = this.fromClaim || !heldEmpty && held.getDefinition().getRuntimeId() == this.stack.getDefinition().getRuntimeId();
-            if (inventory.heldItemSlot != this.slot || !sameItem || this.duration <= 0) {
+            // The client sends the MobEquipment of a new slot after the click and an input, so the slot counts once it came or 2 inputs passed.
+            final boolean slotCounts = this.selectedSinceStart || this.player.tick > this.transactionStartTick + 2;
+            if (slotCounts && inventory.heldItemSlot != this.slot || !sameItem || this.duration <= 0) {
                 this.stopTick = this.player.tick;
                 this.release();
                 return;
@@ -93,6 +98,10 @@ public class PlayerItemInUse {
         if (this.item != null && this.item.is(Items.TRIDENT)) {
             this.player.sinceTridentUse++;
         }
+    }
+
+    public void selected() {
+        this.selectedSinceStart = true;
     }
 
     public void postTick() {
@@ -113,6 +122,7 @@ public class PlayerItemInUse {
         this.stack = ItemData.AIR;
         this.item = null;
         this.slot = -1;
+        this.selectedSinceStart = false;
         this.duration = 0;
         this.slowdownFactor = DEFAULT_SLOWDOWN_FACTOR;
         this.player.sinceTridentUse = 0;
@@ -136,6 +146,7 @@ public class PlayerItemInUse {
         this.stack = usedItem;
         this.item = item;
         this.slot = this.player.compensatedInventory.heldItemSlot;
+        this.selectedSinceStart = false;
         final ItemCache held = this.player.compensatedInventory.inventoryContainer.getHeldItemCache();
         this.fromClaim = held.isEmpty() || UnknownItem.is(held.getData());
         // Boar never checked a claimed item, so its use has no time and the default slowdown until Boar's slot has the item.

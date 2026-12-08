@@ -78,6 +78,17 @@ public final class ItemTransactionValidator {
     }
 
     public boolean handle(final InventoryTransactionPacket packet) {
+        final CompensatedInventory inventory = player.compensatedInventory;
+        final int selected = inventory.heldItemSlot;
+        // The server selects a transaction's slot only while it handles it (ItemUseInventoryTransaction::handle).
+        try {
+            return this.handleTransaction(packet);
+        } finally {
+            inventory.heldItemSlot = selected;
+        }
+    }
+
+    private boolean handleTransaction(final InventoryTransactionPacket packet) {
         this.failReason = null;
         this.shouldDropPacket = false;
 
@@ -133,37 +144,43 @@ public final class ItemTransactionValidator {
                 }
             }
 
+            // ItemReleaseInventoryTransaction::handle refuses a release from another slot than the selected one or with another item, and the use goes on.
             case ITEM_RELEASE -> {
-                if (!this.player.compensatedInventory.switchHeldSlot(packet.getHotbarSlot())) {
+                if (packet.getHotbarSlot() < 0 || packet.getHotbarSlot() > 8) {
                     return fail("ITEM_RELEASE: hotbar slot is invalid: " + packet.getHotbarSlot());
                 }
-
-                if (packet.getActionType() == 0 || packet.getActionType() == 1) {
-                    if (packet.getActionType() == 0 && player.compensatedInventory.inventoryContainer.getHeldItem().is(Items.TRIDENT)) {
-                        player.setDirtyRiptide(player.sinceTridentUse, player.compensatedInventory.inventoryContainer.getHeldItemData());
-                    }
-
-                    if (player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
-                        itemUseDebug("released (action=" + packet.getActionType() + ")");
-                    }
-                    player.getItemInUse().release();
-                } else {
+                if (packet.getActionType() != 0 && packet.getActionType() != 1) {
                     return fail("ITEM_RELEASE: unknown action: " + packet.getActionType());
                 }
+                final ItemData held = inventory.inventoryContainer.getHeldItemData();
+                final boolean heldUnknown = isEmpty(held) || UnknownItem.is(held);
+                if (packet.getHotbarSlot() != inventory.heldItemSlot || !heldUnknown && !validate(held, packet.getItemInHand())) {
+                    itemUseDebug("release refused, slot=" + packet.getHotbarSlot() + " heldSlot=" + inventory.heldItemSlot + " claimed=" + describe(packet.getItemInHand()) + " held=" + describe(held));
+                    return true;
+                }
+
+                if (packet.getActionType() == 0 && inventory.inventoryContainer.getHeldItem().is(Items.TRIDENT)) {
+                    player.setDirtyRiptide(player.sinceTridentUse, held);
+                }
+                if (player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+                    itemUseDebug("released (action=" + packet.getActionType() + ")");
+                }
+                player.getItemInUse().release();
             }
 
-            // The client attacks with its selected slot (GameMode::_attack), from an input callback that can run after a slot switch and before the tick that sends the switch's MobEquipment.
+            // The server does not select an attack's slot (ItemUseOnActorInventoryTransaction::handle).
             case ITEM_USE_ON_ENTITY -> {
-                if (packet.getActionType() == 1 && !inventory.switchHeldSlot(packet.getHotbarSlot())) {
+                if (packet.getActionType() == 1 && (packet.getHotbarSlot() < 0 || packet.getHotbarSlot() > 8)) {
                     return fail("ITEM_USE_ON_ENTITY(attack): hotbar slot is invalid: " + packet.getHotbarSlot());
                 }
             }
 
             case ITEM_USE -> {
                 final Vector3i position = packet.getBlockPosition();
-                if (!this.player.compensatedInventory.switchHeldSlot(packet.getHotbarSlot())) {
+                if (packet.getHotbarSlot() < 0 || packet.getHotbarSlot() > 8) {
                     return fail("ITEM_USE: hotbar slot is invalid: " + packet.getHotbarSlot());
                 }
+                inventory.heldItemSlot = packet.getHotbarSlot();
 
                 final ItemData SD1 = inventory.inventoryContainer.getHeldItemData();
                 boolean noActions = packet.getActions().isEmpty();
