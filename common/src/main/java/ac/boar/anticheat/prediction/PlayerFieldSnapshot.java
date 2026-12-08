@@ -9,6 +9,7 @@ import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -97,5 +98,23 @@ public final class PlayerFieldSnapshot {
         player.thisTickSpinAttack = this.thisTickSpinAttack;
         player.autoSpinAttackTicks = this.autoSpinAttackTicks;
         player.riptideItem = this.riptideItem;
+    }
+
+    public float nativeOriginY() {
+        return this.nativeOriginY;
+    }
+
+    public Vec3 lastTickFinalVelocity() {
+        return this.lastTickFinalVelocity.clone();
+    }
+
+    public Vector certainVelocity() {
+        return this.certainVelocity;
+    }
+
+    public Map<Fluid, Float> fluidHeight() {
+        final Map<Fluid, Float> fluidHeight = new EnumMap<>(Fluid.class);
+        fluidHeight.putAll(this.fluidHeight);
+        return fluidHeight;
     }
 }

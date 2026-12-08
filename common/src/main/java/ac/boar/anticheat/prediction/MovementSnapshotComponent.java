@@ -13,8 +13,11 @@ import ac.boar.anticheat.entity.component.StateVectorComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
+import java.util.EnumSet;
 import java.util.List;
 
 // A copy of the player's movement state, as the client's MovementDataExtractionUtility::MovementSnapshotComponent: extractPackedSnapshot (105bc76f8) makes it and unpackSnapshot (105bcb890) puts it back.
@@ -70,6 +73,39 @@ public final class MovementSnapshotComponent {
 
     public Vec3 position() {
         return this.stateVector.position.clone();
+    }
+
+    // The readers below return copies or values that never change, so the snapshot stays as it was taken.
+    public StateVectorComponent stateVector() {
+        return this.stateVector.copy();
+    }
+
+    public Box boundingBox() {
+        return this.aabbShape.boundingBox;
+    }
+
+    public boolean hasFlag(final TypeInfo<?> flag) {
+        return (this.flags & flag.bit()) != 0;
+    }
+
+    public boolean hasHorizontalCollision() {
+        return this.horizontalCollision != null;
+    }
+
+    public Vec3 stuckSpeedMultiplier() {
+        return this.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.clone();
+    }
+
+    public boolean consecutivelyPenetrated() {
+        return this.depenetration.consecutivelyPenetrated();
+    }
+
+    public EnumSet<EntityFlag> actorFlags() {
+        return this.actorDataFlag.cloneFlags();
+    }
+
+    public PlayerFieldSnapshot fields() {
+        return this.fields;
     }
 
     private static long mask(final List<TypeInfo<?>> types) {

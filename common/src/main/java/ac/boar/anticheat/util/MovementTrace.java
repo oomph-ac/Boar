@@ -1,20 +1,31 @@
 package ac.boar.anticheat.util;
 
+import ac.boar.anticheat.entity.component.StateVectorComponent;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
-import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.effect.Effect;
+import ac.boar.anticheat.data.input.ClientClaim;
+import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.vanilla.Attribute;
-import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.MovementSnapshotComponent;
+import ac.boar.anticheat.prediction.PlayerFieldSnapshot;
+import ac.boar.anticheat.prediction.engine.data.Vector;
+import ac.boar.anticheat.util.math.Box;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
+import org.cloudburstmc.protocol.bedrock.data.GameType;
+import org.cloudburstmc.protocol.bedrock.data.InputMode;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Records what the movement prediction does on each tick.
@@ -32,8 +43,9 @@ public final class MovementTrace {
     private static final int HISTORY_TICKS = 10;
 
     private final BoarPlayer player;
-    private final ArrayDeque<List<String>> history = new ArrayDeque<>(HISTORY_TICKS);
-    private List<String> current = new ArrayList<>();
+    // Each entry is a line, or the TickStart that opens a tick.
+    private final ArrayDeque<List<Object>> history = new ArrayDeque<>(HISTORY_TICKS);
+    private List<Object> current = new ArrayList<>();
 
     public MovementTrace(final BoarPlayer player) {
         this.player = player;
@@ -41,7 +53,7 @@ public final class MovementTrace {
 
     /**
      * Starts a new tick. Moves the lines of the previous tick into the history,
-     * then records a snapshot of the state the prediction starts from.
+     * then keeps a copy of the state the prediction starts from.
      */
     public void begin() {
         if (!this.current.isEmpty()) {
@@ -52,7 +64,7 @@ public final class MovementTrace {
             this.current = new ArrayList<>();
         }
 
-        this.snapshot();
+        this.current.add(new TickStart(this.player));
     }
 
     /** Adds one line to the buffer of the current tick. */
@@ -70,15 +82,15 @@ public final class MovementTrace {
         out.append(reason);
 
         int age = this.history.size();
-        for (final List<String> tickLines : this.history) {
+        for (final List<Object> tickLines : this.history) {
             out.append("\n--- tick history (-").append(age--).append(") ---");
-            for (final String line : tickLines) {
+            for (final Object line : tickLines) {
                 out.append("\n  ").append(line);
             }
         }
 
         out.append("\n--- failing tick ---");
-        for (final String line : this.current) {
+        for (final Object line : this.current) {
             out.append("\n  ").append(line);
         }
 
@@ -94,60 +106,98 @@ public final class MovementTrace {
                 "[movement-trace] " + player.getSession().name() + ": " + this.dump(reason));
     }
 
-    /** Records the state of the player at the start of the tick. */
-    private void snapshot() {
-        log("tick=" + player.tick + " simFrame=" + player.simulationFrame);
-        log("client: pos=" + player.claim.position() + " prevPos=" + player.prevClaim.position()
-                + " claimedDelta=" + player.claim.delta() + " analogMotion=" + player.claim.motion()
-                + " yaw=" + player.actorRotation.yaw + " pitch=" + player.actorRotation.pitch);
-        log("server: pos=" + player.stateVector.position + " prevPos=" + player.stateVector.prevPosition
-                + " nativeOriginY=" + player.nativeOriginY + " claimedNativeOriginY=" + player.claim.nativeOriginY()
-                + " vel=" + player.stateVector.velocity + " lastTickFinalVel=" + player.lastTickFinalVelocity
-                + " certainVel=" + (player.certainVelocity == null ? "none"
-                        : player.certainVelocity.getType() + ":" + player.certainVelocity.getVelocity()));
-        log("state: onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) + " hColl=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)
-                + " vColl=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE)
-                + " fluidHeights=" + player.fluidHeight
-                + " stuckMul=" + this.player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier + " consecutivelyPenetrated=" + this.player.depenetration.consecutivelyPenetrated()
-                + " fallDistance=" + player.fallDistance);
-        log("input: vec=" + player.input.moveVector() + " data=" + player.input.inputData()
-                + " inputMode=" + player.inputMode + " gameType=" + player.actorGameType.gameType);
-        log("flags: " + player.actorDataFlag.cloneFlags() + " flying=" + player.abilities.isFlying()
-                + " wasFlying=" + player.abilities.isWasFlying() + " abilities=" + player.abilities.abilities);
-        log("effects: " + this.effectsString() + " speedAttr=" + this.speedString());
-        log("counters: glideBoost=" + player.movementEffects.glideBoostTicks + " swimAmount=" + player.swimAmount.swimAmount
-                + " sinceCrawl=" + player.ticksSinceCrawling + " sinceCanSlowdown=" + player.ticksSinceCanSlowdown
-                + " autoSpin=" + player.autoSpinAttackTicks + " sinceLoadingScreen=" + player.sinceLoadingScreen);
-        log("world: teleporting=" + player.getTeleportUtil().isTeleporting()
-                + " pendingCorrection=" + player.getTeleportUtil().hasPendingCorrection()
-                + " correctionCooldown=" + player.getTeleportUtil().isCorrectionCooldown()
-                + " unloadedChunk=" + player.insideUnloadedChunk + " inLoadingScreen=" + player.inLoadingScreen
-                + " dead=" + player.dead
-                + " vehicle=" + (player.vehicleData != null) + " box=[" + player.aabbShape.boundingBox.minX + ","
-                + player.aabbShape.boundingBox.minY + "," + player.aabbShape.boundingBox.minZ + " -> " + player.aabbShape.boundingBox.maxX
-                + "," + player.aabbShape.boundingBox.maxY + "," + player.aabbShape.boundingBox.maxZ + "]");
-    }
+    // The state of the player at the start of a tick, held as copies and numbers, since the tick changes most of these values in place. Written out only when the trace is dumped.
+    private static final class TickStart {
+        private final long tick, simulationFrame;
+        private final ClientClaim claim, prevClaim;
+        private final float yaw, pitch;
+        private final MovementSnapshotComponent state;
+        private final float fallDistance;
+        private final ReplayableActorInput input;
+        private final InputMode inputMode;
+        private final GameType gameType;
+        private final boolean flying, wasFlying;
+        private final Set<Ability> abilities;
+        private final List<EffectCopy> effects = new ArrayList<>();
+        // Null when the player has no movement attribute yet, as right after login.
+        private final Float speed;
+        private final int glideBoostTicks;
+        private final float swimAmount;
+        private final int ticksSinceCrawling, ticksSinceCanSlowdown, autoSpinAttackTicks, sinceLoadingScreen;
+        private final boolean teleporting, pendingCorrection, correctionCooldown, insideUnloadedChunk, inLoadingScreen, dead, riding;
 
-    private String effectsString() {
-        final Map<Effect, StatusEffect> effects = player.mobEffects.activeEffects;
-        if (effects.isEmpty()) {
-            return "none";
-        }
-
-        final StringBuilder out = new StringBuilder();
-        for (final Map.Entry<Effect, StatusEffect> entry : effects.entrySet()) {
-            if (out.length() > 0) {
-                out.append(", ");
+        private TickStart(final BoarPlayer player) {
+            this.tick = player.tick;
+            this.simulationFrame = player.simulationFrame;
+            this.claim = player.claim.copy();
+            this.prevClaim = player.prevClaim.copy();
+            this.yaw = player.actorRotation.yaw;
+            this.pitch = player.actorRotation.pitch;
+            this.state = MovementSnapshotComponent.extract(player);
+            this.fallDistance = player.fallDistance;
+            this.input = player.input;
+            this.inputMode = player.inputMode;
+            this.gameType = player.actorGameType.gameType;
+            this.flying = player.abilities.isFlying();
+            this.wasFlying = player.abilities.isWasFlying();
+            this.abilities = player.abilities.abilities.isEmpty() ? EnumSet.noneOf(Ability.class) : EnumSet.copyOf(player.abilities.abilities);
+            for (final Map.Entry<Effect, StatusEffect> entry : player.mobEffects.activeEffects.entrySet()) {
+                this.effects.add(new EffectCopy(entry.getKey(), entry.getValue().getAmplifier(), entry.getValue().getDuration()));
             }
-            out.append(entry.getKey()).append("(amp=").append(entry.getValue().getAmplifier())
-                    .append(", dur=").append(entry.getValue().getDuration()).append(")");
+            this.speed = player.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier()) == null ? null : player.getSpeed();
+            this.glideBoostTicks = player.movementEffects.glideBoostTicks;
+            this.swimAmount = player.swimAmount.swimAmount;
+            this.ticksSinceCrawling = player.ticksSinceCrawling;
+            this.ticksSinceCanSlowdown = player.ticksSinceCanSlowdown;
+            this.autoSpinAttackTicks = player.autoSpinAttackTicks;
+            this.sinceLoadingScreen = player.sinceLoadingScreen;
+            this.teleporting = player.getTeleportUtil().isTeleporting();
+            this.pendingCorrection = player.getTeleportUtil().hasPendingCorrection();
+            this.correctionCooldown = player.getTeleportUtil().isCorrectionCooldown();
+            this.insideUnloadedChunk = player.insideUnloadedChunk;
+            this.inLoadingScreen = player.inLoadingScreen;
+            this.dead = player.dead;
+            this.riding = player.vehicleData != null;
         }
-        return out.toString();
+
+        @Override
+        public String toString() {
+            final StateVectorComponent stateVector = this.state.stateVector();
+            final PlayerFieldSnapshot fields = this.state.fields();
+            final Vector certainVelocity = fields.certainVelocity();
+            final Box box = this.state.boundingBox();
+            return String.join("\n  ",
+                    "tick=" + this.tick + " simFrame=" + this.simulationFrame,
+                    "client: pos=" + this.claim.position() + " prevPos=" + this.prevClaim.position()
+                            + " claimedDelta=" + this.claim.delta() + " analogMotion=" + this.claim.motion()
+                            + " yaw=" + this.yaw + " pitch=" + this.pitch,
+                    "server: pos=" + stateVector.position + " prevPos=" + stateVector.prevPosition
+                            + " nativeOriginY=" + fields.nativeOriginY() + " claimedNativeOriginY=" + this.claim.nativeOriginY()
+                            + " vel=" + stateVector.velocity + " lastTickFinalVel=" + fields.lastTickFinalVelocity()
+                            + " certainVel=" + (certainVelocity == null ? "none" : certainVelocity.getType() + ":" + certainVelocity.getVelocity()),
+                    "state: onGround=" + this.state.hasFlag(OnGroundFlagComponent.TYPE) + " hColl=" + this.state.hasHorizontalCollision()
+                            + " vColl=" + this.state.hasFlag(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + this.state.hasFlag(WasInWaterFlagComponent.TYPE)
+                            + " fluidHeights=" + fields.fluidHeight()
+                            + " stuckMul=" + this.state.stuckSpeedMultiplier() + " consecutivelyPenetrated=" + this.state.consecutivelyPenetrated()
+                            + " fallDistance=" + this.fallDistance,
+                    "input: vec=" + this.input.moveVector() + " data=" + this.input.inputData()
+                            + " inputMode=" + this.inputMode + " gameType=" + this.gameType,
+                    "flags: " + this.state.actorFlags() + " flying=" + this.flying + " wasFlying=" + this.wasFlying + " abilities=" + this.abilities,
+                    "effects: " + (this.effects.isEmpty() ? "none" : this.effects.stream().map(EffectCopy::toString).collect(Collectors.joining(", ")))
+                            + " speedAttr=" + (this.speed == null ? "unknown" : String.valueOf(this.speed)),
+                    "counters: glideBoost=" + this.glideBoostTicks + " swimAmount=" + this.swimAmount
+                            + " sinceCrawl=" + this.ticksSinceCrawling + " sinceCanSlowdown=" + this.ticksSinceCanSlowdown
+                            + " autoSpin=" + this.autoSpinAttackTicks + " sinceLoadingScreen=" + this.sinceLoadingScreen,
+                    "world: teleporting=" + this.teleporting + " pendingCorrection=" + this.pendingCorrection + " correctionCooldown=" + this.correctionCooldown
+                            + " unloadedChunk=" + this.insideUnloadedChunk + " inLoadingScreen=" + this.inLoadingScreen + " dead=" + this.dead
+                            + " vehicle=" + this.riding + " box=[" + box.minX + "," + box.minY + "," + box.minZ + " -> " + box.maxX + "," + box.maxY + "," + box.maxZ + "]");
+        }
     }
 
-    private String speedString() {
-        // The movement attribute can be absent right after login. Do not crash the snapshot for it.
-        final AttributeInstance movement = player.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
-        return movement == null ? "unknown" : String.valueOf(player.getSpeed());
+    private record EffectCopy(Effect effect, int amplifier, int duration) {
+        @Override
+        public String toString() {
+            return this.effect + "(amp=" + this.amplifier + ", dur=" + this.duration + ")";
+        }
     }
 }
