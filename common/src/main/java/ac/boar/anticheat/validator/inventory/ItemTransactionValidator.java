@@ -31,6 +31,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtMap;
+import org.cloudburstmc.nbt.NbtMapBuilder;
 import org.cloudburstmc.protocol.bedrock.codec.v1001.Bedrock_v1001;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
@@ -52,6 +53,7 @@ import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 @RequiredArgsConstructor
@@ -566,8 +568,10 @@ public final class ItemTransactionValidator {
 
                         this.handleUseClick(SD1, item.item());
 
-                        // The server wears the item whatever actions or legacy slots the click lists (ItemUseInventoryTransaction::handle).
-                        this.wear(SD1);
+                        // The server wears the item whatever actions or legacy slots the click lists (ItemUseInventoryTransaction::handle), but refuses a click whose claimed item differs in count or in tags other than Damage (InventoryTransaction::checkTransactionItemsMatch 0x109816958).
+                        if (SD1.getCount() == packet.getItemInHand().getCount() && Objects.equals(tagsButDamage(SD1), tagsButDamage(packet.getItemInHand()))) {
+                            this.wear(SD1);
+                        }
                     }
                 }
             }
@@ -882,6 +886,15 @@ public final class ItemTransactionValidator {
         }
 
         return ID1.getRuntimeId() == ID2.getRuntimeId();
+    }
+
+    private static NbtMap tagsButDamage(final ItemData item) {
+        if (item.getTag() == null) {
+            return NbtMap.EMPTY;
+        }
+        final NbtMapBuilder tags = item.getTag().toBuilder();
+        tags.remove("Damage");
+        return tags.build();
     }
 
     public static boolean isEmpty(final ItemData itemData) {
