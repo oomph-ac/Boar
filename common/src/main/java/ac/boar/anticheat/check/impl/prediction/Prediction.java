@@ -22,6 +22,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     private final Check correction;
 
     private long lastFlagTick = Long.MIN_VALUE;
+    private long failedTick = Long.MIN_VALUE;
     private int suppressedFails;
     private float suppressedMaxPosDiff;
 
@@ -111,6 +112,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     }
 
     private void flag(final float posDiff, final String failureInfo) {
+        this.failedTick = player.tick;
         final String consoleTrace;
         if (Boar.getConfig().debugMode() && Boar.getInstance().getPlatform().developerDebug()) {
             consoleTrace = player.getMovementTrace().dump(failureInfo);
@@ -201,6 +203,11 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
             return false;
         }
         return true;
+    }
+
+    // Whether this input failed, here or at a claim in or into an unloaded chunk, also when the flag itself is on cooldown.
+    public boolean failedThisTick() {
+        return this.failedTick == player.tick;
     }
 
     public boolean shouldDoFail() {
