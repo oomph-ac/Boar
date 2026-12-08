@@ -123,9 +123,9 @@ public final class MovementTrace {
                 + " correctionCooldown=" + player.getTeleportUtil().isCorrectionCooldown()
                 + " unloadedChunk=" + player.insideUnloadedChunk + " inLoadingScreen=" + player.inLoadingScreen
                 + " dead=" + player.dead
-                + " vehicle=" + (player.vehicleData != null) + " box=[" + player.boundingBox.minX + ","
-                + player.boundingBox.minY + "," + player.boundingBox.minZ + " -> " + player.boundingBox.maxX
-                + "," + player.boundingBox.maxY + "," + player.boundingBox.maxZ + "]");
+                + " vehicle=" + (player.vehicleData != null) + " box=[" + player.aabbShape.boundingBox.minX + ","
+                + player.aabbShape.boundingBox.minY + "," + player.aabbShape.boundingBox.minZ + " -> " + player.aabbShape.boundingBox.maxX
+                + "," + player.aabbShape.boundingBox.maxY + "," + player.aabbShape.boundingBox.maxZ + "]");
     }
 
     private String effectsString() {

@@ -85,7 +85,7 @@ public class EntityTicker {
         player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
                 + "] cell=[" + x + "," + y + "," + z + "] layer=" + (useLayerZero ? 0 : 1)
                 + " rawDepth=" + rawDepth + " surfaceY=" + surfaceY + " sampleOffset=" + player.headSampleOffsetY
-                + " currentOffset=" + player.vanillaOffsetY + " previousOffset=" + player.previousVanillaOffsetY
+                + " currentOffset=" + player.vanillaOffset.vanillaOffsetY + " previousOffset=" + player.vanillaOffset.previousVanillaOffsetY
                 + " headInWater=" + player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE));
     }
 
@@ -111,8 +111,8 @@ public class EntityTicker {
 
         // LiquidPhysicsSystem::_liquidBlockFetch
         final List<FluidFlowEntry> entries = new ArrayList<>();
-        final FluidContact lava = this.gatherFluid(this.player.boundingBox, Fluid.LAVA, entries, true);
-        final FluidContact water = this.gatherFluid(this.player.boundingBox, Fluid.WATER, lava.found() ? null : entries, true);
+        final FluidContact lava = this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.LAVA, entries, true);
+        final FluidContact water = this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.WATER, lava.found() ? null : entries, true);
         player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, water.found());
         player.fluidHeight.put(Fluid.LAVA, lava.height());
         player.fluidHeight.put(Fluid.WATER, water.height());
@@ -123,7 +123,7 @@ public class EntityTicker {
     // Returns false when the push is skipped since the fluid state is not updated in that case
     public boolean applyWaterPushAfterTeleport() {
         if (this.player.vehicleData != null || this.player.isRegionUnloaded()
-                || this.gatherFluid(this.player.boundingBox, Fluid.LAVA, null, true).found()) {
+                || this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.LAVA, null, true).found()) {
             return false;
         }
         this.updateWaterState();
@@ -286,8 +286,8 @@ public class EntityTicker {
             player.compensatedWorld.getBlockState(lv, 0).onSteppedOn(player, lv);
         }
 
-        Vector3i min = Vector3i.from(player.boundingBox.minX + 0.001D, player.boundingBox.minY + 0.001D, player.boundingBox.minZ + 0.001D);
-        Vector3i max = Vector3i.from(player.boundingBox.maxX - 0.001D, player.boundingBox.maxY - 0.001D, player.boundingBox.maxZ - 0.001D);
+        Vector3i min = Vector3i.from(player.aabbShape.boundingBox.minX + 0.001D, player.aabbShape.boundingBox.minY + 0.001D, player.aabbShape.boundingBox.minZ + 0.001D);
+        Vector3i max = Vector3i.from(player.aabbShape.boundingBox.maxX - 0.001D, player.aabbShape.boundingBox.maxY - 0.001D, player.aabbShape.boundingBox.maxZ - 0.001D);
 
         final Mutable mutable = new Mutable();
         for (int i = min.getX(); i <= max.getX(); ++i) {for (int j = min.getY(); j <= max.getY(); ++j) {for (int k = min.getZ(); k <= max.getZ(); ++k) {
@@ -295,7 +295,7 @@ public class EntityTicker {
 
             player.compensatedWorld.getBlockState(i, j, k, 0).entityInside(player, mutable);
         }}}
-        OneWayCollision.collectInsideActor(this.player, this.player.depenetration, this.player.boundingBox);
+        OneWayCollision.collectInsideActor(this.player, this.player.depenetration, this.player.aabbShape.boundingBox);
     }
 
     public final BounceGravityCorrection doSelfMove(Vec3 vec3) {

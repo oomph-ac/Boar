@@ -58,7 +58,7 @@ public final class PredictionState {
     private PredictionState(final BoarPlayer player) {
         this.position = player.stateVector.position.clone();
         this.prevPosition = player.stateVector.prevPosition.clone();
-        this.boundingBox = player.boundingBox.clone();
+        this.boundingBox = player.aabbShape.boundingBox.clone();
         this.nativeOriginY = player.nativeOriginY;
 
         this.velocity = player.stateVector.velocity.clone();
@@ -113,7 +113,7 @@ public final class PredictionState {
     public void restore(final BoarPlayer player) {
         player.stateVector.position = this.position.clone();
         player.stateVector.prevPosition = this.prevPosition.clone();
-        player.boundingBox = this.boundingBox.clone();
+        player.aabbShape.boundingBox = this.boundingBox.clone();
         player.nativeOriginY = this.nativeOriginY;
 
         player.stateVector.velocity = this.velocity.clone();

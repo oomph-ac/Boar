@@ -232,7 +232,7 @@ public class BedrockCollision {
         }
 
         if (state.is(Blocks.SCAFFOLDING)) {
-            boolean above = player.boundingBox.minY > vector3i.getY() + 1 - 1.0E-5F;
+            boolean above = player.aabbShape.boundingBox.minY > vector3i.getY() + 1 - 1.0E-5F;
             if (above && !player.input.has(PlayerAuthInputData.WANT_DOWN)) {
                 return SCAFFOLDING_NORMAL_SHAPE;
             } else {

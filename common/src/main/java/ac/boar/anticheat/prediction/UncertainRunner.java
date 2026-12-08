@@ -346,14 +346,14 @@ public class UncertainRunner {
         }
 
         // Let's check to see if the player is actually inside a block...
-        final List<Box> collisions = player.compensatedWorld.collectColliders(new ArrayList<>(), player.boundingBox.contract(1.0E-3F));
+        final List<Box> collisions = player.compensatedWorld.collectColliders(new ArrayList<>(), player.aabbShape.boundingBox.contract(1.0E-3F));
         if (collisions.isEmpty()) {
             return;
         }
 
         final int signX = MathUtil.sign(pushTowardsClosetSpaceVel.x), signZ = MathUtil.sign(pushTowardsClosetSpaceVel.z);
         final int targetX = GenericMath.floor(player.stateVector.position.x) + signX, targetZ = GenericMath.floor(player.stateVector.position.z) + signZ;
-        final Box box = new Box(targetX, player.boundingBox.minY, targetZ, targetX + 1, player.boundingBox.maxY, targetZ + 1).contract(1.0E-3F);
+        final Box box = new Box(targetX, player.aabbShape.boundingBox.minY, targetZ, targetX + 1, player.aabbShape.boundingBox.maxY, targetZ + 1).contract(1.0E-3F);
 
         // The direction player is trying to move to is also not empty, so this is likely wrong.
         // TODO: Not reliable.... Well let's rely on vanilla to prevent phase then...

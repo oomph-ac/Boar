@@ -253,8 +253,8 @@ public class LegacyAuthInputPackets {
 
     private static void updateVanillaOffset(final BoarPlayer player) {
         // VanillaOffsetSystemUtil::_clientTick and UnderWaterSensingSystem::doUnderWaterSensing.
-        player.headSampleOffsetY = player.previousVanillaOffsetY;
-        player.previousVanillaOffsetY = player.vanillaOffsetY;
+        player.headSampleOffsetY = player.vanillaOffset.previousVanillaOffsetY;
+        player.vanillaOffset.previousVanillaOffsetY = player.vanillaOffset.vanillaOffsetY;
 
         // UpdateHorizontalPoseSystem::update
         final boolean horizontal = player.actorDataFlag.has(EntityFlag.GLIDING)
@@ -269,7 +269,7 @@ public class LegacyAuthInputPackets {
             targetEyeHeight = 1.62001F - player.sneakingEyeHeightReduction;
         }
         final float targetOffsetY = 1.62001F - targetEyeHeight; // VanillaOffsetSystemUtil::_clientTick - there's supposed to be an offset here but all paths seem to produce zero
-        player.vanillaOffsetY += (targetOffsetY - player.vanillaOffsetY) * 0.5F;
+        player.vanillaOffset.vanillaOffsetY += (targetOffsetY - player.vanillaOffset.vanillaOffsetY) * 0.5F;
     }
 
     // SprintTriggerSystem: no sprint start with 6 food or less without MayFly (doSetRequestTick), or while the used item slows the player (doIntentTick).

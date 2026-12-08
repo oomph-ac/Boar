@@ -15,7 +15,7 @@ import java.util.List;
 
 public class Collider {
     public static boolean canFallAtLeast(final BoarPlayer player, float offsetX, float offsetZ, float f) {
-        Box probe = player.boundingBox.expand(-0.025F, 0, -0.025F).offset(offsetX, -f, offsetZ);
+        Box probe = player.aabbShape.boundingBox.expand(-0.025F, 0, -0.025F).offset(offsetX, -f, offsetZ);
         return player.compensatedWorld.noCollision(probe);
     }
 
@@ -56,7 +56,7 @@ public class Collider {
     // The player's move: the player box, auto-step at PlayerData.STEP_HEIGHT, and the client step test (clientAcceptsAutoStep).
     public static MoveResult collideMove(final BoarPlayer player, final Vec3 requestedMovement, final DepenetrationComponent state,
                                          final boolean pushTowardsClosestSpaceFlag) {
-        return collideBox(player, player.boundingBox, requestedMovement, PlayerData.STEP_HEIGHT, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE), state, pushTowardsClosestSpaceFlag, true);
+        return collideBox(player, player.aabbShape.boundingBox, requestedMovement, PlayerData.STEP_HEIGHT, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE), state, pushTowardsClosestSpaceFlag, true);
     }
 
     // Moves any box with no push-out limit and no change to a DepenetrationComponent. Auto-step runs when stepHeight is above zero.

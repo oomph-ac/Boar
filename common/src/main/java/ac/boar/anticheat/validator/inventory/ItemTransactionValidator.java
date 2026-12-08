@@ -504,7 +504,7 @@ public final class ItemTransactionValidator {
 
                                 placementDebug("attempt clicked=" + position + " face=" + blockFace + " placePos=" + placePos
                                         + " replacesClicked=" + replacesClicked + " mergesSlab=" + (slabMergePos != null) + " item=" + describe(heldItem.getData())
-                                        + " prediction=" + packet.getClientInteractPrediction() + " playerBox=" + player.boundingBox);
+                                        + " prediction=" + packet.getClientInteractPrediction() + " playerBox=" + player.aabbShape.boundingBox);
 
                                 player.blockPlacements.onClientPlace(placePos, packet.getBlockPosition(), Direction.fromInt(packet.getBlockFace()), player.compensatedWorld.getRawBlockAt(placePos.getX(), placePos.getY(), placePos.getZ(), 0));
                                 player.compensatedWorld.updateBlock(placePos, 0, placedRuntimeId);
@@ -660,7 +660,7 @@ public final class ItemTransactionValidator {
         }
 
         for (final Box box : boxes) {
-            if (box.intersects(player.boundingBox)) {
+            if (box.intersects(player.aabbShape.boundingBox)) {
                 return "intersects player box=" + box;
             }
         }

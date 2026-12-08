@@ -122,7 +122,7 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
 
     @Override
     public void entityInside(BoarPlayer player, Mutable pos) {
-        if (is(Blocks.POWDER_SNOW) && player.boundingBox.offset(0, 1.0E-3F, 0).contains(pos.getX(), pos.getY(), pos.getZ())) {
+        if (is(Blocks.POWDER_SNOW) && player.aabbShape.boundingBox.offset(0, 1.0E-3F, 0).contains(pos.getX(), pos.getY(), pos.getZ())) {
             return;
         }
 

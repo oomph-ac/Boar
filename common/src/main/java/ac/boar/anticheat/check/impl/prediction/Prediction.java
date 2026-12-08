@@ -194,7 +194,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
             return false;
         }
 
-        final Box serverBox = player.boundingBox.contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
+        final Box serverBox = player.aabbShape.boundingBox.contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
         final Box clientBox = player.dimensions.getBoxAt(player.claim.position()).contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
         final boolean serverFree = player.compensatedWorld.noCollision(serverBox);
         final boolean clientFree = player.compensatedWorld.noCollision(clientBox);

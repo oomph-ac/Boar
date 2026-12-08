@@ -136,7 +136,7 @@ public class LivingTicker extends EntityTicker {
 
         player.cachedOnPos = null;
 
-        Box oldBox = player.boundingBox.clone();
+        Box oldBox = player.aabbShape.boundingBox.clone();
 
         this.player.depenetration.removeSeparatedOneWayBoxes(oldBox);
         this.travelRidden(input);
@@ -144,7 +144,7 @@ public class LivingTicker extends EntityTicker {
 
         if (player.autoSpinAttackTicks > 0) {
             --player.autoSpinAttackTicks;
-            this.checkAutoSpinAttack(oldBox, player.boundingBox);
+            this.checkAutoSpinAttack(oldBox, player.aabbShape.boundingBox);
         }
 
         // Seems to be the case, even if the server doesn't send the data packet, this will still get determined at the end of the tick.
@@ -152,16 +152,16 @@ public class LivingTicker extends EntityTicker {
         player.actorDataFlag.set(EntityFlag.IN_ASCENDABLE_BLOCK, false);
         player.actorDataFlag.set(EntityFlag.OVER_DESCENDABLE_BLOCK, false);
         player.actorDataFlag.set(EntityFlag.OVER_SCAFFOLDING, false);
-        final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(player.boundingBox);
+        final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(player.aabbShape.boundingBox);
         while (iterator.step()) {
             int x = iterator.getX(), y = iterator.getY(), z = iterator.getZ();
             if (player.compensatedWorld.isChunkLoaded(x, z)) {
                 int flooredY = GenericMath.floor(player.stateVector.position.y);
                 if (player.compensatedWorld.getBlockState(x, y, z, 0).is(Blocks.SCAFFOLDING)) {
-                    if (y == flooredY && player.boundingBox.intersects(x, y, z, x + 1, y + 1, z + 1)) {
+                    if (y == flooredY && player.aabbShape.boundingBox.intersects(x, y, z, x + 1, y + 1, z + 1)) {
                         player.actorDataFlag.set(EntityFlag.IN_SCAFFOLDING, true);
                         player.actorDataFlag.set(EntityFlag.IN_ASCENDABLE_BLOCK, true);
-                    } else if (y + 1 == flooredY && player.boundingBox.offset(0, -1, 0).intersects(x, y, z, x + 1, y + 1, z + 1)) {
+                    } else if (y + 1 == flooredY && player.aabbShape.boundingBox.offset(0, -1, 0).intersects(x, y, z, x + 1, y + 1, z + 1)) {
                         player.actorDataFlag.set(EntityFlag.OVER_DESCENDABLE_BLOCK, true);
                     }
                 }

@@ -713,7 +713,7 @@ public final class BoarPlayer extends PlayerData {
             Vector3i blockPos = null;
             float d = Float.MAX_VALUE;
 
-            final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(boundingBox.expand(1.0E-3F));
+            final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(aabbShape.boundingBox.expand(1.0E-3F));
             while (iterator.step()) {
                 int x = iterator.getX(), y = iterator.getY(), z = iterator.getZ();
                 Vector3i blockPos2 = Vector3i.from(x, y, z);
@@ -740,7 +740,7 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public boolean isRegionUnloaded() {
-        final Box lv = this.boundingBox.expand(1);
+        final Box lv = this.aabbShape.boundingBox.expand(1);
         int i = GenericMath.floor(lv.minX);
         int j = GenericMath.ceil(lv.maxX);
         int k = GenericMath.floor(lv.minZ);
@@ -773,7 +773,7 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public boolean doesNotCollide(float offsetX, float offsetY, float offsetZ) {
-        return this.doesNotCollide(this.boundingBox.offset(offsetX, offsetY, offsetZ));
+        return this.doesNotCollide(this.aabbShape.boundingBox.offset(offsetX, offsetY, offsetZ));
     }
 
     private boolean doesNotCollide(Box box) {

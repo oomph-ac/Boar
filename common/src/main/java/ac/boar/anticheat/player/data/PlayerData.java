@@ -1,5 +1,7 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.VanillaOffsetComponent;
+import ac.boar.anticheat.entity.component.AABBShapeComponent;
 import ac.boar.anticheat.entity.component.StateVectorComponent;
 import ac.boar.anticheat.entity.component.ActorDataFlagComponent;
 import ac.boar.anticheat.entity.component.ActorRotationComponent;
@@ -133,7 +135,7 @@ public class PlayerData {
     // The swimAmount rises toward 1 while swimming or crawling. Otherwise, it falls toward 0
     public final SwimAmountComponent swimAmount = this.entityContext.addComponent(SwimAmountComponent.TYPE, new SwimAmountComponent());
 
-    public float vanillaOffsetY = 0.0F, previousVanillaOffsetY = 0.0F;
+    public final VanillaOffsetComponent vanillaOffset = this.entityContext.addComponent(VanillaOffsetComponent.TYPE, new VanillaOffsetComponent());
     public float headSampleOffsetY = 0.0F;
 
     public boolean doingInventoryAction;
@@ -207,7 +209,7 @@ public class PlayerData {
     public EntityDimensions dimensions = EntityDimensions.changing(0.6F, 1.8F).withEyeHeight(1.62F);
     // The server's WIDTH, HEIGHT and SCALE of the player, which the client keeps apart.
     public float synchedWidth = 0.6F, synchedHeight = 1.8F, synchedScale = 1;
-    public Box boundingBox = Box.EMPTY;
+    public final AABBShapeComponent aabbShape = this.entityContext.addComponent(AABBShapeComponent.TYPE, new AABBShapeComponent());
 
     public Vec3 lastTickFinalVelocity = Vec3.ZERO;
 
@@ -321,7 +323,7 @@ public class PlayerData {
     }
 
     public final void setBoundingBox(Vec3 vec3) {
-        this.boundingBox = this.dimensions.getBoxAt(vec3.x, vec3.y, vec3.z);
+        this.aabbShape.boundingBox = this.dimensions.getBoxAt(vec3.x, vec3.y, vec3.z);
     }
 
     // Sets x and z, and removes the component when neither holds, as FinalizeMoveSystemImpl::tickFinalizeMoveSystem (1051a3204) does.

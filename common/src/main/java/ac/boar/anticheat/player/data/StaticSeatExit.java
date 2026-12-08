@@ -37,7 +37,7 @@ public final class StaticSeatExit {
      */
     public static Result select(BoarPlayer player, StaticSeatTracker.Actor actor) {
         final Vector3f base = seatOrigin(actor, player.seatOffset);
-        final Box box = player.boundingBox;
+        final Box box = player.aabbShape.boundingBox;
         final float width = Math.min(box.maxX - box.minX, 1F), height = box.maxY - box.minY;
         if (!finite(base.getX(), base.getY(), base.getZ(), width, height) || width <= 0 || height <= 0 || height > 8) {
             return null;
