@@ -17,8 +17,9 @@ public interface BoarItemStack {
 
     ItemData toItemData(NetworkSession session);
 
+    // An item Boar does not know is no item.
     static BoarItemStack of(NetworkSession session, ItemData data) {
-        return ItemStackInst.provider().create(session, data);
+        return ItemStackInst.provider().create(session, UnknownItem.is(data) ? ItemData.AIR : data);
     }
 
     static BoarItemStack of(NetworkSession session, Reference<Item> item, int amount) {

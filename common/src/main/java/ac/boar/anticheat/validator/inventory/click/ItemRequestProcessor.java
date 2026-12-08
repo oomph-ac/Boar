@@ -7,19 +7,13 @@ import ac.boar.anticheat.compensated.cache.container.impl.PlayerUIContainerCache
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
+import ac.boar.anticheat.validator.inventory.click.craft.CraftCheck;
+import ac.boar.anticheat.validator.inventory.click.craft.ItemStackRequestActionCraftHandler;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
-import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerType;
-import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
-import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.RecipeData;
-import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.ShapedRecipeData;
-import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.ShapelessRecipeData;
-import org.cloudburstmc.protocol.bedrock.data.inventory.descriptor.DefaultDescriptor;
-import org.cloudburstmc.protocol.bedrock.data.inventory.descriptor.InvalidDescriptor;
-import org.cloudburstmc.protocol.bedrock.data.inventory.descriptor.ItemDescriptorWithCount;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequest;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequestSlotData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.*;
@@ -31,8 +25,6 @@ import java.util.List;
 public class ItemRequestProcessor {
     private final BoarPlayer player;
 
-    private final List<ItemCache> queuedItems = new ArrayList<>();
-
     // Collects the reason of every failed action across the whole packet.
     // Used for debug output when mitigations are off. Failures do not stop
     // processing, so the compensated inventory keeps tracking like before.
@@ -43,6 +35,8 @@ public class ItemRequestProcessor {
     private final List<String> skippedReasons = new ArrayList<>();
 
     private int requestId;
+    // The craft of the request, made at its first craft action.
+    private ItemStackRequestActionCraftHandler craft;
     // Whether the request has an action that makes an item, the only kind after which the client names the created output.
     private boolean creates;
 
@@ -56,6 +50,13 @@ public class ItemRequestProcessor {
         return true;
     }
 
+    private boolean report(final CraftCheck check) {
+        if (check.failure() != null) {
+            return fail(check.failure());
+        }
+        return check.unchecked() == null || skip(check.unchecked());
+    }
+
     private static boolean slotOutOfBounds(final ContainerCache cache, final int slot) {
         return cache == null || !cache.holdsSlot(slot);
     }
@@ -64,6 +65,7 @@ public class ItemRequestProcessor {
         final int before = this.failReasons.size();
         final int skippedBefore = this.skippedReasons.size();
         this.requestId = request.getRequestId();
+        this.craft = null;
         this.creates = false;
         for (final ItemStackRequestAction action : request.getActions()) {
             this.creates |= switch (action.getType()) {
@@ -107,15 +109,23 @@ public class ItemRequestProcessor {
             }
         }
 
-        this.queuedItems.clear();
-
         if (this.failReasons.size() != before || this.skippedReasons.size() != skippedBefore) {
             player.compensatedInventory.markUnchecked(request.getRequestId());
+        }
+        if (this.craft != null && this.failReasons.size() == before) {
+            this.craft.accepted();
         }
         return this.failReasons.size() == before;
     }
 
-    public boolean handle(final ItemStackRequestAction action) {
+    private ItemStackRequestActionCraftHandler craft() {
+        if (this.craft == null) {
+            this.craft = new ItemStackRequestActionCraftHandler(player);
+        }
+        return this.craft;
+    }
+
+    private boolean handle(final ItemStackRequestAction action) {
         final CompensatedInventory inventory = player.compensatedInventory;
         final ItemStackRequestActionType type = action.getType();
         for (final ItemStackRequestSlotData slot : slotsOf(action)) {
@@ -126,160 +136,17 @@ public class ItemRequestProcessor {
         }
 
         switch (type) {
-            case CRAFT_CREATIVE -> {
-                if (player.gameType != GameType.CREATIVE) {
-                    return fail("CRAFT_CREATIVE: not in creative, gameType=" + player.gameType);
-                }
-
-                final CraftCreativeAction creativeAction = (CraftCreativeAction) action;
-                final ItemData item = inventory.getCreativeData().get(creativeAction.getCreativeItemNetworkId());
-                if (item == null) {
-                    return fail("CRAFT_CREATIVE: unknown creative item network id " + creativeAction.getCreativeItemNetworkId());
-                }
-
-                // Creative item yay! Also, we have to grab the item definition we stored instead of
-                // the one player send to prevent they send some weird shit item to try anything funny.
-                this.queuedItems.add(ItemCache.build(inventory, item));
-            }
-
-            case CRAFT_RECIPE -> {
-                final CraftRecipeAction craftAction = (CraftRecipeAction) action;
-                final ContainerCache grid = inventory.playerUIContainer;
-                final boolean workbench = inventory.openContainer != null && inventory.openContainer.getType() == ContainerType.WORKBENCH;
-                {
-                    final RecipeData rawRecipe = inventory.getCraftingData().get(craftAction.getRecipeNetworkId());
-                    if (rawRecipe == null) {
-                        // System.out.println("No recipe found!");
-                        break;
-                    }
-
-                    final List<ItemData> ingredients = new ArrayList<>();
-                    final int firstSlot = workbench ? PlayerUIContainerCache.CRAFTING_3X3_FIRST_SLOT : PlayerUIContainerCache.CRAFTING_2X2_FIRST_SLOT;
-                    for (int i = 0; i < (workbench ? 9 : 4); i++) {
-                        ingredients.add(grid.get(firstSlot + i).getData());
-                    }
-
-                    List<ItemData> results = null;
-                    if (!workbench) {
-                        final List<ItemDescriptorWithCount> needed = rawRecipe instanceof ShapelessRecipeData shapeless2
-                                ? shapeless2.getIngredients()
-                                : rawRecipe instanceof ShapedRecipeData shaped2 ? shaped2.getIngredients() : null;
-                        if (needed == null) {
-                            break;
-                        }
-
-                        for (final ItemDescriptorWithCount descriptor : needed) {
-                            if (!(descriptor.getDescriptor() instanceof DefaultDescriptor defaultDescriptor)) {
-                                continue;
-                            }
-
-                            boolean found = false;
-                            for (final ItemData item : ingredients) {
-                                if (ItemTransactionValidator.validate(item.getDefinition(), defaultDescriptor.getItemId())) {
-                                    found = true;
-                                }
-                            }
-
-                            if (!found) {
-                                return fail("CRAFT_RECIPE(grid): missing ingredient "
-                                        + ItemTransactionValidator.describe(defaultDescriptor.getItemId())
-                                        + ", recipeNetId=" + craftAction.getRecipeNetworkId());
-                            }
-                        }
-
-                        results = rawRecipe instanceof ShapelessRecipeData shapeless3
-                                ? shapeless3.getResults()
-                                : ((ShapedRecipeData) rawRecipe).getResults();
-                        for (final ItemData data : results) {
-                            this.queuedItems.add(ItemCache.build(inventory, data));
-                        }
-                        break;
-                    }
-
-                    // Simple silly crafting validation.
-                    if (rawRecipe instanceof ShapelessRecipeData shapeless) {
-                        for (final ItemDescriptorWithCount descriptor : shapeless.getIngredients()) {
-                            if (descriptor.getDescriptor() instanceof DefaultDescriptor defaultDescriptor) {
-                                boolean valid = false;
-                                for (final ItemData item : ingredients) {
-                                    if (ItemTransactionValidator.validate(item.getDefinition(), defaultDescriptor.getItemId())) {
-                                        valid = true;
-                                    }
-                                }
-
-                                if (!valid) {
-                                    // System.out.println("INVALID CRAFTING - SHAPELESS - INGREDIENTS!");
-                                    return fail("CRAFT_RECIPE(shapeless): missing ingredient "
-                                            + ItemTransactionValidator.describe(defaultDescriptor.getItemId())
-                                            + ", recipeNetId=" + craftAction.getRecipeNetworkId());
-                                }
-                            }
-                        }
-
-                        results = shapeless.getResults();
-                    } else if (rawRecipe instanceof ShapedRecipeData shaped) {
-                        final List<ItemDefinition> predictedIngredients = new ArrayList<>();
-
-                        for (final ItemDescriptorWithCount descriptor : shaped.getIngredients()) {
-                            if (descriptor.getDescriptor() instanceof DefaultDescriptor defaultDescriptor) {
-                                predictedIngredients.add(defaultDescriptor.getItemId());
-                            } else if (descriptor.getDescriptor() instanceof InvalidDescriptor) {
-                                predictedIngredients.add(ItemDefinition.AIR);
-                            }
-                        }
-
-                        for (int i = 0; i < predictedIngredients.size(); i++) {
-                            final ItemDefinition predicted = predictedIngredients.get(i);
-                            final ItemDefinition claimed = ingredients.get(i).getDefinition();
-
-                            if (!ItemTransactionValidator.validate(predicted, claimed)) {
-                                // System.out.println("INVALID CRAFTING - SHAPED - INGREDIENTS!");
-                                return fail("CRAFT_RECIPE(shaped): ingredient mismatch at index " + i
-                                        + ", predicted=" + ItemTransactionValidator.describe(predicted)
-                                        + ", claimed=" + ItemTransactionValidator.describe(claimed)
-                                        + ", recipeNetId=" + craftAction.getRecipeNetworkId());
-                            }
-                        }
-
-                        results = shaped.getResults();
-                    }
-
-                    // System.out.println("Valid crafting yay!");
-                    if (results != null) {
-                        for (final ItemData data : results) {
-                            this.queuedItems.add(ItemCache.build(inventory, data));
-                        }
-                    }
-                }
+            case CRAFT_RECIPE, CRAFT_RECIPE_AUTO, CRAFT_CREATIVE, CRAFT_RECIPE_OPTIONAL, CRAFT_REPAIR_AND_DISENCHANT, CRAFT_LOOM, CRAFT_NON_IMPLEMENTED_DEPRECATED,
+                 LAB_TABLE_COMBINE -> {
+                return this.report(this.craft().handleCraftAction(action));
             }
 
             case CRAFT_RESULTS_DEPRECATED -> {
-                if (this.queuedItems.isEmpty()) {
-                    return fail("CRAFT_RESULTS: no queued craft results");
-                }
+                return this.report(this.craft().handleCraftResults((CraftResultsDeprecatedAction) action));
+            }
 
-                final CraftResultsDeprecatedAction craftResult = (CraftResultsDeprecatedAction) action;
-
-                for (final ItemData item : craftResult.getResultItems()) {
-                    boolean valid = false;
-                    for (final ItemCache predicted : this.queuedItems) {
-                        if (item.isNull()) {
-                            continue;
-                        }
-
-                        if (ItemTransactionValidator.validate(item, predicted.getData()) && (item.getCount() == predicted.count() ||
-                                player.gameType == GameType.CREATIVE)) {
-                            valid = true;
-                        }
-                    }
-
-                    if (!valid) {
-                        return fail("CRAFT_RESULTS: unexpected result item " + ItemTransactionValidator.describe(item)
-                                + ", queuedResults=" + this.queuedItems.size());
-                    }
-                }
-
-                // System.out.println("Valid crafting yay! (2)");
+            case CREATE -> {
+                return this.report(this.craft().handleCreate((CreateAction) action));
             }
 
             case TAKE, PLACE -> {
@@ -307,7 +174,8 @@ public class ItemRequestProcessor {
                 final ContainerCache destinationContainer = this.findContainer(destination);
 
                 // From creative menu, crafting or other actions.
-                final boolean create = !this.queuedItems.isEmpty() && sourceSlot == 50 && source.getContainer() == ContainerSlotType.CREATED_OUTPUT;
+                final ItemCache createdOutput = source.getContainer() == ContainerSlotType.CREATED_OUTPUT ? this.craft().createdOutput() : null;
+                final boolean create = createdOutput != null;
 
                 if (sourceSlot < 0 || destinationSlot < 0) {
                     return fail(type + ": negative slot, source=" + source.getContainer() + ":" + sourceSlot
@@ -321,7 +189,7 @@ public class ItemRequestProcessor {
                     return skip(type + ": destination " + destination.getContainer() + ":" + destinationSlot + " may not be properly modelled");
                 }
 
-                final ItemCache sourceData = create ? this.queuedItems.get(0) : sourceContainer.get(sourceSlot);
+                final ItemCache sourceData = create ? createdOutput : sourceContainer.get(sourceSlot);
                 final ItemCache destinationData = destinationContainer.get(destinationSlot);
 
                 // Player try to move this item to an already occupied destination, and is sending TAKE/PLACE instead of SWAP.
@@ -346,7 +214,9 @@ public class ItemRequestProcessor {
                 count = Math.max(0, count);
 
                 // Now simply move, lol.
-                if (!create) {
+                if (create) {
+                    this.craft().takeCreatedOutput(count);
+                } else {
                     this.remove(sourceContainer, sourceSlot, sourceData, count);
                 }
 
@@ -415,6 +285,17 @@ public class ItemRequestProcessor {
                     }
 
                     this.remove(inventory.playerUIContainer, PlayerUIContainerCache.CURSOR_SLOT, cursor, dropAction.getCount());
+                } else if (source.getContainer() == ContainerSlotType.CREATED_OUTPUT) {
+                    // ContainerManagerController::_autoPlaceOrDrop drops what is left of the results when the inventory is full.
+                    final ItemCache createdOutput = this.craft().createdOutput();
+                    if (createdOutput == null) {
+                        return skip("DROP: the created output holds a result Boar does not know");
+                    }
+                    if (player.gameType != GameType.CREATIVE && (dropAction.getCount() <= 0 || dropAction.getCount() > createdOutput.count())) {
+                        return fail("DROP: invalid count from the created output, requested=" + dropAction.getCount() + ", available=" + createdOutput.count()
+                                + ", item=" + ItemTransactionValidator.describe(createdOutput.getData()));
+                    }
+                    this.craft().takeCreatedOutput(dropAction.getCount());
                 } else { // Dropping by pressing Q?
                     final ContainerCache sourceContainer = this.findContainer(source);
                     if (slotOutOfBounds(sourceContainer, slot)) {

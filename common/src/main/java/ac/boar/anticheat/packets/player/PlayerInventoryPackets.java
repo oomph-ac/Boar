@@ -5,6 +5,7 @@ import ac.boar.anticheat.ack.Acknowledgment;
 import ac.boar.anticheat.ack.types.ContainerOpenAck;
 import ac.boar.anticheat.ack.types.CraftingDataAck;
 import ac.boar.anticheat.ack.types.CreativeContentAck;
+import ac.boar.anticheat.ack.types.EnchantOptionsAck;
 import ac.boar.anticheat.ack.types.HotbarSlotAck;
 import ac.boar.anticheat.ack.types.InventoryContentAck;
 import ac.boar.anticheat.ack.types.InventorySlotAck;
@@ -17,6 +18,7 @@ import ac.boar.anticheat.compensated.cache.container.impl.TradeContainerCache;
 import ac.boar.anticheat.check.impl.inventory.Inventory;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.SlotPrediction;
+import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.block.BlockUtil;
@@ -330,6 +332,10 @@ public class PlayerInventoryPackets {
         player.queueAcknowledgment(new ContainerOpenAck(packet.getId(), packet.getType(), packet.getBlockPosition(), packet.getUniqueEntityId()));
     }
 
+    public static void onEnchantOptions(final BoarPlayer player, final BoarPacketContext context, final PlayerEnchantOptionsPacket packet) {
+        player.queueAcknowledgment(new EnchantOptionsAck(List.copyOf(packet.getOptions())));
+    }
+
     public static void onTrade(final BoarPlayer player, final BoarPacketContext context, final UpdateTradePacket packet) {
         // The client opens the trade for its own player and does not read the packet's player ID.
         player.sendLatencyStack(new UpdateTradeAck((byte) packet.getContainerId(), packet.getOffers(), packet.getTraderUniqueEntityId()));
@@ -475,6 +481,10 @@ public class PlayerInventoryPackets {
         inv.openContainer = null;
         final ContainerCache existing = ack.type() == ContainerType.INVENTORY ? inv.getContainer(ack.id()) : null;
         inv.openContainer = Objects.requireNonNullElseGet(existing, () -> new ContainerCache(inv, ack.id(), ack.type(), ack.blockPosition(), ack.uniqueEntityId()));
+    }
+
+    public static void applyEnchantOptions(final BoarPlayer player, final EnchantOptionsAck ack) {
+        player.compensatedInventory.setEnchantOptions(ack.options());
     }
 
     public static void applyUpdateTrade(final BoarPlayer player, final UpdateTradeAck ack) {
@@ -636,16 +646,17 @@ public class PlayerInventoryPackets {
                         continue;
                     }
 
+                    // Boar skipped or failed an action of the request, which may have put another item here, so the slot holds an item Boar does not know until the server sends it.
+                    if (inv.isUnchecked(response.getRequestId())) {
+                        cache.set(slot, withStack(ItemCache.build(inv, UnknownItem.of(1)), slotInfo));
+                        continue;
+                    }
                     final ItemCache current = cache.getBacking(slot);
                     if (current.isEmpty()) {
                         // The server has an item here but Boar has none?
                         continue;
                     }
                     cache.set(slot, withStack(current, slotInfo));
-                    // Boar skipped or failed an action of the request, which may have put another item here, so the client's item is not known until the server sends it.
-                    if (cache == inv.inventoryContainer && inv.isUnchecked(response.getRequestId())) {
-                        inv.inventoryContainer.markUnknownToBoar(slot);
-                    }
                     continue;
                 }
 

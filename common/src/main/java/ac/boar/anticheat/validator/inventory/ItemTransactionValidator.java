@@ -7,6 +7,7 @@ import ac.boar.anticheat.data.InteractionResult;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.ItemCache;
+import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.MathUtil;
@@ -430,8 +431,11 @@ public final class ItemTransactionValidator {
                             }
                         }
 
-                        if (item.isBlock()) { // Handle block item after bucket.
-                            Block mappedBlock = BlockMappings.get().getItemToBlock().get(item);
+                        // When Boar does not know the held item, it places the block of the item the client names only if that block moves a player as stone does.
+                        final boolean claimed = UnknownItem.is(heldItem.getData()) && packet.getItemInHand() != null;
+                        final Item placedItem = claimed ? BoarItemStack.of(player.getSession(), packet.getItemInHand()).item() : item;
+                        if (placedItem.isBlock()) { // Handle block item after bucket.
+                            Block mappedBlock = BlockMappings.get().getItemToBlock().get(placedItem);
                             boolean known = mappedBlock != null && !mappedBlock.is(Blocks.AIR);
 
                             // Clicking a replaceable block (tall grass, snow layer...) puts the new block in its spot instead of next to it.
@@ -452,6 +456,11 @@ public final class ItemTransactionValidator {
                                     placePos = slabMergePos;
                                     state1 = player.compensatedWorld.getBlockState(slabMergePos, 0)
                                             .with(Properties.SLAB_TYPE, "double").with(Properties.WATERLOGGED, false);
+                                }
+                                if (claimed && !movesAsStone(state1)) {
+                                    placementDebug("denied placePos=" + placePos + " reason=claimed block " + state1.block() + " of an item Boar does not know");
+                                    BlockUtil.restoreCorrectBlock(player, placePos);
+                                    return true;
                                 }
                                 final int placedRuntimeId = player.mappingInfo.fromIntermediary().applyAsInt(state1.intermediaryId());
 
@@ -499,11 +508,11 @@ public final class ItemTransactionValidator {
                                     + " using=" + describe(player.getItemInUse().getStack()));
                         }
 
-                        if (packet.getItemInHand() == null || !validate(SD1, packet.getItemInHand())) {
+                        if (packet.getItemInHand() == null || UnknownItem.is(SD1) || !validate(SD1, packet.getItemInHand())) {
                             // If for some reason we don't have an item here in Boar's inventory we'll inspect the client-authoritative item. Shouldn't cause
                             // too many issues since it would result in a slow-down if anything with no benefits to a cheater.
                             // TODO: Look into potential inventory bugs
-                            if (isEmpty(SD1) && !isEmpty(packet.getItemInHand())) {
+                            if ((isEmpty(SD1) || UnknownItem.is(SD1)) && !isEmpty(packet.getItemInHand())) {
                                 final BoarItemStack claimed = BoarItemStack.of(player.getSession(), packet.getItemInHand());
                                 if (claimed.item() != null) {
                                     this.handleUseClick(packet.getItemInHand(), claimed.item());
@@ -603,6 +612,15 @@ public final class ItemTransactionValidator {
             "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:evocation_fang",
             "minecraft:leash_knot", "minecraft:painting"
     );
+
+    private static final Box FULL_BLOCK = new Box(0, 0, 0, 1, 1, 1);
+
+    // A full block with stone's friction and jump, that does not bounce and is not climbed.
+    private static boolean movesAsStone(final BoarBlockState state) {
+        final List<Box> boxes = state.getCollisionBoxes();
+        return boxes.size() == 1 && boxes.getFirst().equals(FULL_BLOCK) && state.getFriction() == 0.6F && state.getJumpFactor() == 1 && state.getBlockBounciness() == 0
+                && !BlockMappings.get().getClimbableBlocks().contains(state.block());
+    }
 
     // Returns why a block can't go at this spot, or null if it can.
     // mergesSlab: the spot holds a single slab that turns into a double slab. Entities still block it (SlabBlockItemUtil::convertToDoubleBlock).

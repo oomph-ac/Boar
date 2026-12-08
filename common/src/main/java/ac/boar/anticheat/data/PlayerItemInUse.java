@@ -1,6 +1,8 @@
 package ac.boar.anticheat.data;
 
 import ac.boar.anticheat.compensated.CompensatedInventory;
+import ac.boar.anticheat.data.inventory.ItemCache;
+import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.StringUtil;
 import ac.boar.mappings.item.Item;
@@ -31,7 +33,7 @@ public class PlayerItemInUse {
     private float slowdownFactor = DEFAULT_SLOWDOWN_FACTOR;
     // Whether the last tick had the use, so its time runs from the tick after the one it started in.
     private boolean wasUsing;
-    // The use started with the item the client claimed, as Boar's held slot was empty.
+    // The use started with the item the client claimed, as Boar's held slot was empty or held an item Boar does not know.
     private boolean fromClaim;
 
     // The server's metadata says the player uses an item, but the client never started to use one.
@@ -66,8 +68,8 @@ public class PlayerItemInUse {
         if (this.stack != ItemData.AIR && this.item != null) {
             final CompensatedInventory inventory = this.player.compensatedInventory;
             final ItemData held = inventory.inventoryContainer.getHeldItemData();
-            final boolean heldEmpty = inventory.inventoryContainer.getHeldItemCache().isEmpty();
-            // Boar's empty slot under a use of the claimed item is a gap in Boar's inventory, not the client's, so the item rules wait until the slot has an item.
+            final boolean heldEmpty = inventory.inventoryContainer.getHeldItemCache().isEmpty() || UnknownItem.is(held);
+            // Boar's empty or unknown slot under a use of the claimed item is a gap in Boar's inventory, not the client's, so the item rules wait until the slot has an item Boar knows.
             if (this.fromClaim && !heldEmpty) {
                 this.fromClaim = false;
                 if (held.getDefinition().getRuntimeId() == this.stack.getDefinition().getRuntimeId()) {
@@ -134,7 +136,8 @@ public class PlayerItemInUse {
         this.stack = usedItem;
         this.item = item;
         this.slot = this.player.compensatedInventory.heldItemSlot;
-        this.fromClaim = this.player.compensatedInventory.inventoryContainer.getHeldItemCache().isEmpty();
+        final ItemCache held = this.player.compensatedInventory.inventoryContainer.getHeldItemCache();
+        this.fromClaim = held.isEmpty() || UnknownItem.is(held.getData());
         // Boar never checked a claimed item, so its use has no time and the default slowdown until Boar's slot has the item.
         this.duration = this.fromClaim ? NO_LIMIT : this.maxDuration();
         this.slowdownFactor = this.fromClaim ? DEFAULT_SLOWDOWN_FACTOR : this.readSlowdownFactor();

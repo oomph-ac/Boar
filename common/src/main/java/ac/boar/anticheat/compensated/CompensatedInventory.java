@@ -18,6 +18,7 @@ import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.nbt.NbtType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerId;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerType;
+import org.cloudburstmc.protocol.bedrock.data.inventory.EnchantOptionData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.PotionMixData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.RecipeData;
@@ -45,6 +46,10 @@ public class CompensatedInventory {
     @Getter
     @Setter
     private List<PotionMixData> potionMixData = new ObjectArrayList<>();
+    // The enchanting table's options the server last sent.
+    @Getter
+    @Setter
+    private List<EnchantOptionData> enchantOptions = List.of();
 
     public int heldItemSlot;
 
@@ -126,7 +131,7 @@ public class CompensatedInventory {
     // Whether the client names another item for this inventory slot than the server's item, or the item the client last changed the slot to.
     // Boar cannot tell while a server write to the slot is unanswered, while a request on the slot waits for its answer, or when a request it did not check may have changed the slot, and the client names an empty slot after it used up or broke the item there.
     public boolean namesOtherItem(final int slot, final ItemData claimed) {
-        if (slot < 0 || slot >= this.inventoryContainer.getContainerSize() || this.hasUnansweredWrite(slot) || this.inventoryContainer.hasPrediction(slot) || this.inventoryContainer.isUnknownToBoar(slot)) {
+        if (slot < 0 || slot >= this.inventoryContainer.getContainerSize() || this.hasUnansweredWrite(slot) || this.inventoryContainer.hasPrediction(slot)) {
             return false;
         }
         final ItemData held = this.inventoryContainer.getItemFromSlot(slot).getData();

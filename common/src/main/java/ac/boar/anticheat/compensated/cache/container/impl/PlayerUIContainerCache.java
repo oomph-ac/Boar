@@ -63,6 +63,11 @@ public class PlayerUIContainerCache extends ContainerCache {
         return SLOTS.containsKey(type);
     }
 
+    // The first slot of this container type here.
+    public static int slotOf(final ContainerSlotType type) {
+        return SLOTS.get(type)[0];
+    }
+
     // Whether this slot belongs to this container type.
     public static boolean isSlotOf(final ContainerSlotType type, final int slot) {
         final int[] slots = SLOTS.get(type);

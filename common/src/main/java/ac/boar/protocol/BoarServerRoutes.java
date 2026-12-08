@@ -33,6 +33,7 @@ import org.cloudburstmc.protocol.bedrock.packet.MoveEntityDeltaPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MovePlayerPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MovementEffectPacket;
 import org.cloudburstmc.protocol.bedrock.packet.NetworkStackLatencyPacket;
+import org.cloudburstmc.protocol.bedrock.packet.PlayerEnchantOptionsPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerHotbarPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
 import org.cloudburstmc.protocol.bedrock.packet.RemoveEntityPacket;
@@ -164,6 +165,9 @@ public final class BoarServerRoutes {
                 .always("checks", PacketCheckRunner::toClient);
         server(ContainerOpenPacket.class)
                 .always("inventory", PlayerInventoryPackets::onContainerOpen)
+                .always("checks", PacketCheckRunner::toClient);
+        server(PlayerEnchantOptionsPacket.class)
+                .always("inventory", PlayerInventoryPackets::onEnchantOptions)
                 .always("checks", PacketCheckRunner::toClient);
         server(UpdateTradePacket.class)
                 .always("inventory", PlayerInventoryPackets::onTrade)
