@@ -26,6 +26,7 @@ import org.cloudburstmc.protocol.bedrock.packet.InventorySlotPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackResponsePacket;
 import org.cloudburstmc.protocol.bedrock.packet.LevelChunkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MobEffectPacket;
+import org.cloudburstmc.protocol.bedrock.packet.MobEquipmentPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MotionPredictionHintsPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MoveEntityAbsolutePacket;
 import org.cloudburstmc.protocol.bedrock.packet.MoveEntityDeltaPacket;
@@ -178,6 +179,9 @@ public final class BoarServerRoutes {
                 .always("checks", PacketCheckRunner::toClient);
         server(PlayerHotbarPacket.class)
                 .always("inventory", PlayerInventoryPackets::onHotbar)
+                .always("checks", PacketCheckRunner::toClient);
+        server(MobEquipmentPacket.class)
+                .always("inventory", PlayerInventoryPackets::onServerMobEquipment)
                 .always("checks", PacketCheckRunner::toClient);
     }
 

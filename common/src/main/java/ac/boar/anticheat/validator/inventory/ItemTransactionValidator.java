@@ -47,7 +47,6 @@ import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -143,6 +142,13 @@ public final class ItemTransactionValidator {
                     player.getItemInUse().release();
                 } else {
                     return fail("ITEM_RELEASE: unknown action: " + packet.getActionType());
+                }
+            }
+
+            // The client attacks with its selected slot (GameMode::_attack), from an input callback that can run after a slot switch and before the tick that sends the switch's MobEquipment.
+            case ITEM_USE_ON_ENTITY -> {
+                if (packet.getActionType() == 1 && !inventory.switchHeldSlot(packet.getHotbarSlot())) {
+                    return fail("ITEM_USE_ON_ENTITY(attack): hotbar slot is invalid: " + packet.getHotbarSlot());
                 }
             }
 
@@ -553,38 +559,26 @@ public final class ItemTransactionValidator {
         return true;
     }
 
+    // Checked also with no screen open, since the client sends requests from its hotbar keys and from its own inventory screen before Boar knows of it.
     public boolean handle(final ItemStackRequestPacket packet) {
+        if (player.compensatedInventory.openContainer != null) {
+            player.doingInventoryAction = true;
+        }
+        return this.handle(packet.getRequests());
+    }
+
+    public boolean handle(final List<ItemStackRequest> requests) {
         this.failReason = null;
 
-        final CompensatedInventory inventory = player.compensatedInventory;
-        if (inventory.openContainer == null) {
-            return true;
-        }
-
-        player.doingInventoryAction = true;
-
-        final List<ItemStackRequest> clone = new ArrayList<>(packet.getRequests());
-        final boolean mitigate = !player.disableMitigations();
-        if (mitigate) {
-            packet.getRequests().clear();
-        }
-
         final ItemRequestProcessor processor = new ItemRequestProcessor(player);
-        for (final ItemStackRequest request : clone) {
+        for (final ItemStackRequest request : requests) {
             if (request.getActions().length == 0) {
-                if (mitigate) {
-                    packet.getRequests().add(request);
-                }
                 continue;
             }
 
             // Failures do not drop the request. We process everything like before,
             // collect every fail reason, and report them all after the loop.
             processor.processAll(request);
-
-            if (mitigate) {
-                packet.getRequests().add(request);
-            }
         }
 
         final List<String> skipped = processor.getSkippedReasons();
@@ -594,7 +588,7 @@ public final class ItemTransactionValidator {
 
         final List<String> reasons = processor.getFailReasons();
         if (!reasons.isEmpty()) {
-            return fail("requests=" + clone.size() + ", failed actions=" + reasons.size()
+            return fail("requests=" + requests.size() + ", failed actions=" + reasons.size()
                     + " [" + String.join(" | ", reasons) + "]");
         }
 
@@ -750,7 +744,7 @@ public final class ItemTransactionValidator {
         return ID1.getRuntimeId() == ID2.getRuntimeId();
     }
 
-    private static boolean isEmpty(final ItemData itemData) {
+    public static boolean isEmpty(final ItemData itemData) {
         if (itemData == null) {
             return true;
         }

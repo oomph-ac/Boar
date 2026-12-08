@@ -61,6 +61,7 @@ public final class BoarRoute<P extends BedrockPacket> {
         if (this.modifies) {
             context.setModified();
         }
+        context.inRoute = true;
         for (final Step<P> step : this.steps) {
             if (context.cancelled() && !step.always()) {
                 continue;
@@ -80,6 +81,7 @@ public final class BoarRoute<P extends BedrockPacket> {
             }
         }
         context.step = null;
+        context.inRoute = false;
         context.finished = true;
     }
 

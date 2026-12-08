@@ -1,6 +1,7 @@
 package ac.boar.anticheat.packets.player;
 
 import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.ack.Acknowledgment;
 import ac.boar.anticheat.ack.types.ContainerOpenAck;
 import ac.boar.anticheat.ack.types.CraftingDataAck;
 import ac.boar.anticheat.ack.types.CreativeContentAck;
@@ -24,6 +25,7 @@ import ac.boar.anticheat.validator.inventory.click.ItemRequestProcessor;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtMap;
+import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerId;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerType;
@@ -48,7 +50,10 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemS
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponseContainer;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponseSlot;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.response.ItemStackResponseStatus;
+import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryActionData;
+import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventorySource;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryTransactionType;
+import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.ItemUseTransaction;
 import org.cloudburstmc.protocol.bedrock.packet.*;
 
 import java.util.ArrayList;
@@ -57,23 +62,78 @@ import java.util.Objects;
 
 public class PlayerInventoryPackets {
     public static void onTransaction(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet) {
+        final String drop;
+        try {
+            drop = checkTransaction(player, context, packet);
+        } catch (RuntimeException e) {
+            context.setFaultDetail(describeTransaction(packet));
+            resendAfterThrow(player, context, packet, e);
+            throw e;
+        }
+        if (drop != null) {
+            context.cancel(drop);
+        }
+    }
+
+    // The item use transaction a PlayerAuthInput can carry instead of the packet (PlayerAuthInputPacket::setFromComponent), which the client makes for a block it breaks without server-side block breaking.
+    public static void onInputTransaction(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
+        final ItemUseTransaction use = packet.getItemUseTransaction();
+        if (use == null || !packet.getInputData().contains(PlayerAuthInputData.PERFORM_ITEM_INTERACTION)) {
+            return;
+        }
+        final InventoryTransactionPacket transaction = asTransaction(use);
+        String drop;
+        try {
+            drop = checkTransaction(player, context, transaction);
+        } catch (RuntimeException e) {
+            resendAfterThrow(player, context, transaction, e);
+            player.fault("item use transaction in PlayerAuthInputPacket", describeTransaction(transaction) + (context.mitigationsOff() ? "" : ", removed from the input"), e);
+            drop = context.mitigationsOff() ? null : "the check threw";
+        }
+        if (drop != null) {
+            packet.setItemUseTransaction(null);
+            packet.getInputData().remove(PlayerAuthInputData.PERFORM_ITEM_INTERACTION);
+        }
+    }
+
+    private static InventoryTransactionPacket asTransaction(final ItemUseTransaction use) {
+        final InventoryTransactionPacket transaction = new InventoryTransactionPacket();
+        transaction.setTransactionType(InventoryTransactionType.ITEM_USE);
+        transaction.setLegacyRequestId(use.getLegacyRequestId());
+        transaction.getLegacySlots().addAll(use.getLegacySlots());
+        transaction.setUsingNetIds(use.isUsingNetIds());
+        transaction.getActions().addAll(use.getActions());
+        transaction.setActionType(use.getActionType());
+        transaction.setBlockPosition(use.getBlockPosition());
+        transaction.setBlockFace(use.getBlockFace());
+        transaction.setHotbarSlot(use.getHotbarSlot());
+        transaction.setHand(use.getHand());
+        transaction.setItemInHand(use.getItemInHand());
+        transaction.setPlayerPosition(use.getPlayerPosition());
+        transaction.setClickPosition(use.getClickPosition());
+        transaction.setBlockDefinition(use.getBlockDefinition());
+        transaction.setClientInteractPrediction(use.getClientInteractPrediction());
+        transaction.setTriggerType(use.getTriggerType());
+        transaction.setClientCooldownState(use.getClientCooldownState());
+        return transaction;
+    }
+
+    // Checks the transaction and follows it in Boar's model, and returns why it must not reach the server, or null.
+    private static String checkTransaction(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet) {
         final CompensatedInventory inventory = player.compensatedInventory;
         final boolean cancelled;
         try {
             cancelled = !player.transactionValidator.handle(packet);
-        } catch (RuntimeException e) {
-            context.setFaultDetail("type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition());
-            // With mitigations on the transaction is dropped, so the client keeps what it predicted at the clicked block until Boar resends it.
-            if (!context.mitigationsOff() && packet.getTransactionType() == InventoryTransactionType.ITEM_USE && MathUtil.isValid(packet.getBlockPosition())) {
-                try {
-                    BlockUtil.syncBlock(player, BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace()));
-                    BlockUtil.syncBlock(player, packet.getBlockPosition());
-                    player.getInventoryAccessor().updateSlot(player.getInventoryAccessor().heldItemSlot());
-                } catch (RuntimeException resend) {
-                    e.addSuppressed(resend);
+            if (!cancelled && packet.getTransactionType() == InventoryTransactionType.ITEM_USE_ON_ENTITY && packet.getActionType() == 1) {
+                reportOtherItem(player, context, "invalid attack", packet.getHotbarSlot(), packet.getItemInHand());
+            }
+        } finally {
+            for (final InventoryActionData action : packet.getActions()) {
+                if (action.getSource() != null && action.getSource().getType() == InventorySource.Type.CONTAINER && action.getSource().getContainerId() == ContainerId.INVENTORY
+                        && !ItemTransactionValidator.validate(action.getFromItem(), action.getToItem())) {
+                    inventory.inventoryContainer.markChangedByClient(action.getSlot(), action.getToItem());
                 }
             }
-            throw e;
         }
         if (cancelled) {
             final String details = "invalid transaction: " + player.transactionValidator.getFailReason()
@@ -88,42 +148,90 @@ public class PlayerInventoryPackets {
                     + ", actions=" + packet.getActions().size()
                     + ", gameType=" + player.gameType;
 
-            if (player.disableMitigations()) {
+            if (context.mitigationsOff()) {
                 player.getCheckHolder().manuallyFail(Inventory.class, details);
             } else {
                 Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
             }
         }
-        if ((cancelled || player.transactionValidator.isShouldDropPacket()) && !player.disableMitigations()) {
-            context.cancel(cancelled ? "invalid transaction" : "valid, but not for the server");
+        if (context.mitigationsOff() || !cancelled && !player.transactionValidator.isShouldDropPacket()) {
+            return null;
+        }
+        // The client broke the block, and the server that never hears of it does not send it back.
+        if (cancelled && packet.getTransactionType() == InventoryTransactionType.ITEM_USE && packet.getActionType() == 2) {
+            try {
+                resendClickedBlock(player, packet);
+            } catch (RuntimeException e) {
+                player.fault("resend of a refused block break", describeTransaction(packet), e);
+            }
+        }
+        return cancelled ? "invalid transaction" : "valid, but not for the server";
+    }
+
+    private static String describeTransaction(final InventoryTransactionPacket packet) {
+        return "type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition();
+    }
+
+    // With mitigations on the transaction is dropped, so the client keeps what it predicted at the clicked block until Boar resends it.
+    private static void resendAfterThrow(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet, final RuntimeException e) {
+        if (!context.mitigationsOff()) {
+            try {
+                resendClickedBlock(player, packet);
+            } catch (RuntimeException resend) {
+                e.addSuppressed(resend);
+            }
+        }
+    }
+
+    private static void resendClickedBlock(final BoarPlayer player, final InventoryTransactionPacket packet) {
+        if (packet.getTransactionType() == InventoryTransactionType.ITEM_USE && packet.getBlockPosition() != null && MathUtil.isValid(packet.getBlockPosition())) {
+            BlockUtil.syncBlock(player, BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace()));
+            BlockUtil.syncBlock(player, packet.getBlockPosition());
+            player.getInventoryAccessor().updateSlot(player.getInventoryAccessor().heldItemSlot());
         }
     }
 
     public static void onItemStackRequest(final BoarPlayer player, final BoarPacketContext context, final ItemStackRequestPacket packet) {
         final CompensatedInventory inventory = player.compensatedInventory;
-        final boolean skipped = inventory.openContainer == null;
         for (final ItemStackRequest request : packet.getRequests()) {
             Boar.debug(player.getSession().name() + ": item stack " + describeRequest(request)
                     + " | openContainer=" + (inventory.openContainer == null ? "none"
                             : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
-                    + ", validated=" + !skipped
                     + ", gameType=" + player.gameType, Boar.DebugMessage.INFO);
         }
 
         // TODO: Reverse engineer the 1.26.30 client and compare against other server software(s) to make sure inventory handling is matching.
         // Also should look into why certain actions are failing to be validated.
         if (!player.transactionValidator.handle(packet)) {
-            final String details = "invalid item stack request: " + player.transactionValidator.getFailReason()
-                    + " | requests=" + packet.getRequests().size()
-                    + ", openContainer=" + (inventory.openContainer == null ? "none"
-                            : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
-                    + ", gameType=" + player.gameType;
+            reportFailedRequests(player, context, packet.getRequests().size());
+        }
+    }
 
-            if (player.disableMitigations()) {
-                player.getCheckHolder().manuallyFail(Inventory.class, details);
-            } else {
-                Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
-            }
+    // The item stack request a PlayerAuthInput can carry (PlayerAuthInputPacket::setFromComponent), which the client makes for a block it breaks with server-side block breaking.
+    public static void onInputRequest(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
+        final ItemStackRequest request = packet.getItemStackRequest();
+        if (request == null || !packet.getInputData().contains(PlayerAuthInputData.PERFORM_ITEM_STACK_REQUEST)) {
+            return;
+        }
+        Boar.debug(player.getSession().name() + ": item stack " + describeRequest(request) + " in PlayerAuthInputPacket, gameType=" + player.gameType, Boar.DebugMessage.INFO);
+        player.compensatedInventory.inputRequest = request.getRequestId();
+        if (!player.transactionValidator.handle(List.of(request))) {
+            reportFailedRequests(player, context, 1);
+        }
+    }
+
+    private static void reportFailedRequests(final BoarPlayer player, final BoarPacketContext context, final int requests) {
+        final CompensatedInventory inventory = player.compensatedInventory;
+        final String details = "invalid item stack request: " + player.transactionValidator.getFailReason()
+                + " | requests=" + requests
+                + ", openContainer=" + (inventory.openContainer == null ? "none"
+                        : inventory.openContainer.getType() + ":" + inventory.openContainer.getId())
+                + ", gameType=" + player.gameType;
+
+        if (context.mitigationsOff()) {
+            player.getCheckHolder().manuallyFail(Inventory.class, details);
+        } else {
+            Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
         }
     }
 
@@ -150,13 +258,54 @@ public class PlayerInventoryPackets {
         }
     }
 
+    public static void dropCancelledInputRequest(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
+        final Integer handled = player.compensatedInventory.inputRequest;
+        player.compensatedInventory.inputRequest = null;
+        if (context.cancelled() && handled != null) {
+            player.compensatedInventory.dropRequest(handled);
+        }
+    }
+
     public static void onMobEquipment(final BoarPlayer player, final BoarPacketContext context, final MobEquipmentPacket packet) {
         if (player.runtimeEntityId != packet.getRuntimeEntityId() || packet.getContainerId() != ContainerId.INVENTORY) {
             return;
         }
         if (!player.compensatedInventory.switchHeldSlot(packet.getHotbarSlot())) {
             context.cancel("hotbar slot out of range");
+            return;
         }
+        reportOtherItem(player, context, "invalid equipment", packet.getHotbarSlot(), packet.getItem());
+    }
+
+    // Neither an attack nor a MobEquipment is dropped for an item Boar may not know, since the server checks an attack's item against its own (ItemUseOnActorInventoryTransaction::handle).
+    private static void reportOtherItem(final BoarPlayer player, final BoarPacketContext context, final String what, final int slot, final ItemData claimed) {
+        if (!player.compensatedInventory.namesOtherItem(slot, claimed)) {
+            return;
+        }
+        final String details = what + ": held item mismatch, hotbarSlot=" + slot
+                + ", predicted=" + ItemTransactionValidator.describe(player.compensatedInventory.inventoryContainer.getItemFromSlot(slot).getData())
+                + ", claimed=" + ItemTransactionValidator.describe(claimed);
+        if (context.mitigationsOff()) {
+            player.getCheckHolder().manuallyFail(Inventory.class, details);
+        } else {
+            Boar.debug(player.getSession().name() + ": " + details, Boar.DebugMessage.WARNING);
+        }
+    }
+
+    // The client selects the slot of the server's MobEquipment for its own player and the inventory (LegacyClientNetworkHandler::handle, PlayerInventory::selectSlot), and keeps the item it has.
+    public static void onServerMobEquipment(final BoarPlayer player, final BoarPacketContext context, final MobEquipmentPacket packet) {
+        if (player.runtimeEntityId != packet.getRuntimeEntityId() || packet.getContainerId() != ContainerId.INVENTORY) {
+            return;
+        }
+        final int slot = packet.getHotbarSlot();
+        if (slot >= 0 && slot < 9) {
+            player.sendLatencyStack(new HotbarSlotAck(slot));
+        }
+    }
+
+    private static void sendWrite(final BoarPlayer player, final Acknowledgment ack, final int[] inventorySlots) {
+        player.compensatedInventory.countWrites(inventorySlots, 1);
+        player.sendLatencyStack(ack);
     }
 
     public static void onCreativeContent(final BoarPlayer player, final BoarPacketContext context, final CreativeContentPacket packet) {
@@ -187,15 +336,19 @@ public class PlayerInventoryPackets {
     }
 
     public static void onSlot(final BoarPlayer player, final BoarPacketContext context, final InventorySlotPacket packet) {
-        player.sendLatencyStack(new InventorySlotAck(packet.getContainerId(), packet.getSlot(), packet.getItem(), packet.getStorageItem()));
+        final InventorySlotAck ack = new InventorySlotAck(packet.getContainerId(), packet.getSlot(), packet.getItem(), packet.getStorageItem());
+        sendWrite(player, ack, ack.inventorySlots());
     }
 
     public static void onContent(final BoarPlayer player, final BoarPacketContext context, final InventoryContentPacket packet) {
-        player.sendLatencyStack(new InventoryContentAck(packet.getContainerId(), packet.getContents(), packet.getStorageItem()));
+        final InventoryContentAck ack = new InventoryContentAck(packet.getContainerId(), packet.getContents(), packet.getStorageItem());
+        sendWrite(player, ack, ack.inventorySlots());
     }
 
     public static void onStackResponse(final BoarPlayer player, final BoarPacketContext context, final ItemStackResponsePacket packet) {
-        player.sendLatencyStack(new ItemStackResponseAck(new ArrayList<>(packet.getEntries())));
+        final List<ItemStackResponse> responses = new ArrayList<>(packet.getEntries());
+        final ItemStackResponseAck ack = new ItemStackResponseAck(responses, ItemStackResponseAck.inventorySlots(responses));
+        sendWrite(player, ack, ack.inventorySlots());
     }
 
     public static void onHotbar(final BoarPlayer player, final BoarPacketContext context, final PlayerHotbarPacket packet) {
@@ -489,6 +642,10 @@ public class PlayerInventoryPackets {
                         continue;
                     }
                     cache.set(slot, withStack(current, slotInfo));
+                    // Boar skipped or failed an action of the request, which may have put another item here, so the client's item is not known until the server sends it.
+                    if (cache == inv.inventoryContainer && inv.isUnchecked(response.getRequestId())) {
+                        inv.inventoryContainer.markUnknownToBoar(slot);
+                    }
                     continue;
                 }
 

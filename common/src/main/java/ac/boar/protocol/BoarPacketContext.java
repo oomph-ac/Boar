@@ -24,8 +24,11 @@ public final class BoarPacketContext {
     boolean finished;
     // The name of the step that runs now.
     String step;
+    // Set while the steps of the packet's route run, and not while its hooks run.
+    boolean inRoute;
     private String cancelStep;
     private String cancelReason;
+    private boolean cancelledByStep;
 
     public BoarPacketContext(BoarPlayer player, BedrockPacket packet) {
         this.player = player;
@@ -92,6 +95,7 @@ public final class BoarPacketContext {
         this.cancelled = true;
         this.cancelStep = step;
         this.cancelReason = reason;
+        this.cancelledByStep = this.inRoute;
     }
 
     // Whether the packet may have changed, so that a platform which keeps the packet's bytes must encode it again.
@@ -110,6 +114,11 @@ public final class BoarPacketContext {
 
     public String cancelReason() {
         return this.cancelReason;
+    }
+
+    // Whether a step of the route cancelled the packet, and not a hook or the platform.
+    public boolean cancelledByStep() {
+        return this.cancelledByStep;
     }
 
     // The work to run once the packet is let through.

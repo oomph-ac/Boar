@@ -30,7 +30,7 @@ public final class BoarClientRoutes {
         client(InventoryTransactionPacket.class)
                 .step("inventory", PlayerInventoryPackets::onTransaction)
                 .always("checks", PacketCheckRunner::fromClient);
-        client(ItemStackRequestPacket.class).modifies()
+        client(ItemStackRequestPacket.class)
                 .step("inventory", PlayerInventoryPackets::onItemStackRequest)
                 .always("checks", PacketCheckRunner::fromClient)
                 .always("cancelled requests", PlayerInventoryPackets::dropCancelledRequests);
@@ -59,7 +59,8 @@ public final class BoarClientRoutes {
                 .step("tick", input::onInput)
                 .always("end", PostAuthInputPackets::onInputEnd)
                 .step("placements and flying", PostAuthInputPackets::tickPlacementsAndFlying)
-                .always("vehicle gone", PostAuthInputPackets::cancelIfVehicleGone);
+                .always("vehicle gone", PostAuthInputPackets::cancelIfVehicleGone)
+                .always("cancelled request", PlayerInventoryPackets::dropCancelledInputRequest);
     }
 
     private BoarClientRoutes() {

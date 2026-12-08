@@ -62,6 +62,7 @@ public class ItemRequestProcessor {
 
     public boolean processAll(final ItemStackRequest request) {
         final int before = this.failReasons.size();
+        final int skippedBefore = this.skippedReasons.size();
         this.requestId = request.getRequestId();
         this.creates = false;
         for (final ItemStackRequestAction action : request.getActions()) {
@@ -108,6 +109,9 @@ public class ItemRequestProcessor {
 
         this.queuedItems.clear();
 
+        if (this.failReasons.size() != before || this.skippedReasons.size() != skippedBefore) {
+            player.compensatedInventory.markUnchecked(request.getRequestId());
+        }
         return this.failReasons.size() == before;
     }
 
@@ -404,7 +408,7 @@ public class ItemRequestProcessor {
                 // Player is clicking outside the window to drop.
                 if (source.getContainer() == ContainerSlotType.CURSOR) {
                     final ItemCache cursor = inventory.playerUIContainer.get(PlayerUIContainerCache.CURSOR_SLOT);
-                    if (!cursor.getData().isValid() || slot != 0) { // Slot 0 is cursor slot.
+                    if (!cursor.getData().isValid() || slot != 0 || dropAction.getCount() > cursor.count()) { // Slot 0 is cursor slot.
                         return fail("DROP: invalid cursor drop, slot=" + slot
                                 + ", cursor=" + ItemTransactionValidator.describe(cursor.getData())
                                 + ", count=" + dropAction.getCount());
@@ -418,6 +422,11 @@ public class ItemRequestProcessor {
                     }
 
                     final ItemCache data = sourceContainer.get(slot);
+                    if (dropAction.getCount() > data.count()) {
+                        return fail("DROP: count too high, requested=" + dropAction.getCount()
+                                + ", available=" + data.count()
+                                + ", item=" + ItemTransactionValidator.describe(data.getData()) + ", slot=" + slot);
+                    }
                     this.remove(sourceContainer, slot, data, dropAction.getCount());
                 }
             }
@@ -521,9 +530,12 @@ public class ItemRequestProcessor {
         return switch (type) {
             case OFFHAND -> slot == CompensatedInventory.OFFHAND_SLOT;
             case ARMOR -> slot >= 0 && slot < ArmorContainerCache.PLAYER_SLOTS;
-            // The 3x3 grid only with a workbench open, and the 2x2 grid only without one.
+            // With no screen open, the client can name both grids: it keeps them in its UI container, and can also return the 3x3 grid's items after its ContainerClose, when it frees the workbench's model (ContainerManagerModel::~ContainerManagerModel).
             case CRAFTING_INPUT -> {
-                final boolean workbench = inventory.openContainer != null && inventory.openContainer.getType() == ContainerType.WORKBENCH;
+                if (inventory.openContainer == null) {
+                    yield PlayerUIContainerCache.isSlotOf(type, slot);
+                }
+                final boolean workbench = inventory.openContainer.getType() == ContainerType.WORKBENCH;
                 final int first = workbench ? PlayerUIContainerCache.CRAFTING_3X3_FIRST_SLOT : PlayerUIContainerCache.CRAFTING_2X2_FIRST_SLOT;
                 yield slot >= first && slot < first + (workbench ? 9 : 4);
             }

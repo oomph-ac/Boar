@@ -11,6 +11,7 @@ import ac.boar.anticheat.check.impl.badpackets.BadPacketA;
 import ac.boar.anticheat.check.impl.timer.Timer;
 import ac.boar.anticheat.packets.input.legacy.LegacyAuthInputPackets;
 import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
+import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
@@ -87,9 +88,12 @@ public class AuthInputPackets extends TeleportHandler {
 
         player.acceptedInputCount++;
 
+        // A break adds its block action before the item stack request for the tool (ServerAuthClientGameModeMessenger::sendTryDestroyBlock).
+        PlayerInventoryPackets.onInputTransaction(player, context, packet);
         if (player.serverBreakBlockValidator != null) {
             player.serverBreakBlockValidator.handle(packet);
         }
+        PlayerInventoryPackets.onInputRequest(player, context, packet);
 
         // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
         player.getItemInUse().preTick();

@@ -8,6 +8,7 @@ import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.SlotPrediction;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.Getter;
 import lombok.NonNull;
@@ -22,10 +23,13 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.PotionMixData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.crafting.recipe.RecipeData;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RequiredArgsConstructor
 public class CompensatedInventory {
@@ -60,6 +64,15 @@ public class CompensatedInventory {
     public final Map<Integer, List<SlotPrediction>> pendingRequests = new LinkedHashMap<>();
 
     public int rejectionStreak;
+
+    // For each slot of the player's inventory, the server's writes to it that went to the client and whose acknowledgment Boar has not had yet.
+    private final int[] unansweredWrites = new int[36];
+
+    // The ID of the item stack request of the input whose route runs now, from when Boar starts to check it.
+    public Integer inputRequest;
+
+    // The requests with an action Boar skipped or failed, until their answer.
+    private final Set<Integer> uncheckedRequests = new LinkedHashSet<>();
 
     public boolean switchHeldSlot(final int slot) {
         if (slot < 0 || slot > 8) {
@@ -110,8 +123,50 @@ public class CompensatedInventory {
         container.predict(requestId, slot, item);
     }
 
+    // Whether the client names another item for this inventory slot than the server's item, or the item the client last changed the slot to.
+    // Boar cannot tell while a server write to the slot is unanswered, while a request on the slot waits for its answer, or when a request it did not check may have changed the slot, and the client names an empty slot after it used up or broke the item there.
+    public boolean namesOtherItem(final int slot, final ItemData claimed) {
+        if (slot < 0 || slot >= this.inventoryContainer.getContainerSize() || this.hasUnansweredWrite(slot) || this.inventoryContainer.hasPrediction(slot) || this.inventoryContainer.isUnknownToBoar(slot)) {
+            return false;
+        }
+        final ItemData held = this.inventoryContainer.getItemFromSlot(slot).getData();
+        if (ItemTransactionValidator.isEmpty(held) || ItemTransactionValidator.isEmpty(claimed) || ItemTransactionValidator.validate(held, claimed)) {
+            return false;
+        }
+        final ItemData changedTo = this.inventoryContainer.getChangedByClient(slot);
+        return changedTo == null || !ItemTransactionValidator.validate(changedTo, claimed);
+    }
+
+    public void countWrites(final int[] slots, final int by) {
+        for (final int slot : slots) {
+            if (slot >= 0 && slot < this.unansweredWrites.length) {
+                this.unansweredWrites[slot] += by;
+            }
+        }
+    }
+
+    public boolean hasUnansweredWrite(final int slot) {
+        return slot >= 0 && slot < this.unansweredWrites.length && this.unansweredWrites[slot] > 0;
+    }
+
+    public boolean hasUnansweredWrites() {
+        return Arrays.stream(this.unansweredWrites).anyMatch(writes -> writes > 0);
+    }
+
+    public void markUnchecked(final int requestId) {
+        this.uncheckedRequests.add(requestId);
+        while (this.uncheckedRequests.size() > 64) {
+            this.uncheckedRequests.remove(this.uncheckedRequests.iterator().next());
+        }
+    }
+
+    public boolean isUnchecked(final int requestId) {
+        return this.uncheckedRequests.contains(requestId);
+    }
+
     // Drops the predictions of a request the server will not answer, or whose answer Boar no longer waits for.
     public List<SlotPrediction> dropRequest(final int requestId) {
+        this.uncheckedRequests.remove(requestId);
         final List<SlotPrediction> predictions = this.pendingRequests.remove(requestId);
         if (predictions != null) {
             predictions.stream().map(SlotPrediction::container).distinct().forEach(container -> container.clearAllPredictions(requestId));

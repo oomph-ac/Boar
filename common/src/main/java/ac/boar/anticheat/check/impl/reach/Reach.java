@@ -57,6 +57,11 @@ public final class Reach extends BaseCheck implements PacketCheck {
             return;
         }
 
+        // Holding an attack that a step refused would send it to the server at the next input.
+        if (context.cancelledByStep()) {
+            return;
+        }
+
         final EntityCache entity = player.compensatedWorld.getEntity(packet.getRuntimeEntityId());
         // TODO: vehicle reach handling. For now we don't have the data to validate, so let the
         // attack through unchanged rather than guess.
