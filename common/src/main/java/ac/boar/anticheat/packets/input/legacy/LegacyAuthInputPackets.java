@@ -15,7 +15,6 @@ import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.item.Items;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
-import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
@@ -254,6 +253,12 @@ public class LegacyAuthInputPackets {
         player.vanillaOffsetY += (targetOffsetY - player.vanillaOffsetY) * 0.5F;
     }
 
+    // SprintTriggerSystem: no sprint start with 6 food or less without MayFly (doSetRequestTick), or while the used item slows the player (doIntentTick).
+    private static boolean canStartSprinting(final BoarPlayer player) {
+        return (player.hunger > 6 || player.abilities.contains(Ability.MAY_FLY))
+                && !(player.getFlagTracker().has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlowdownFactor() != 1.0F);
+    }
+
     // Returns true if the client is slowed by item use this tick. That includes a "using" the server's metadata put it in, which we don't track, so go by the client's own vector (raw 1.0 -> 0.1225 by default) and the START_USING_ITEM it echoes back.
     // The client won't start sprinting while this is true.
     private static boolean isClientItemSlowed(final BoarPlayer player) {
@@ -298,14 +303,14 @@ public class LegacyAuthInputPackets {
                 case STOP_GLIDING -> player.getFlagTracker().set(EntityFlag.GLIDING, false);
 
                 case START_SPRINTING -> {
-                    boolean forwardMovement = player.input.getZ() > 0;
-                    player.setSprinting(forwardMovement);
+                    final boolean canSprint = player.input.getZ() > 0 && canStartSprinting(player);
+                    player.setSprinting(canSprint);
                     player.clientSprintIntent = true;
                     player.serverClearedSprint = false;
 
                     // Don't let player send an START_SPRINTING to force server to send back a sprinting attribute or allow the
                     // client to trick the server into letting it get sprinting speed while not moving forward.
-                    if (!forwardMovement && !player.disableMitigations()) {
+                    if (!canSprint && !player.disableMitigations()) {
                         iterator.remove();
                     }
                 }
@@ -393,10 +398,8 @@ public class LegacyAuthInputPackets {
             } else if (player.tick >= player.serverClearedSprintTick + 2
                     && player.getInputData().contains(PlayerAuthInputData.SPRINT_DOWN)
                     && player.input.getZ() >= 0.7071F
-                    // SprintTriggerSystem::doIntentTick blocks the sprint only while the item use slows the player, which an item of factor 1.0 does not.
-                    && !(player.getFlagTracker().has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlowdownFactor() != 1.0F)
-                    && !isClientItemSlowed(player)
-                    && (player.hunger > 6 || player.gameType == GameType.CREATIVE)) {
+                    && canStartSprinting(player)
+                    && !isClientItemSlowed(player)) {
                 player.setSprinting(true);
                 player.serverClearedSprint = false;
                 Boar.debug(player.getSession().name() + ": [sprint-debug] tick=" + player.tick + " silent re-sprint after server stop", Boar.DebugMessage.INFO);
