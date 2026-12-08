@@ -12,6 +12,7 @@ import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
+import ac.boar.anticheat.prediction.TickRerun;
 import ac.boar.anticheat.prediction.UncertainRunner;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -157,7 +158,7 @@ public class BoatTicker extends VehicleTicker {
     private Vec3 takeover(final EntityCache cache, final UncertainRunner uncertain, final UncertainRunner.BoatTakeoverStart takeoverStart,
                           final BoatTickState startState, final Vec3 canonicalStart) {
         final float yawShift = uncertain.boatTakeoverYawShift(takeoverStart, this.vehicle.yaw);
-        final BoatTickState canonical = BoatTickState.extract(this.player, cache);
+        final TickRerun<BoatTickState> rerun = new TickRerun<>(startState, BoatTickState.extract(this.player, cache), state -> state.unpack(this.player, cache));
         final List<Vector3i> canonicalLilyBreaks = this.lilyBreaks;
         boolean changed = false, keep = false;
         this.chosenStart = canonicalStart;
@@ -165,17 +166,17 @@ public class BoatTicker extends VehicleTicker {
             boolean known = true;
             if (yawShift != 0) {
                 changed = true;
-                known = this.rerun(cache, startState, yawShift, null);
+                known = this.rerun(cache, rerun, yawShift, null);
             }
             final Vec3 shift = known ? uncertain.boatTakeoverShift(takeoverStart, null) : null;
             if (shift != null) {
                 changed = true;
-                final boolean shiftKnown = this.rerun(cache, startState, yawShift, shift);
+                final boolean shiftKnown = this.rerun(cache, rerun, yawShift, shift);
                 keep = shiftKnown && uncertain.acceptBoatTakeover(yawShift);
                 // Missed: shift once more by what is left. A floor push-out can move two starts differently.
                 final Vec3 second = !keep && shiftKnown ? uncertain.boatTakeoverShift(takeoverStart, shift) : null;
                 if (second != null) {
-                    keep = this.rerun(cache, startState, yawShift, second) && uncertain.acceptBoatTakeover(yawShift);
+                    keep = this.rerun(cache, rerun, yawShift, second) && uncertain.acceptBoatTakeover(yawShift);
                 }
             } else if (yawShift != 0 && known) {
                 // The turned run may already end at the claimed position.
@@ -185,22 +186,22 @@ public class BoatTicker extends VehicleTicker {
             final Vec3 center = !keep && known ? uncertain.boatTakeoverCenterShift(takeoverStart) : null;
             if (center != null) {
                 changed = true;
-                keep = this.rerun(cache, startState, yawShift, center) && uncertain.acceptBoatTakeover(yawShift);
+                keep = this.rerun(cache, rerun, yawShift, center) && uncertain.acceptBoatTakeover(yawShift);
             }
         } finally {
             if (changed && !keep) {
-                canonical.unpack(this.player, cache);
+                rerun.drop();
                 this.lilyBreaks = canonicalLilyBreaks;
             }
         }
         return keep ? this.chosenStart : canonicalStart;
     }
 
-    // One takeover run: the tick again from startState, with the start yaw turned by yawShift. When offset is not null, the boat is also moved by offset
+    // One takeover run: the tick again from the rerun's start, with the start yaw turned by yawShift. When offset is not null, the boat is also moved by offset
     // and chosenStart is set to that start. Returns true when every collision read in the run was known.
-    private boolean rerun(final EntityCache cache, final BoatTickState startState, final float yawShift, final Vec3 offset) {
-        startState.unpack(this.player, cache);
-        this.vehicle.yaw = startState.yaw() + yawShift;
+    private boolean rerun(final EntityCache cache, final TickRerun<BoatTickState> rerun, final float yawShift, final Vec3 offset) {
+        rerun.restart();
+        this.vehicle.yaw = rerun.start().yaw() + yawShift;
         if (offset != null) {
             this.vehicle.box = this.vehicle.box.offset(offset.x, offset.y, offset.z);
             this.player.setPos(VehicleData.boxPosition(this.vehicle.box), false);

@@ -49,8 +49,8 @@ public final class BoatTopRetry {
         }
 
         final Box claimed = player.dimensions.getBoxAt(player.claim.position());
-        // A failed try puts this state back. Unpacking copies it again (MovementSnapshotComponent.unpack), so one copy serves every boat.
-        MovementSnapshotComponent first = null;
+        // One retry serves every boat: a failed try puts back the state from before it.
+        TickRerun<MovementSnapshotComponent> rerun = null;
         for (final EntityCache boat : world.getEntities().values()) {
             if (boat.getVehicleType() != VehicleType.BOAT) {
                 continue;
@@ -92,10 +92,10 @@ public final class BoatTopRetry {
                 }
             }
 
-            if (first == null) {
-                first = MovementSnapshotComponent.extract(player);
+            if (rerun == null) {
+                rerun = TickRerun.of(player, start);
             }
-            start.unpack(player);
+            rerun.restart();
             world.setCollisionShift(boat, shift);
             boolean keep = false;
             try {
@@ -114,7 +114,7 @@ public final class BoatTopRetry {
             if (keep) {
                 return;
             }
-            first.unpack(player);
+            rerun.drop();
         }
     }
 }

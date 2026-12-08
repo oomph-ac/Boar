@@ -89,10 +89,10 @@ public final class CollisionRetry {
             return;
         }
 
-        final MovementSnapshotComponent first = MovementSnapshotComponent.extract(player);
+        final TickRerun<MovementSnapshotComponent> rerun = TickRerun.of(player, start);
         final Outcome firstOutcome = Outcome.of(player);
 
-        start.unpack(player);
+        rerun.restart();
         player.setPos(clientStart.clone(), false);
         // Also start from the client's X/Z velocity when it is close to Boar's, or the kept run drifts from the client again over the next ticks.
         // Y stays Boar's so the client's velocity can't add jump height.
@@ -136,7 +136,7 @@ public final class CollisionRetry {
             return;
         }
 
-        first.unpack(player);
+        rerun.drop();
         log(player, "failed reason=" + reason + " " + info);
         chat(player, "§cretry failed at sim tick " + player.simulationFrame + ": " + reason + " (miss " + retryOffset + ")");
     }
