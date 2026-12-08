@@ -16,12 +16,11 @@ import java.util.Objects;
 public class PredictionRunner {
     private final BoarPlayer player;
 
-    public void run() {
-        if (!this.findBestTickStartVelocity()) {
-            return;
-        }
-
+    public void tick() {
         new PlayerTicker(player).tick();
+    }
+
+    public void storeResult() {
         player.predictionResult = new PredictionData(player.beforeCollision.clone(), player.afterCollision.clone(), player.stateVector.velocity.clone());
         player.lastTickFinalVelocity = player.stateVector.velocity.clone();
 
@@ -44,11 +43,10 @@ public class PredictionRunner {
         }
     }
 
-    private boolean findBestTickStartVelocity() {
+    public void findBestTickStartVelocity() {
         player.bestPossibility = Objects.requireNonNullElseGet(player.certainVelocity, () -> new Vector(VectorType.NORMAL, player.stateVector.velocity.clone()));
         player.certainVelocity = null;
         player.stateVector.velocity = player.bestPossibility.getVelocity().clone();
         player.getMovementTrace().log("start velocity: type=" + player.bestPossibility.getType() + " vel=" + player.stateVector.velocity);
-        return true;
     }
 }

@@ -17,6 +17,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
 import ac.boar.anticheat.prediction.PredictionRunner;
+import ac.boar.anticheat.prediction.TickSystems;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.vehicle.VehiclePredictionRunner;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -98,10 +99,63 @@ public class AuthInputPackets extends TeleportHandler {
         }
         PlayerInventoryPackets.onInputRequest(player, context, packet);
 
-        // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
-        player.getItemInUse().preTick();
-        LegacyAuthInputPackets.processAuthInput(player, packet, true);
+        this.systems.tick(new InputTick(player, packet, prediction, reach));
+    }
 
+    // What one input's tick works on, for the systems below.
+    private static final class InputTick {
+        private final BoarPlayer player;
+        private final PlayerAuthInputPacket packet;
+        private final Prediction prediction;
+        private final Reach reach;
+        // Set when the input takes the path of the ordinary prediction, with the state it starts from.
+        private MovementSnapshotComponent start;
+        private PredictionRunner runner;
+        private Runnable rerun;
+
+        private InputTick(final BoarPlayer player, final PlayerAuthInputPacket packet, final Prediction prediction, final Reach reach) {
+            this.player = player;
+            this.packet = packet;
+            this.prediction = prediction;
+            this.reach = reach;
+        }
+    }
+
+    // The tick of one input, in the order it runs.
+    private final TickSystems<InputTick> systems = new TickSystems<InputTick>()
+            .register("Boar: ItemInUse.preTick", this::itemInUsePreTick)
+            .register("MovementInputSystems", this::movementInputSystems)
+            .register("Boar: ack debug", this::ackDebug)
+            .register("InitialTickFilterSystem::ValidChunkFilter", this::validChunkFilter)
+            .register("Boar: MovementTrace.begin", this::traceBegin)
+            .register("Boar: Reach.validatePending", this::reachValidatePending)
+            .register("Boar: BoarPlayer.tick, with TickMobEffectsSystem", this::playerTick)
+            .register("VehicleManagementSystems", this::vehicleManagementSystems)
+            .register("Boar: follower histories", this::tickFollowerHistories)
+            .register("Boar: path of the input", this::path)
+            .register("Boar: start velocity", this::startVelocity, TickSystems.Category.RERUN_BY_RETRY)
+            .register("ActorNormalTickSystems", this::actorNormalTick, TickSystems.Category.RERUN_BY_RETRY)
+            .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
+            .register("Boar: CollisionRetry", this::collisionRetry)
+            .register("Boar: BoatTopRetry", this::boatTopRetry)
+            .register("Boar: Prediction.onPredictedInput", this::predictedInput)
+            .register("Boar: chunks after the move", this::chunksAfterMove)
+            .register("TickMovementEffectsSystem, then Boar: the judge", this::postPrediction);
+
+    private boolean itemInUsePreTick(final InputTick tick) {
+        // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
+        tick.player.getItemInUse().preTick();
+        return true;
+    }
+
+    private boolean movementInputSystems(final InputTick tick) {
+        LegacyAuthInputPackets.processAuthInput(tick.player, tick.packet, true);
+        return true;
+    }
+
+    private boolean ackDebug(final InputTick tick) {
+        final BoarPlayer player = tick.player;
+        final PlayerAuthInputPacket packet = tick.packet;
         if (player.tick <= player.ackDebugUntilTick || (Boar.getConfig().debugMode() && player.actorDataFlag.has(EntityFlag.USING_ITEM))) {
             final var input = packet.getInputData();
             Boar.debug(player.getSession().name() + ": [ack-debug] tick=" + player.tick + " t=" + (System.nanoTime() / 1_000_000L % 100_000L)
@@ -115,7 +169,11 @@ public class AuthInputPackets extends TeleportHandler {
                     + " boarUsing=" + player.actorDataFlag.has(EntityFlag.USING_ITEM)
                     + " boarSpeed=" + player.getSpeed(), Boar.DebugMessage.INFO);
         }
+        return true;
+    }
 
+    private boolean validChunkFilter(final InputTick tick) {
+        final BoarPlayer player = tick.player;
         final int chunkX = GenericMath.floor(player.stateVector.position.x) >> 4;
         final int chunkZ = GenericMath.floor(player.stateVector.position.z) >> 4;
         final BoarChunk chunkInside = player.compensatedWorld.getChunk(chunkX, chunkZ);
@@ -136,23 +194,36 @@ public class AuthInputPackets extends TeleportHandler {
         } else {
             player.insideUnloadedChunk = true;
         }
+        return true;
+    }
 
-
+    private boolean traceBegin(final InputTick tick) {
         // Start a fresh movement trace for this tick, with a snapshot of the start state.
-        player.getMovementTrace().begin();
+        tick.player.getMovementTrace().begin();
+        return true;
+    }
 
-        if (reach != null) { // null when the Reach check is disabled via disabled-checks - don't NPE.
-            reach.validatePending();
+    private boolean reachValidatePending(final InputTick tick) {
+        if (tick.reach != null) { // null when the Reach check is disabled via disabled-checks - don't NPE.
+            tick.reach.validatePending();
         }
+        return true;
+    }
 
-        player.tick();
+    private boolean playerTick(final InputTick tick) {
+        tick.player.tick();
+        return true;
+    }
 
+    private boolean vehicleManagementSystems(final InputTick tick) {
+        final BoarPlayer player = tick.player;
+        final PlayerAuthInputPacket packet = tick.packet;
         // Read the old input phase first. updateFromInput overwrites inputClaimsClientPrediction.
         final boolean horseDeathExit = prepareHorseDeathExit(player, packet);
         if (player.vehicleData != null) {
             player.vehicleData.updateFromInput(packet);
         }
-        player.horseJumpInput.tick(player, claimedTick, packet.getInputData().contains(PlayerAuthInputData.JUMPING));
+        player.horseJumpInput.tick(player, packet.getTick(), packet.getInputData().contains(PlayerAuthInputData.JUMPING));
 
         if (player.vehicleData != null) {
             // Teleports are not handled while riding yet. Keep the last one for dismount.
@@ -183,7 +254,7 @@ public class AuthInputPackets extends TeleportHandler {
                     player.tickFollowerHistories();
                     player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
                     player.compensatedWorld.cleanChunksAtPlayerPosition();
-                    return;
+                    return false;
                 }
                 case LEFT -> {
                     if (horseDeathExit) {
@@ -227,15 +298,23 @@ public class AuthInputPackets extends TeleportHandler {
                 }
             }
         }
+        return true;
+    }
 
-        player.tickFollowerHistories();
+    private boolean tickFollowerHistories(final InputTick tick) {
+        tick.player.tickFollowerHistories();
+        return true;
+    }
 
+    private boolean path(final InputTick tick) {
+        final BoarPlayer player = tick.player;
+        final PlayerAuthInputPacket packet = tick.packet;
         if (player.vehicleData != null) {
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
         } else if (player.getEntity().bedPosition() != null) {
             player.getMovementTrace().log("path: in bed, skipped");
-            return;
+            return false;
         } else if (this.processTeleport(player)) {
             player.getMovementTrace().log("path: teleport, skipped ordinary travel");
         } else if (player.staticSeat != null && player.staticSeat.prepare(player, packet)) {
@@ -252,37 +331,82 @@ public class AuthInputPackets extends TeleportHandler {
             processImmobile(player);
         } else if (player.insideUnloadedChunk) {
             player.getMovementTrace().log("path: unloaded chunk, no movement expected");
-            if (prediction != null) {
-                prediction.onUnloadedChunkInput();
+            if (tick.prediction != null) {
+                tick.prediction.onUnloadedChunkInput();
             }
             processUnloaded(player);
-        } else {
+        } else if (player.isMovementExempted() || player.sinceLoadingScreen < 2 || player.lostStateInput) {
             // The client moves with the change of a packet whose step threw from the input after its answer, and Boar may have missed part of that change.
-            if (player.isMovementExempted() || player.sinceLoadingScreen < 2 || player.lostStateInput) {
-                player.getMovementTrace().log("path: exempted (movementExempt=" + player.isMovementExempted()
-                        + " lostStateInput=" + player.lostStateInput
-                        + " inLoadingScreen=" + player.inLoadingScreen
-                        + " sinceLoadingScreen=" + player.sinceLoadingScreen + ")");
-                processExempted(player);
-            } else {
-                player.getMovementTrace().log("path: prediction");
-                final MovementSnapshotComponent start = MovementSnapshotComponent.extract(player);
-                final PredictionRunner runner = new PredictionRunner(player);
-                runner.run();
-                CollisionRetry.attempt(player, start);
-                BoatTopRetry.attempt(player, start);
-                runner.capturePrediction();
-                if (prediction != null) {
-                    prediction.onPredictedInput(start.position());
-                }
+            player.getMovementTrace().log("path: exempted (movementExempt=" + player.isMovementExempted()
+                    + " lostStateInput=" + player.lostStateInput
+                    + " inLoadingScreen=" + player.inLoadingScreen
+                    + " sinceLoadingScreen=" + player.sinceLoadingScreen + ")");
+            processExempted(player);
+        } else {
+            player.getMovementTrace().log("path: prediction");
+            tick.start = MovementSnapshotComponent.extract(player);
+            tick.runner = new PredictionRunner(player);
+            tick.rerun = () -> this.systems.tick(tick, TickSystems.Category.RERUN_BY_RETRY);
+        }
+        return true;
+    }
+
+    private boolean startVelocity(final InputTick tick) {
+        if (tick.runner != null) {
+            tick.runner.findBestTickStartVelocity();
+        }
+        return true;
+    }
+
+    private boolean actorNormalTick(final InputTick tick) {
+        if (tick.runner != null) {
+            tick.runner.tick();
+        }
+        return true;
+    }
+
+    private boolean predictionResult(final InputTick tick) {
+        if (tick.runner != null) {
+            tick.runner.storeResult();
+        }
+        return true;
+    }
+
+    private boolean collisionRetry(final InputTick tick) {
+        if (tick.runner != null) {
+            CollisionRetry.attempt(tick.player, tick.start, tick.rerun);
+        }
+        return true;
+    }
+
+    private boolean boatTopRetry(final InputTick tick) {
+        if (tick.runner != null) {
+            BoatTopRetry.attempt(tick.player, tick.start, tick.rerun);
+        }
+        return true;
+    }
+
+    private boolean predictedInput(final InputTick tick) {
+        if (tick.runner != null) {
+            tick.runner.capturePrediction();
+            if (tick.prediction != null) {
+                tick.prediction.onPredictedInput(tick.start.position());
             }
         }
+        return true;
+    }
 
+    private boolean chunksAfterMove(final InputTick tick) {
+        final BoarPlayer player = tick.player;
         player.lostStateInput = false;
         player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
         player.compensatedWorld.cleanChunksAtPlayerPosition();
+        return true;
+    }
 
-        LegacyAuthInputPackets.doPostPrediction(player, packet);
+    private boolean postPrediction(final InputTick tick) {
+        LegacyAuthInputPackets.doPostPrediction(tick.player, tick.packet);
+        return true;
     }
 
     private static boolean prepareHorseDeathExit(final BoarPlayer player, final PlayerAuthInputPacket packet) {

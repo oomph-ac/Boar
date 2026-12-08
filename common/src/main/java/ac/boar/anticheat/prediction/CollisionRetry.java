@@ -36,7 +36,7 @@ public final class CollisionRetry {
         }
     }
 
-    public static void attempt(final BoarPlayer player, final MovementSnapshotComponent start) {
+    public static void attempt(final BoarPlayer player, final MovementSnapshotComponent start, final Runnable rerun) {
         final Config config = Boar.getConfig();
         final float maxOffset = config.retryMaxOffset();
         if (!config.retryEnabled() || maxOffset <= 0 || player.disableMitigations() || player.actorDataFlag.has(EntityFlag.GLIDING)) {
@@ -89,10 +89,10 @@ public final class CollisionRetry {
             return;
         }
 
-        final TickRerun<MovementSnapshotComponent> rerun = TickRerun.of(player, start);
+        final TickRerun<MovementSnapshotComponent> retry = TickRerun.of(player, start);
         final Outcome firstOutcome = Outcome.of(player);
 
-        rerun.restart();
+        retry.restart();
         player.setPos(clientStart.clone(), false);
         // Also start from the client's X/Z velocity when it is close to Boar's, or the kept run drifts from the client again over the next ticks.
         // Y stays Boar's so the client's velocity can't add jump height.
@@ -105,7 +105,7 @@ public final class CollisionRetry {
         }
         player.getMovementTrace().log("retry: running the tick again from the client's last position " + clientStart + " (first run offset=" + firstOffset + " startOffset=" + startOffset
                 + " startVel=" + player.stateVector.velocity + " clientVelocity=" + clientVelocity + ")");
-        new PredictionRunner(player).run();
+        rerun.run();
 
         final float retryOffset = offset(player);
         final Outcome retryOutcome = Outcome.of(player);
@@ -136,7 +136,7 @@ public final class CollisionRetry {
             return;
         }
 
-        rerun.drop();
+        retry.drop();
         log(player, "failed reason=" + reason + " " + info);
         chat(player, "§cretry failed at sim tick " + player.simulationFrame + ": " + reason + " (miss " + retryOffset + ")");
     }

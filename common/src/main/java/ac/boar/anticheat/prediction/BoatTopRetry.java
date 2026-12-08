@@ -30,7 +30,7 @@ public final class BoatTopRetry {
     private BoatTopRetry() {
     }
 
-    public static void attempt(final BoarPlayer player, final MovementSnapshotComponent start) {
+    public static void attempt(final BoarPlayer player, final MovementSnapshotComponent start, final Runnable rerun) {
         if (player.vehicleData != null || player.disableMitigations() || player.bestPossibility.getType() == VectorType.VELOCITY) {
             return;
         }
@@ -50,7 +50,7 @@ public final class BoatTopRetry {
 
         final Box claimed = player.dimensions.getBoxAt(player.claim.position());
         // One retry serves every boat: a failed try puts back the state from before it.
-        TickRerun<MovementSnapshotComponent> rerun = null;
+        TickRerun<MovementSnapshotComponent> retry = null;
         for (final EntityCache boat : world.getEntities().values()) {
             if (boat.getVehicleType() != VehicleType.BOAT) {
                 continue;
@@ -92,14 +92,14 @@ public final class BoatTopRetry {
                 }
             }
 
-            if (rerun == null) {
-                rerun = TickRerun.of(player, start);
+            if (retry == null) {
+                retry = TickRerun.of(player, start);
             }
-            rerun.restart();
+            retry.restart();
             world.setCollisionShift(boat, shift);
             boolean keep = false;
             try {
-                new PredictionRunner(player).run();
+                rerun.run();
                 // Velocity uses the same limit as position (threshold plus float precision).
                 // With a threshold of 0, "< threshold" alone refuses even an exact match.
                 keep = player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) == claimedVertical && CollisionRetry.offset(player) < acceptance
@@ -114,7 +114,7 @@ public final class BoatTopRetry {
             if (keep) {
                 return;
             }
-            rerun.drop();
+            retry.drop();
         }
     }
 }
