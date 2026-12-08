@@ -28,6 +28,7 @@ import ac.boar.anticheat.validator.inventory.click.ItemRequestProcessor;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtMap;
+import org.cloudburstmc.nbt.NbtMapBuilder;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerId;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
@@ -672,7 +673,8 @@ public class PlayerInventoryPackets {
                     }
                 }
                 if (prediction == null) {
-                    // This request predicted nothing for the slot, so Boar puts the response's count and stack network ID on the server's item, but leaves a slot that another request predicts.
+                    // This request predicted nothing for the slot, so Boar puts the response's count and stack network ID on the server's item, but leaves a slot that another request
+                    // predicts. The client does not take the response's name here, as it pushes a response slot only onto a prediction (SparseContainerClient::tryPushSlotPrediction).
                     if (cache.hasPrediction(slot)) {
                         continue;
                     }
@@ -703,20 +705,44 @@ public class PlayerInventoryPackets {
                     cache.pushSlotPrediction(response.getRequestId(), slot, ItemCache.AIR);
                     continue;
                 }
-                // For a slot the request emptied, the client takes the item the slot held before.
+                // For a slot the request emptied, the client takes the item the slot held before. It takes the response's name too, also under a later request's prediction.
                 final ItemCache predicted = prediction.item().isEmpty() ? prediction.before() : prediction.item();
                 if (predicted.isEmpty()) {
                     continue;
                 }
-                cache.pushSlotPrediction(response.getRequestId(), slot, withStack(predicted, slotInfo));
+                final ItemCache named = predicted.clone();
+                named.setData(withCustomName(predicted.getData(), slotInfo.getCustomName(), slotInfo.getFilteredCustomName()));
+                cache.pushSlotPrediction(response.getRequestId(), slot, withStack(named, slotInfo));
             }
         }
     }
 
+    // The item with the response's count and stack network ID.
     private static ItemCache withStack(final ItemCache item, final ItemStackResponseSlot slotInfo) {
         final ItemCache cache = item.clone();
         cache.setData(item.getData().toBuilder().count(slotInfo.getCount()).usingNetId(true).netId(slotInfo.getStackNetworkId()).build());
         return cache;
+    }
+
+    // The item with the response's custom name, which may differ from the requested one (SparseContainerClient::tryPushSlotPrediction 0x1093c1c64): for a name that is
+    // not empty and differs from the item's, display.Name is the name, and display.FilteredName the filtered one, or none when that is empty (ItemStackBase::setCustomName 0x1098a3d90).
+    private static ItemData withCustomName(final ItemData item, final String name, final String filtered) {
+        if (name == null || name.isEmpty() || ItemTransactionValidator.isEmpty(item)) {
+            return item;
+        }
+        final String filteredName = filtered == null ? "" : filtered;
+        final NbtMap tag = item.getTag() == null ? NbtMap.EMPTY : item.getTag();
+        final NbtMap display = tag.get("display") instanceof NbtMap compound ? compound : NbtMap.EMPTY;
+        if (name.equals(display.get("Name")) && filteredName.equals(display.get("FilteredName") instanceof String current ? current : "")) {
+            return item;
+        }
+        final NbtMapBuilder newDisplay = display.toBuilder().putString("Name", name);
+        if (filteredName.isEmpty()) {
+            newDisplay.remove("FilteredName");
+        } else {
+            newDisplay.putString("FilteredName", filteredName);
+        }
+        return item.toBuilder().tag(tag.toBuilder().putCompound("display", newDisplay.build()).build()).build();
     }
 
     public static void applyHotbarSlot(final BoarPlayer player, final HotbarSlotAck ack) {

@@ -26,6 +26,8 @@ import java.util.List;
 // The client's ItemStackRequestActionCraftHandler: the craft action of one item stack request, the results it makes, and the created output slot they go through.
 public final class ItemStackRequestActionCraftHandler {
     private final BoarPlayer player;
+    // The strings of the request, for the anvil's new name.
+    private final String[] strings;
     @Nullable
     private final CraftHandlerBase craftHandler;
 
@@ -46,8 +48,9 @@ public final class ItemStackRequestActionCraftHandler {
     // The result the created output holds, or -1 for none.
     private int outputIndex = -1;
 
-    public ItemStackRequestActionCraftHandler(final BoarPlayer player) {
+    public ItemStackRequestActionCraftHandler(final BoarPlayer player, final String[] strings) {
         this.player = player;
+        this.strings = strings;
         this.craftHandler = craftHandlerFor(player);
     }
 
@@ -109,7 +112,7 @@ public final class ItemStackRequestActionCraftHandler {
         final ContainerType screen = open == null ? ContainerType.INVENTORY : open.getType();
         return switch (screen) {
             case STONECUTTER -> new StoneCutterContainerScreenValidator(this.player).handleCraftAction(action);
-            case ANVIL -> new AnvilContainerScreenValidator(this.player).handleCraftAction(action);
+            case ANVIL -> new AnvilContainerScreenValidator(this.player, this.strings).handleCraftAction(action);
             // ScreenHandlerLabTable: the lab table destroys its inputs and makes its result in the world once the request ends.
             case LAB_TABLE -> action instanceof LabTableCombineAction ? Craft.made(List.of(), 1) : Craft.failed(action.getType() + ": not a lab table craft");
             // Boar cannot compute these results: the cartography table's are map recipes, which need the server's maps.

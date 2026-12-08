@@ -35,6 +35,7 @@ public class ItemRequestProcessor {
     private final List<String> skippedReasons = new ArrayList<>();
 
     private int requestId;
+    private String[] strings = new String[0];
     // The craft of the request, made at its first craft action.
     private ItemStackRequestActionCraftHandler craft;
     // Whether the request has an action that makes an item, the only kind after which the client names the created output.
@@ -65,6 +66,7 @@ public class ItemRequestProcessor {
         final int before = this.failReasons.size();
         final int skippedBefore = this.skippedReasons.size();
         this.requestId = request.getRequestId();
+        this.strings = request.getFilterStrings() == null ? new String[0] : request.getFilterStrings();
         this.craft = null;
         this.creates = false;
         for (final ItemStackRequestAction action : request.getActions()) {
@@ -128,7 +130,7 @@ public class ItemRequestProcessor {
 
     private ItemStackRequestActionCraftHandler craft() {
         if (this.craft == null) {
-            this.craft = new ItemStackRequestActionCraftHandler(player);
+            this.craft = new ItemStackRequestActionCraftHandler(player, this.strings);
         }
         return this.craft;
     }
