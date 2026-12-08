@@ -48,7 +48,7 @@ public class UncertainRunner {
                     + " serverMotionActive=" + ride.serverMotionActive + " motionAckTick=" + entity.getAcknowledgedMotionTick());
             return null;
         }
-        return new BoatTakeoverStart(transition, this.player.position.clone(), ride.box.clone());
+        return new BoatTakeoverStart(transition, this.player.stateVector.position.clone(), ride.box.clone());
     }
 
     /** Keep the checks in this order. The first one that fails is the reason we return. Others may fail too. */
@@ -127,10 +127,10 @@ public class UncertainRunner {
         if (this.player.bestPossibility.getType() == VectorType.VELOCITY) {
             return "velocity-vector";
         }
-        if (!MathUtil.finite(this.player.position)) {
+        if (!MathUtil.finite(this.player.stateVector.position)) {
             return "nonfinite-position";
         }
-        if (!MathUtil.finite(this.player.velocity)) {
+        if (!MathUtil.finite(this.player.stateVector.velocity)) {
             return "nonfinite-velocity";
         }
         if (!MathUtil.finite(this.player.claim.position())) {
@@ -171,7 +171,7 @@ public class UncertainRunner {
      * In-game testing showed this in flowing water: our start was pushed up and forward onto a block edge, the client's start straight up.
      */
     public Vec3 boatTakeoverShift(final BoatTakeoverStart start, final Vec3 prior) {
-        final Vec3 rest = this.player.claim.position().subtract(this.player.position);
+        final Vec3 rest = this.player.claim.position().subtract(this.player.stateVector.position);
         final Vec3 difference = prior == null ? rest : prior.add(rest);
         final float acceptance = this.player.getPosAcceptanceLimit();
         // A finite difference also means a finite rest: a NaN or infinite part of rest stays NaN or infinite after adding prior.
@@ -266,12 +266,12 @@ public class UncertainRunner {
     }
 
     public boolean acceptBoatTakeover(final float yawShift) {
-        final float offset = this.player.position.distanceTo(this.player.claim.position());
-        final float velocityError = this.player.velocity.distanceTo(this.player.claim.delta());
+        final float offset = this.player.stateVector.position.distanceTo(this.player.claim.position());
+        final float velocityError = this.player.stateVector.velocity.distanceTo(this.player.claim.delta());
         final float yawError = Math.abs(MathUtil.wrapDegrees(this.player.vehicleData.vehicleRotation.getY() - this.player.vehicleData.yaw));
         // Normal physics from the new start must reach the claimed position. Never copy the claim here.
         // The normal post path then handles the sent move from this same start. A turned start must also end at the claimed yaw.
-        final boolean accepted = Float.isFinite(offset) && MathUtil.finite(this.player.velocity) && offset < this.player.getPosAcceptanceLimit()
+        final boolean accepted = Float.isFinite(offset) && MathUtil.finite(this.player.stateVector.velocity) && offset < this.player.getPosAcceptanceLimit()
                 && (yawShift == 0 || yawError <= TAKEOVER_YAW_SLACK);
         takeoverLog((accepted ? "accepted" : "declined-replay") + " positionError=" + offset + " velocityError=" + velocityError + " yawShift=" + yawShift
                 + " yawError=" + yawError);
@@ -326,18 +326,18 @@ public class UncertainRunner {
     **/
     public void uncertainPushTowardsTheClosetSpace() {
         // Close enough, no uncertainty here, we're sure.
-        if (player.velocity.distanceTo(player.claim.delta()) <= 1.0E-4) {
+        if (player.stateVector.velocity.distanceTo(player.claim.delta()) <= 1.0E-4) {
             // TODO: Should we enforce this to prevent cheater from not being pushed out of block?
             return;
         }
 
         // Now let's account for pushing out of block uncertainty.
         // Since block push will only affect X and Z direction so this case no need to account for push, player velocity is wrong.
-        if (Math.abs(player.claim.delta().y - player.velocity.y) > 1.0E-4) {
+        if (Math.abs(player.claim.delta().y - player.stateVector.velocity.y) > 1.0E-4) {
             return;
         }
         // Assuming that we're missing the push out of block velocity, then subtracting velocity will do the job.
-        Vec3 pushTowardsClosetSpaceVel = player.claim.delta().subtract(player.velocity);
+        Vec3 pushTowardsClosetSpaceVel = player.claim.delta().subtract(player.stateVector.velocity);
 
         // The push towards velocity should ALWAYS be normalized in a way that the squared length will always be smaller than 0.01 or at least equals (unless small floating point errors).
         // So if the player push towards velocity is any larger than this... They're cheating.
@@ -352,7 +352,7 @@ public class UncertainRunner {
         }
 
         final int signX = MathUtil.sign(pushTowardsClosetSpaceVel.x), signZ = MathUtil.sign(pushTowardsClosetSpaceVel.z);
-        final int targetX = GenericMath.floor(player.position.x) + signX, targetZ = GenericMath.floor(player.position.z) + signZ;
+        final int targetX = GenericMath.floor(player.stateVector.position.x) + signX, targetZ = GenericMath.floor(player.stateVector.position.z) + signZ;
         final Box box = new Box(targetX, player.boundingBox.minY, targetZ, targetX + 1, player.boundingBox.maxY, targetZ + 1).contract(1.0E-3F);
 
         // The direction player is trying to move to is also not empty, so this is likely wrong.
@@ -364,7 +364,7 @@ public class UncertainRunner {
         // TODO: Enforce this further.
         player.getMovementTrace().log("uncertainty: push out of block, accepted client vel=" + player.claim.delta()
                 + " (push=" + pushTowardsClosetSpaceVel + ")");
-        player.velocity = player.claim.delta().clone();
+        player.stateVector.velocity = player.claim.delta().clone();
     }
 
     public float extraOffset(float offset) {

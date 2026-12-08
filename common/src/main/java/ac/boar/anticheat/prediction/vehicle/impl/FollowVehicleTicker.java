@@ -31,13 +31,13 @@ public class FollowVehicleTicker extends VehicleTicker {
             this.vehicle.needsVehicleRestart = true;
             cache = this.vehicle.matchesMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
         }
-        this.player.velocity = Vec3.ZERO.clone();
+        this.player.stateVector.velocity = Vec3.ZERO.clone();
         this.player.setHorizontalCollision(false, false);
         this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);
 
         if (cache == null || cache.getCurrent() == null) {
             this.vehicle.needsVehicleRestart = true;
-            this.player.getMovementTrace().log("follow: server-driven, missing acknowledged actor; retained position=" + this.player.position);
+            this.player.getMovementTrace().log("follow: server-driven, missing acknowledged actor; retained position=" + this.player.stateVector.position);
             return;
         }
 
@@ -51,7 +51,7 @@ public class FollowVehicleTicker extends VehicleTicker {
         this.player.setPos(seat.down(this.player.getYOffset()));
         this.player.nativeOriginY = seat.y;
         this.vehicle.yaw = yaw;
-        this.player.getMovementTrace().log("follow: server-driven seat=" + this.player.position + " client=" + this.player.claim.position());
+        this.player.getMovementTrace().log("follow: server-driven seat=" + this.player.stateVector.position + " client=" + this.player.claim.position());
     }
 
     @Override

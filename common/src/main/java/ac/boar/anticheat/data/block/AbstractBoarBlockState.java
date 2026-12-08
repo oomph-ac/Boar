@@ -129,7 +129,7 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
         if (is(Blocks.BUBBLE_COLUMN)) {
             boolean drag = get(Properties.DRAG);
 
-            Vec3 velocity = player.velocity;
+            Vec3 velocity = player.stateVector.velocity;
             if (player.compensatedWorld.getBlockState(pos.getX(), pos.getY() + 1, pos.getZ(), 0).isAir()) {
                 if (drag) {
                     velocity.y = Math.max(-0.9F, velocity.y - 0.03F);
@@ -148,7 +148,7 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
         Vec3 movementMultiplier = Vec3.ZERO;
         if (is(Blocks.SWEET_BERRY_BUSH)) {
             movementMultiplier = new Vec3(0.8F, 0.75F, 0.8F);
-        } else if (is(Blocks.POWDER_SNOW) && player.position.y < pos.getY() + 1 - 1.0E-5f) {
+        } else if (is(Blocks.POWDER_SNOW) && player.stateVector.position.y < pos.getY() + 1 - 1.0E-5f) {
             movementMultiplier = new Vec3(0.9F, 1.5F, 0.9F);
         } else if (is(Blocks.COBWEB)) {
             movementMultiplier = new Vec3(0.25F, 0.05F, 0.25F);
@@ -175,7 +175,7 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
 
     @Override
     public void updateEntityMovementAfterFallOn(BoarPlayer player, boolean living) {
-        player.velocity.y = 0;
+        player.stateVector.velocity.y = 0;
     }
 
     @Override

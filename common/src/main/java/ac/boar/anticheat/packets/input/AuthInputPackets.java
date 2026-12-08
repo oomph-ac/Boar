@@ -116,11 +116,11 @@ public class AuthInputPackets extends TeleportHandler {
                     + " boarSpeed=" + player.getSpeed(), Boar.DebugMessage.INFO);
         }
 
-        final int chunkX = GenericMath.floor(player.position.x) >> 4;
-        final int chunkZ = GenericMath.floor(player.position.z) >> 4;
+        final int chunkX = GenericMath.floor(player.stateVector.position.x) >> 4;
+        final int chunkZ = GenericMath.floor(player.stateVector.position.z) >> 4;
         final BoarChunk chunkInside = player.compensatedWorld.getChunk(chunkX, chunkZ);
         if (chunkInside != null) {
-            player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.position.x, player.position.y, player.position.z);
+            player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
             if (Boar.DEBUG_CHUNKS && !chunkInside.hasAllSections() && chunkInside.warnForMissingSections()) {
                 StringBuilder missing = null;
                 for (int idx = 0; idx < chunkInside.sections().length; idx++) {
@@ -215,7 +215,7 @@ public class AuthInputPackets extends TeleportHandler {
                         vehicle.logFollowerDeath(player, "decision result=left feet=" + followerStart.feet() + " actorY=" + followerStart.actorY());
                     } else if (horseDeathExit) {
                         final VehicleData vehicle = player.vehicleData;
-                        final ExitStart start = vehicle.parkedTeleport == null ? exitStart(player, player.position, false, null, 0) : null;
+                        final ExitStart start = vehicle.parkedTeleport == null ? exitStart(player, player.stateVector.position, false, null, 0) : null;
                         if (start == null) {
                             vehicle.logHorseDeath(player, "decline reason=" + (vehicle.parkedTeleport != null ? "parked-teleport" : "geometry"));
                         } else {
@@ -279,7 +279,7 @@ public class AuthInputPackets extends TeleportHandler {
         }
 
         player.lostStateInput = false;
-        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.position.x, player.position.y, player.position.z);
+        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
         player.compensatedWorld.cleanChunksAtPlayerPosition();
 
         LegacyAuthInputPackets.doPostPrediction(player, packet);
@@ -322,7 +322,7 @@ public class AuthInputPackets extends TeleportHandler {
         player.setPos(start.feet());
         // Store both floats the client uses. Undoing the feet subtraction can lose a bit of precision.
         player.nativeOriginY = start.actorY();
-        player.velocity = Vec3.ZERO.clone();
+        player.stateVector.velocity = Vec3.ZERO.clone();
         player.certainVelocity = null;
         player.claim = player.claim.withPosition(new Vec3(packet.getPosition().down(player.getYOffset())));
     }
@@ -428,10 +428,10 @@ public class AuthInputPackets extends TeleportHandler {
             decline = "parked-teleport";
         } else if (vehicle.stillTicks < 2) {
             decline = "vehicle-moved stillTicks=" + vehicle.stillTicks;
-        } else if (player.position.x != vehicle.position.x || player.position.y != vehicle.position.y || player.position.z != vehicle.position.z) {
+        } else if (player.stateVector.position.x != vehicle.position.x || player.stateVector.position.y != vehicle.position.y || player.stateVector.position.z != vehicle.position.z) {
             decline = "position-changed";
         } else {
-            start = exitStart(player, player.position, false, null, -1);
+            start = exitStart(player, player.stateVector.position, false, null, -1);
             decline = start == null ? "geometry" : null;
         }
         if (start == null) {

@@ -85,7 +85,7 @@ public class PlayerTicker extends LivingTicker {
     @Override
     public void aiStep() {
         if (player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.input.has(PlayerAuthInputData.SNEAKING) /*&& this.isAffectedByFluids()*/) {
-            player.velocity.y -= 0.04F;
+            player.stateVector.velocity.y -= 0.04F;
             player.getMovementTrace().log("water: sneak sink, y velocity -0.04");
         }
 
@@ -102,8 +102,8 @@ public class PlayerTicker extends LivingTicker {
         final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
         if (jumping && player.selectedFluid == Fluid.WATER) {
             this.updateHeadInWater();
-            player.velocity = player.jump(player.velocity);
-            player.getMovementTrace().log("teleport: liquid jump, vel=" + player.velocity);
+            player.stateVector.velocity = player.jump(player.stateVector.velocity);
+            player.getMovementTrace().log("teleport: liquid jump, vel=" + player.stateVector.velocity);
         } else {
             this.swimControl();
         }
@@ -116,15 +116,15 @@ public class PlayerTicker extends LivingTicker {
 
             // Seems to be the case, on JE they check for fluid state 0.9 blocks up to prevent player from resurfacing when swimming
             // But on BE they seem to be setting the y motion to 0 instead (you can press space to swim up on JE but not on BE when near water surface)
-            if (player.compensatedWorld.getFluidState(player.position.up(0.4F).toVector3i()).fluid() == Fluid.EMPTY && d > 0 && d < 0.55) {
+            if (player.compensatedWorld.getFluidState(player.stateVector.position.up(0.4F).toVector3i()).fluid() == Fluid.EMPTY && d > 0 && d < 0.55) {
                 player.getMovementTrace().log("swim: at surface, y velocity set to 0 (pitchVecY=" + d + ")");
-                player.velocity.y = 0;
+                player.stateVector.velocity.y = 0;
             } else {
                 float e = d < -0.2 ? 0.085F : 0.06F;
-                final FluidState state = player.compensatedWorld.getFluidState(player.position.toVector3i());
+                final FluidState state = player.compensatedWorld.getFluidState(player.stateVector.position.toVector3i());
                 if (d <= 0.0 || state.fluid() != Fluid.EMPTY) {
-                    player.velocity = player.velocity.add(0, (d - player.velocity.y) * e, 0);
-                    player.getMovementTrace().log("swim: pitch adjust (pitchVecY=" + d + " e=" + e + "), vel=" + player.velocity);
+                    player.stateVector.velocity = player.stateVector.velocity.add(0, (d - player.stateVector.velocity.y) * e, 0);
+                    player.getMovementTrace().log("swim: pitch adjust (pitchVecY=" + d + " e=" + e + "), vel=" + player.stateVector.velocity);
                 }
             }
         }

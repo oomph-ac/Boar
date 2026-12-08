@@ -70,8 +70,8 @@ public class LivingTicker extends EntityTicker {
                 }
             }
 
-            player.velocity = player.velocity.add(strength * dirX, pushY, strength * dirZ);
-            player.getMovementTrace().log("riptide: vel=" + player.velocity + " onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
+            player.stateVector.velocity = player.stateVector.velocity.add(strength * dirX, pushY, strength * dirZ);
+            player.getMovementTrace().log("riptide: vel=" + player.stateVector.velocity + " onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
             player.autoSpinAttackTicks = 20;
 
             player.thisTickSpinAttack = true;
@@ -83,9 +83,9 @@ public class LivingTicker extends EntityTicker {
     public void aiStep() {
         // Note: There is no 0.003 movement limiter on Bedrock, I think.
         // But there seems to be one for extremely small movement.
-        player.velocity.x = Math.abs(player.velocity.x) < 1.0E-8 ? 0 : player.velocity.x;
-        player.velocity.y = Math.abs(player.velocity.y) < 1.0E-8 ? 0 : player.velocity.y;
-        player.velocity.z = Math.abs(player.velocity.z) < 1.0E-8 ? 0 : player.velocity.z;
+        player.stateVector.velocity.x = Math.abs(player.stateVector.velocity.x) < 1.0E-8 ? 0 : player.stateVector.velocity.x;
+        player.stateVector.velocity.y = Math.abs(player.stateVector.velocity.y) < 1.0E-8 ? 0 : player.stateVector.velocity.y;
+        player.stateVector.velocity.z = Math.abs(player.stateVector.velocity.z) < 1.0E-8 ? 0 : player.stateVector.velocity.z;
 
         final Vec3 input = this.applyInput(player.input.moveVector());
 
@@ -101,13 +101,13 @@ public class LivingTicker extends EntityTicker {
         if (inAscendable && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
             if (player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK)) {
                 player.getMovementTrace().log("ascendable: y velocity set to 0.15");
-                player.velocity.y = 0.15F;
+                player.stateVector.velocity.y = 0.15F;
             }
         } else {
-            final Vec3 beforeJump = player.velocity;
-            player.velocity = player.jump(player.velocity);
-            if (beforeJump.x != player.velocity.x || beforeJump.y != player.velocity.y || beforeJump.z != player.velocity.z) {
-                player.getMovementTrace().log("jump: " + beforeJump + " -> " + player.velocity
+            final Vec3 beforeJump = player.stateVector.velocity;
+            player.stateVector.velocity = player.jump(player.stateVector.velocity);
+            if (beforeJump.x != player.stateVector.velocity.x || beforeJump.y != player.stateVector.velocity.y || beforeJump.z != player.stateVector.velocity.z) {
+                player.getMovementTrace().log("jump: " + beforeJump + " -> " + player.stateVector.velocity
                         + " (onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) + " jumpPower=" + player.getJumpPower() + ")");
             }
         }
@@ -119,12 +119,12 @@ public class LivingTicker extends EntityTicker {
         if (descending) {
             if (state.is(Blocks.POWDER_SNOW) ||  player.getInBlockState().is(Blocks.POWDER_SNOW)) {
                 player.getMovementTrace().log("descend: powder snow, y velocity set to -0.15");
-                player.velocity.y = -0.15F;
+                player.stateVector.velocity.y = -0.15F;
             }
 
             if (onAscendable && Math.abs(player.claim.delta().y) - 0.15F < 0.01F) {
                 player.getMovementTrace().log("descend: scaffolding, y velocity set to -0.15");
-                player.velocity.y = -0.15F;
+                player.stateVector.velocity.y = -0.15F;
                 player.scaffoldDescend = true;
             }
         }
@@ -156,7 +156,7 @@ public class LivingTicker extends EntityTicker {
         while (iterator.step()) {
             int x = iterator.getX(), y = iterator.getY(), z = iterator.getZ();
             if (player.compensatedWorld.isChunkLoaded(x, z)) {
-                int flooredY = GenericMath.floor(player.position.y);
+                int flooredY = GenericMath.floor(player.stateVector.position.y);
                 if (player.compensatedWorld.getBlockState(x, y, z, 0).is(Blocks.SCAFFOLDING)) {
                     if (y == flooredY && player.boundingBox.intersects(x, y, z, x + 1, y + 1, z + 1)) {
                         player.actorDataFlag.set(EntityFlag.IN_SCAFFOLDING, true);
@@ -226,10 +226,10 @@ public class LivingTicker extends EntityTicker {
 //                return;
 //            }
 
-            player.getMovementTrace().log("engine: Gliding, velIn=" + player.velocity);
-            player.velocity = new GlidingPredictionEngine(player, input).travel(player.velocity);
-            player.getMovementTrace().log("engine: Gliding, velAfterTravel=" + player.velocity);
-            this.doSelfMove(player.velocity.clone()); // this.move(MoverType.SELF, this.getDeltaMovement());
+            player.getMovementTrace().log("engine: Gliding, velIn=" + player.stateVector.velocity);
+            player.stateVector.velocity = new GlidingPredictionEngine(player, input).travel(player.stateVector.velocity);
+            player.getMovementTrace().log("engine: Gliding, velAfterTravel=" + player.stateVector.velocity);
+            this.doSelfMove(player.stateVector.velocity.clone()); // this.move(MoverType.SELF, this.getDeltaMovement());
         } else {
             travelInAir(input);
         }
@@ -237,16 +237,16 @@ public class LivingTicker extends EntityTicker {
 
     private void travelInAir(final Vec3 input) {
         final PredictionEngine engine = new GroundAndAirPredictionEngine(player, input);
-        player.getMovementTrace().log("engine: GroundAndAir, velIn=" + player.velocity);
-        player.velocity = engine.travel(player.velocity);
-        player.getMovementTrace().log("engine: GroundAndAir, velAfterTravel=" + player.velocity);
-        final BounceGravityCorrection correction = this.doSelfMove(player.velocity.clone());
+        player.getMovementTrace().log("engine: GroundAndAir, velIn=" + player.stateVector.velocity);
+        player.stateVector.velocity = engine.travel(player.stateVector.velocity);
+        player.getMovementTrace().log("engine: GroundAndAir, velAfterTravel=" + player.stateVector.velocity);
+        final BounceGravityCorrection correction = this.doSelfMove(player.stateVector.velocity.clone());
         engine.finalizeMovement(correction);
-        player.getMovementTrace().log("engine: GroundAndAir, velAfterFinalize=" + player.velocity);
+        player.getMovementTrace().log("engine: GroundAndAir, velAfterFinalize=" + player.stateVector.velocity);
     }
 
     private void travelInFluid(final Vec3 input) {
-        float d = player.position.y;
+        float d = player.stateVector.position.y;
         final PredictionEngine engine;
         // LiquidPhysicsSystem::_liquidBlockFetch
         if (player.selectedFluid == Fluid.LAVA) {
@@ -254,17 +254,17 @@ public class LivingTicker extends EntityTicker {
         } else {
             engine = new WaterPredictionEngine(player, input);
         }
-        player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velIn=" + player.velocity);
-        player.velocity = engine.travel(player.velocity);
-        player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velAfterTravel=" + player.velocity);
-        final BounceGravityCorrection correction = this.doSelfMove(player.velocity.clone());
+        player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velIn=" + player.stateVector.velocity);
+        player.stateVector.velocity = engine.travel(player.stateVector.velocity);
+        player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velAfterTravel=" + player.stateVector.velocity);
+        final BounceGravityCorrection correction = this.doSelfMove(player.stateVector.velocity.clone());
         engine.finalizeMovement(correction);
-        player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velAfterFinalize=" + player.velocity);
+        player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velAfterFinalize=" + player.stateVector.velocity);
 
-        Vec3 vec33 = player.velocity;
-        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.doesNotCollide(vec33.x, vec33.y + 0.6f - player.position.y + d, vec33.z)) {
+        Vec3 vec33 = player.stateVector.velocity;
+        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.doesNotCollide(vec33.x, vec33.y + 0.6f - player.stateVector.position.y + d, vec33.z)) {
             player.getMovementTrace().log("fluid: edge hop, y velocity set to 0.3");
-            player.velocity.y = 0.3F;
+            player.stateVector.velocity.y = 0.3F;
         }
     }
 }

@@ -58,8 +58,8 @@ public class WaterPredictionEngine extends PredictionEngine {
         float f = fastTickEnd ? 0.9F : 0.8F;
         f += (0.54600006f - f) * (this.effectiveStrideLevel() / 3.0F);
 
-        player.velocity = player.velocity.multiply(f, 0.8F, f);
-        player.velocity = this.getFluidFallingAdjustedMovement(player.getEffectiveGravity(), player.velocity, correction);
+        player.stateVector.velocity = player.stateVector.velocity.multiply(f, 0.8F, f);
+        player.stateVector.velocity = this.getFluidFallingAdjustedMovement(player.getEffectiveGravity(), player.stateVector.velocity, correction);
     }
 
     // ref WaterTravelSystem::doTickWaterTravelSystem and MobMovementDrag::tickApplyWaterDrag

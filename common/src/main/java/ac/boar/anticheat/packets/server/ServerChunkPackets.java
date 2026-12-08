@@ -256,7 +256,7 @@ public class ServerChunkPackets {
 
     public static void applyBlockUpdate(final BoarPlayer player, final BlockUpdateAck ack) {
         final Vector3i pos = ack.position();
-        if (Boar.getConfig().debugMode() && player.position.distanceTo(new Vec3(pos.getX() + 0.5F, pos.getY() + 0.5F, pos.getZ() + 0.5F)) <= 4.0F) {
+        if (Boar.getConfig().debugMode() && player.stateVector.position.distanceTo(new Vec3(pos.getX() + 0.5F, pos.getY() + 0.5F, pos.getZ() + 0.5F)) <= 4.0F) {
             final int oldId = player.compensatedWorld.getRawBlockAt(pos.getX(), pos.getY(), pos.getZ(), ack.layer());
             Boar.debug(player.getSession().name() + ": [placement-debug] tick=" + player.tick + " server block update pos=" + pos
                     + " layer=" + ack.layer() + " runtimeId " + oldId + " -> " + ack.runtimeId()

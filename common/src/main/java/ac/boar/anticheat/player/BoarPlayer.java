@@ -449,19 +449,19 @@ public final class BoarPlayer extends PlayerData {
         if (this.vehicleData != null && !this.vehicleData.pendingLeave) {
             return true;
         }
-        if (this.openToTheSky(this.position.x, this.position.z)) {
+        if (this.openToTheSky(this.stateVector.position.x, this.stateVector.position.z)) {
             return true;
         }
         // After a leave, Boar's position can still follow a ride about a block from the client's, so the client's claim counts within 1.5 blocks, from Boar's height.
         final Vec3 claim = this.claim.position();
-        final float dx = claim.x - this.position.x, dz = claim.z - this.position.z;
+        final float dx = claim.x - this.stateVector.position.x, dz = claim.z - this.stateVector.position.z;
         return this.vehicleData != null && dx * dx + dz * dz <= 1.5F * 1.5F && this.openToTheSky(claim.x, claim.z);
     }
 
     // Weather::isPrecipitatingAt tests from the actor's position, at the eyes, plus its box height.
     private boolean openToTheSky(final float feetX, final float feetZ) {
         final int x = GenericMath.floor(feetX), z = GenericMath.floor(feetZ);
-        for (int y = GenericMath.floor(this.position.y + this.getPlayerYOffset() + this.dimensions.height()); y < this.compensatedWorld.getHeightY(); y++) {
+        for (int y = GenericMath.floor(this.stateVector.position.y + this.getPlayerYOffset() + this.dimensions.height()); y < this.compensatedWorld.getHeightY(); y++) {
             final BoarBlockState state = this.compensatedWorld.getBlockState(x, y, z, 0);
             // Boar does not know whether the barrier and invisible bedrock stop rain on the client.
             if (state.isVanilla() && state.isFullBlock() && !state.block().is(Blocks.BARRIER) && !state.block().is(Blocks.INVISIBLE_BEDROCK)) {
@@ -538,8 +538,8 @@ public final class BoarPlayer extends PlayerData {
                 // After a teleport into range it stays at the old place, the history never ticks, and the first tick (the mount) resyncs with a box
                 // over the whole teleport path. In-game testing showed this for horse mounts soon after a long teleport.
                 if (history != null && (riding || history.isLocallyPredicted() || cache.getVehicleType() == VehicleType.BOAT
-                        || history.distanceSquared(this.position.x, this.position.y, this.position.z) <= FOLLOWER_TICK_DISTANCE_SQUARED
-                        || history.latestMoveDistanceSquared(this.position.x, this.position.y, this.position.z) <= FOLLOWER_TICK_DISTANCE_SQUARED)) {
+                        || history.distanceSquared(this.stateVector.position.x, this.stateVector.position.y, this.stateVector.position.z) <= FOLLOWER_TICK_DISTANCE_SQUARED
+                        || history.latestMoveDistanceSquared(this.stateVector.position.x, this.stateVector.position.y, this.stateVector.position.z) <= FOLLOWER_TICK_DISTANCE_SQUARED)) {
                     this.tickRemoteFollowerHistory(cache, history, false);
                 }
             }
@@ -640,7 +640,7 @@ public final class BoarPlayer extends PlayerData {
 
     public BoarBlockState getInBlockState() {
         if (this.inBlockState == null) {
-            this.inBlockState = this.compensatedWorld.getBlockState(this.position.toVector3i(), 0);
+            this.inBlockState = this.compensatedWorld.getBlockState(this.stateVector.position.toVector3i(), 0);
         }
 
         return this.inBlockState;
@@ -697,14 +697,14 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public float getBlockJumpFactor() {
-        float f = this.compensatedWorld.getBlockState(this.position.toVector3i(), 0).getJumpFactor();
+        float f = this.compensatedWorld.getBlockState(this.stateVector.position.toVector3i(), 0).getJumpFactor();
         float g = this.compensatedWorld.getBlockState(this.getBlockPosBelowThatAffectsMyMovement(), 0).getJumpFactor();
         return f == 1.0 ? g : f;
     }
 
     public Vector3i getBlockPosBelowThatAffectsMyMovement() {
         // This is correct, not getOnPos, try moving on the edge of the slime block on JE/BE and you will see the difference.
-        return position.down(0.1F).toVector3i();
+        return stateVector.position.down(0.1F).toVector3i();
     }
 
     public Vector3i cachedOnPos;
@@ -721,7 +721,7 @@ public final class BoarPlayer extends PlayerData {
                     continue;
                 }
 
-                float e = new Vec3(blockPos2).distToCenterSqr(this.position);
+                float e = new Vec3(blockPos2).distToCenterSqr(this.stateVector.position);
 
                 if (e < d || e == d && (blockPos == null || new Vec3(blockPos).compareTo(blockPos2) < 0)) {
                     blockPos = blockPos2;
@@ -732,11 +732,11 @@ public final class BoarPlayer extends PlayerData {
             if (blockPos != null) {
                 this.cachedOnPos = blockPos;
             } else {
-                this.cachedOnPos = this.position.toVector3i();
+                this.cachedOnPos = this.stateVector.position.toVector3i();
             }
         }
 
-        return Vector3i.from(this.cachedOnPos.getX(), GenericMath.floor(this.position.y - offset), this.cachedOnPos.getZ());
+        return Vector3i.from(this.cachedOnPos.getX(), GenericMath.floor(this.stateVector.position.y - offset), this.cachedOnPos.getZ());
     }
 
     public boolean isRegionUnloaded() {

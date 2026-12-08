@@ -449,7 +449,7 @@ public class ServerEntityPackets {
         final float riderOffset = player.getPlayerYOffset();
         final float bodyY = player.nativeOriginY - riderOffset + player.dimensions.height() * 0.5F;
         final float actorY = riderOffset + bodyY + 0.001F;
-        return new RemovedVehicleExit(new Vec3(player.position.x, actorY - riderOffset, player.position.z), actorY);
+        return new RemovedVehicleExit(new Vec3(player.stateVector.position.x, actorY - riderOffset, player.stateVector.position.z), actorY);
     }
 
     private static boolean knownAir(final BoarPlayer player, final int x, final int y, final int z) {

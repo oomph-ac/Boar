@@ -70,10 +70,10 @@ public class ServerDataPackets {
             player.compensatedWorld.markSpawn(SpawnSource.START_GAME_WORLD_SPAWN, player.compensatedWorld.getDimension(), start.getDefaultSpawn().getX(), start.getDefaultSpawn().getZ());
         }
         player.setPos(playerPosition, false);
-        player.prevPosition = playerPosition.clone();
+        player.stateVector.prevPosition = playerPosition.clone();
         player.claim = player.claim.withPosition(playerPosition.clone(), player.nativeOriginY);
         player.prevClaim = player.prevClaim.withPosition(playerPosition.clone());
-        player.velocity = Vec3.ZERO.clone();
+        player.stateVector.velocity = Vec3.ZERO.clone();
         player.lastTickFinalVelocity = Vec3.ZERO.clone();
         player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
         player.insideUnloadedChunk = true;
@@ -437,7 +437,7 @@ public class ServerDataPackets {
             final float boxWidth = Math.max(player.synchedWidth * player.synchedScale - 1.0E-4F, 0.005F);
             if (boxWidth < 1.0E9F) {
                 player.setDimensions(EntityDimensions.fixed(boxWidth, Math.max(player.synchedHeight * player.synchedScale, 0.005F)).withEyeHeight(eyeHeight));
-                player.setBoundingBox(player.position);
+                player.setBoundingBox(player.stateVector.position);
             }
         }
 

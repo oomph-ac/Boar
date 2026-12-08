@@ -30,7 +30,7 @@ public abstract class VehicleTicker {
         this.vehicle.yawVelocity = 0;
         this.vehicle.onGround = false;
         this.vehicle.box = null;
-        this.player.velocity = Vec3.ZERO.clone();
+        this.player.stateVector.velocity = Vec3.ZERO.clone();
         this.player.setHorizontalCollision(false, false);
         this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);
         this.player.getMovementTrace().log("vehicle: held still, " + reason);

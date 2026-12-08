@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.StateVectorComponent;
 import ac.boar.anticheat.entity.component.ActorDataFlagComponent;
 import ac.boar.anticheat.entity.component.ActorRotationComponent;
 import ac.boar.anticheat.entity.component.AttributesComponent;
@@ -107,7 +108,7 @@ public class PlayerData {
 
     public Vector2f interactRotation = Vector2f.ZERO, prevInteractRotation = Vector2f.ZERO;
 
-    public Vec3 position = Vec3.ZERO, prevPosition = Vec3.ZERO;
+    public final StateVectorComponent stateVector = this.entityContext.addComponent(StateVectorComponent.TYPE, new StateVectorComponent());
     // Keep accepted packet origin Y separately since the feet conversion can lose float precision - yes, I tested that out
     public float nativeOriginY;
 
@@ -208,7 +209,7 @@ public class PlayerData {
     public float synchedWidth = 0.6F, synchedHeight = 1.8F, synchedScale = 1;
     public Box boundingBox = Box.EMPTY;
 
-    public Vec3 velocity = Vec3.ZERO, lastTickFinalVelocity = Vec3.ZERO;
+    public Vec3 lastTickFinalVelocity = Vec3.ZERO;
 
     public PredictionData predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
     public Vector bestPossibility = Vector.NONE;
@@ -243,7 +244,7 @@ public class PlayerData {
     }
 
     public final float getPositionUlp() {
-        return Math.max(Math.max(Math.ulp(this.position.x), Math.ulp(this.position.z)), Math.max(Math.ulp(this.claim.position().x), Math.ulp(this.claim.position().z)));
+        return Math.max(Math.max(Math.ulp(this.stateVector.position.x), Math.ulp(this.stateVector.position.z)), Math.max(Math.ulp(this.claim.position().x), Math.ulp(this.claim.position().z)));
     }
 
     // An offset below this is accepted: the acceptance threshold plus one float step at the position (getPositionUlp).
@@ -253,7 +254,7 @@ public class PlayerData {
 
     // For an input where the player cannot move: no velocity, no certain velocity, a zero prediction result and no chosen possibility.
     public final void clearMovementForImmobileInput() {
-        this.velocity = Vec3.ZERO.clone();
+        this.stateVector.velocity = Vec3.ZERO.clone();
         this.certainVelocity = null;
         this.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
         this.bestPossibility = Vector.NONE;
@@ -282,7 +283,7 @@ public class PlayerData {
     }
 
     public final float getEffectiveGravity() {
-        return this.getEffectiveGravity(this.velocity);
+        return this.getEffectiveGravity(this.stateVector.velocity);
     }
 
     public float getSpeed() {
@@ -299,10 +300,10 @@ public class PlayerData {
 
     public void setPos(Vec3 vec3, boolean prev) {
         if (prev) {
-            this.prevPosition = this.position.clone();
+            this.stateVector.prevPosition = this.stateVector.position.clone();
         }
 
-        this.position = vec3;
+        this.stateVector.position = vec3;
         if (this.vehicleData != null) {
             return;
         }

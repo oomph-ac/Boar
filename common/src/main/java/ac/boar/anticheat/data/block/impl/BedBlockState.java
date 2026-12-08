@@ -13,14 +13,14 @@ public class BedBlockState extends AbstractBoarBlockState {
 
     @Override
     public void updateEntityMovementAfterFallOn(BoarPlayer player, boolean living) {
-        if (player.velocity.y < 0 && !player.actorDataFlag.has(EntityFlag.SNEAKING)) {
+        if (player.stateVector.velocity.y < 0 && !player.actorDataFlag.has(EntityFlag.SNEAKING)) {
             final float d = living ? 1.0F : 0.8F;
-            player.velocity.y = -player.velocity.y * 0.75F * d;
-            if (player.getSession().protocolVersion() < Bedrock_v944.CODEC.getProtocolVersion() && player.velocity.y > 0.75F) {
-                player.velocity.y = 0.75F;
+            player.stateVector.velocity.y = -player.stateVector.velocity.y * 0.75F * d;
+            if (player.getSession().protocolVersion() < Bedrock_v944.CODEC.getProtocolVersion() && player.stateVector.velocity.y > 0.75F) {
+                player.stateVector.velocity.y = 0.75F;
             }
         } else if (player.getSession().protocolVersion() >= Bedrock_v944.CODEC.getProtocolVersion() || player.actorDataFlag.has(EntityFlag.SNEAKING)) {
-            player.velocity.y = 0;
+            player.stateVector.velocity.y = 0;
         }
     }
 

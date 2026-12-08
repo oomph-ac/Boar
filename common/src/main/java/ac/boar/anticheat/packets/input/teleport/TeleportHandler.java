@@ -26,10 +26,10 @@ public class TeleportHandler {
         if (steps > 0) {
             // MovementInterpolatorSystemImpl::_tickSystem clears velocity before each interpolation step
             final Vec3 target = teleports.getInterpolationTarget();
-            final Vec3 origin = new Vec3(player.position.x, player.nativeOriginY, player.position.z);
+            final Vec3 origin = new Vec3(player.stateVector.position.x, player.nativeOriginY, player.stateVector.position.z);
             final Vec3 next = PositionInterpolator.step(origin, target, steps);
             teleports.setPacketPosition(next);
-            player.velocity = Vec3.ZERO.clone();
+            player.stateVector.velocity = Vec3.ZERO.clone();
             player.certainVelocity = null;
             teleports.tickInterpolation();
             player.getMovementTrace().log("teleport: interpolation remaining=" + teleports.getInterpolationTicks() + " origin=" + next);
@@ -38,16 +38,16 @@ public class TeleportHandler {
         final boolean applyWaterInput = teleports.takeApplyTeleportWaterInput();
         if (skipTravel) {
             if (player.certainVelocity != null) {
-                player.velocity = player.certainVelocity.getVelocity().clone();
+                player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
                 player.certainVelocity = null;
             }
             if (applyWaterInput && new EntityTicker(player).applyWaterPushAfterTeleport()) {
                 new PlayerTicker(player).applyWaterInputAfterTeleport();
             }
             player.bestPossibility = Vector.NONE;
-            player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, player.velocity.clone());
-            player.lastTickFinalVelocity = player.velocity.clone();
-            teleports.updateLastKnownValid(new Vec3(player.position.x, player.nativeOriginY, player.position.z));
+            player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, player.stateVector.velocity.clone());
+            player.lastTickFinalVelocity = player.stateVector.velocity.clone();
+            teleports.updateLastKnownValid(new Vec3(player.stateVector.position.x, player.nativeOriginY, player.stateVector.position.z));
         }
         return skipTravel;
     }
@@ -61,10 +61,10 @@ public class TeleportHandler {
     // With mitigations off Boar takes the claimed position, as on every other input, so a claim that leaves the column is predicted from where it is.
     protected void processUnloaded(BoarPlayer player) {
         if (player.certainVelocity != null) {
-            player.velocity = player.certainVelocity.getVelocity().clone();
+            player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
             player.certainVelocity = null;
         }
-        player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, player.velocity.clone());
+        player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, player.stateVector.velocity.clone());
         player.bestPossibility = Vector.NONE;
         if (player.disableMitigations()) {
             player.setPos(player.claim.position().clone());
@@ -80,8 +80,8 @@ public class TeleportHandler {
         player.certainVelocity = null;
 
         // This is fine, we only need tick end and use before and after to calculate ground.
-        player.predictionResult = new PredictionData(Vec3.ZERO, player.velocity.y < 0 && player.claim.verticalCollision() ? new Vec3(0, 1, 0) : Vec3.ZERO, player.claim.delta());
-        player.velocity = player.claim.delta().clone();
+        player.predictionResult = new PredictionData(Vec3.ZERO, player.stateVector.velocity.y < 0 && player.claim.verticalCollision() ? new Vec3(0, 1, 0) : Vec3.ZERO, player.claim.delta());
+        player.stateVector.velocity = player.claim.delta().clone();
 
         player.bestPossibility = Vector.NONE;
     }

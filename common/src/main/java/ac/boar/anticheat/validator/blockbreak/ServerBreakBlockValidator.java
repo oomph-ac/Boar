@@ -67,7 +67,7 @@ public class ServerBreakBlockValidator extends BaseCheck {
 
             final Vector3i blockPosition = action.getBlockPosition();
 
-            if (blockPosition.distance(player.position.toVector3i()) > 12) {
+            if (blockPosition.distance(player.stateVector.position.toVector3i()) > 12) {
                 BlockUtil.restoreCorrectBlock(player, blockPosition);
                 continue;
             }

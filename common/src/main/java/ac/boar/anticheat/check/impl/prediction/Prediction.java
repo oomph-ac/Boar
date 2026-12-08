@@ -46,13 +46,13 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         final boolean staticSeatMismatch = this.player.staticSeat != null && this.player.staticSeat.mismatchedThisTick(this.player);
 
         if (!staticSeatMismatch && posDiff < acceptanceThreshold) {
-            player.position = player.claim.position().clone();
+            player.stateVector.position = player.claim.position().clone();
             player.nativeOriginY = player.claim.nativeOriginY();
             return;
         }
 
         if (posDiff > 1e-6) {
-            Boar.debug(player.getSession().name() + ": [movement-debug] prediction posDiff tick=" + player.tick + " posDiff=" + posDiff + " acceptance/max=" + acceptanceThreshold + " alert=" + alertThreshold + " type=" + player.bestPossibility.getType() + " predictedPos=" + player.position + " actualPos=" + player.claim.position() + " predictedDelta=" + player.velocity + " actualDelta=" + player.claim.delta(), Boar.DebugMessage.WARNING);
+            Boar.debug(player.getSession().name() + ": [movement-debug] prediction posDiff tick=" + player.tick + " posDiff=" + posDiff + " acceptance/max=" + acceptanceThreshold + " alert=" + alertThreshold + " type=" + player.bestPossibility.getType() + " predictedPos=" + player.stateVector.position + " actualPos=" + player.claim.position() + " predictedDelta=" + player.stateVector.velocity + " actualDelta=" + player.claim.delta(), Boar.DebugMessage.WARNING);
         }
         if (!staticSeatMismatch && posDiff < alertThreshold) {
             // The difference is above the acceptance threshold but below the alert threshold.
@@ -69,8 +69,8 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
                 + " posDiff=" + posDiff + " alertThreshold=" + alertThreshold
                 + " acceptance=" + acceptanceThreshold
                 + " type=" + player.bestPossibility.getType()
-                + " predictedPos=" + player.position + " actualPos=" + player.claim.position()
-                + " predictedDelta=" + player.velocity + " actualDelta=" + player.claim.delta()
+                + " predictedPos=" + player.stateVector.position + " actualPos=" + player.claim.position()
+                + " predictedDelta=" + player.stateVector.velocity + " actualDelta=" + player.claim.delta()
                 + " serverCollision=(h=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) + ",v=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + ")"
                 + " claimedCollision=(h=" + claimedHorizontal + ",v=" + claimedVertical + ")";
         player.getTeleportUtil().correct();
@@ -80,13 +80,13 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     // With mitigations off, flag a predicted input whose predicted or claimed chunk is not loaded when the claim is more than a block past the prediction.
     public void onPredictedInput(final Vec3 start) {
         if (player.tick < 10 || !player.disableMitigations()
-                || player.compensatedWorld.isLoadedForPlayerAt(player.position.x, player.position.y, player.position.z)
+                || player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z)
                 && player.compensatedWorld.isChunkLoadedAt(player.claim.position().x, player.claim.position().z)
                 || !this.canCheckUnloadedChunks()) {
             return;
         }
         final float claimed = start.distanceTo(player.claim.position());
-        final float predicted = start.distanceTo(player.position);
+        final float predicted = start.distanceTo(player.stateVector.position);
         if (claimed > predicted + UNLOADED_CLAIM_MARGIN) {
             this.flag(claimed, "claim into an unloaded chunk tick=" + player.tick + " claimedMove=" + claimed + " predictedMove=" + predicted
                     + " start=" + start + " actualPos=" + player.claim.position());
@@ -176,15 +176,15 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
             return;
         }
 
-        final Vec3 diff = player.claim.position().subtract(player.position);
-        player.setPos(player.position.add(
+        final Vec3 diff = player.claim.position().subtract(player.stateVector.position);
+        player.setPos(player.stateVector.position.add(
                 MathUtil.clamp(diff.x, -maxDrift, maxDrift),
                 0,
                 MathUtil.clamp(diff.z, -maxDrift, maxDrift)
         ), false);
 
         if (diff.lengthSquared() > 1e-8) {
-            Boar.debug(player.getSession().name() + ": [movement-debug] drifted server position tick=" + player.tick + " newPos=" + player.position + " remaining=" + player.position.subtract(player.claim.position()), Boar.DebugMessage.INFO);
+            Boar.debug(player.getSession().name() + ": [movement-debug] drifted server position tick=" + player.tick + " newPos=" + player.stateVector.position + " remaining=" + player.stateVector.position.subtract(player.claim.position()), Boar.DebugMessage.INFO);
         }
     }
 
@@ -201,7 +201,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         if (serverFree != clientFree) {
             Boar.debug(player.getSession().name() + ": [movement-debug] drift skipped reason=block-contact-mismatch tick=" + player.tick
                     + " serverFree=" + serverFree + " clientFree=" + clientFree
-                    + " serverPos=" + player.position + " clientPos=" + player.claim.position(), Boar.DebugMessage.INFO);
+                    + " serverPos=" + player.stateVector.position + " clientPos=" + player.claim.position(), Boar.DebugMessage.INFO);
             return false;
         }
         return true;
@@ -219,7 +219,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     private boolean canFlagMovement() {
         return !player.insideUnloadedChunk
                 && this.canFlagOutsideChunks()
-                && player.compensatedWorld.isChunkLoadedAt(player.position.x, player.position.z)
+                && player.compensatedWorld.isChunkLoadedAt(player.stateVector.position.x, player.stateVector.position.z)
                 && player.compensatedWorld.isChunkLoadedAt(player.claim.position().x, player.claim.position().z);
     }
 

@@ -131,8 +131,8 @@ public class TeleportUtil {
         this.acceptedTeleport = data;
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, data.isOnGround());
         if (data.getSource() == TeleportData.Source.MOVE_PLAYER_NORMAL) {
-            final Vec3 origin = new Vec3(player.position.x, player.nativeOriginY, player.position.z);
-            player.velocity = data.getPosition().subtract(origin);
+            final Vec3 origin = new Vec3(player.stateVector.position.x, player.nativeOriginY, player.stateVector.position.z);
+            player.stateVector.velocity = data.getPosition().subtract(origin);
             player.certainVelocity = null;
             // Player::onMovePlayerPacketNormal only does interpolation if the destination is loaded
             if (player.compensatedWorld.isChunkLoadedAt(data.getPosition().x, data.getPosition().z)) {
@@ -144,7 +144,7 @@ public class TeleportUtil {
             // Actor::teleportTo and Player::resetUserPos clear velocity and interpolation.
             this.clearInterpolation();
             this.setPacketPosition(data.getPosition());
-            player.velocity = Vec3.ZERO.clone();
+            player.stateVector.velocity = Vec3.ZERO.clone();
             player.certainVelocity = null;
             if (data.getSource() != TeleportData.Source.MOVE_PLAYER_RESPAWN) {
                 player.fallDistance = 0;
@@ -176,7 +176,7 @@ public class TeleportUtil {
     public void setPacketPosition(Vec3 position) {
         this.player.setPos(position.down(this.player.getPlayerYOffset()));
         player.nativeOriginY = position.y;
-        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.position.x, player.position.y, player.position.z);
+        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
     }
 
     public void startInterpolation(Vec3 target) {
@@ -274,12 +274,12 @@ public class TeleportUtil {
         final CorrectPlayerMovePredictionPacket correction = new CorrectPlayerMovePredictionPacket();
         final boolean vehicleCorrection = this.player.vehicleData != null && this.player.vehicleData.clientSimulatesRide;
         final var boatActor = vehicleCorrection && this.player.vehicleData.awaitingBoatFormatInput ? this.player.vehicleData.boatActorState : null;
-        final Vec3 position = boatActor != null ? boatActor.position() : this.player.position;
+        final Vec3 position = boatActor != null ? boatActor.position() : this.player.stateVector.position;
         final float yOffset = vehicleCorrection ? this.player.getYOffset() : this.player.getYOffset() + 0.001f;
         correction.setPosition(position.add(0, yOffset, 0).toVector3f());
         correction.setOnGround(vehicleCorrection ? this.player.vehicleData.onGround : this.player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         correction.setTick(player.simulationFrame);
-        correction.setDelta((boatActor != null ? boatActor.velocity() : this.player.velocity).toVector3f());
+        correction.setDelta((boatActor != null ? boatActor.velocity() : this.player.stateVector.velocity).toVector3f());
         // A vehicle correction only works for a vehicle the client simulates. Other riders get a player correction: the client ignores a vehicle one.
         // The client puts the vehicle at this rotation, so ZERO would turn the boat.
         // The angular velocity is the boat's yaw velocity. Without it, the client keeps its own.
@@ -326,7 +326,7 @@ public class TeleportUtil {
     }
 
     private void syncBlocks() {
-        final Vec3 pos = player.position;
+        final Vec3 pos = player.stateVector.position;
         final int minX = (int) Math.floor(pos.x - 0.05F), maxX = (int) Math.ceil(pos.x + 0.05F);
         final int minZ = (int) Math.floor(pos.z - 0.05F), maxZ = (int) Math.ceil(pos.z + 0.05F);
 

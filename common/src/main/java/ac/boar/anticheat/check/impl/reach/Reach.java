@@ -90,9 +90,9 @@ public final class Reach extends BaseCheck implements PacketCheck {
         this.pending.add(new PendingAttack(
                 packet,
                 entity,
-                new Pair<>(player.prevPosition, player.position),
+                new Pair<>(player.stateVector.prevPosition, player.stateVector.position),
                 new Pair<>(entity.getCurrent().getPrevPos(), entity.getCurrent().getPos()),
-                player.position.squaredDistanceTo(player.claim.position()) > 0.000001 || player.prevPosition.squaredDistanceTo(player.prevClaim.position()) > 0.000001
+                player.stateVector.position.squaredDistanceTo(player.claim.position()) > 0.000001 || player.stateVector.prevPosition.squaredDistanceTo(player.prevClaim.position()) > 0.000001
         ));
     }
 

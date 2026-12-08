@@ -56,12 +56,12 @@ public final class PredictionState {
     private final EnumSet<EntityFlag> flags;
 
     private PredictionState(final BoarPlayer player) {
-        this.position = player.position.clone();
-        this.prevPosition = player.prevPosition.clone();
+        this.position = player.stateVector.position.clone();
+        this.prevPosition = player.stateVector.prevPosition.clone();
         this.boundingBox = player.boundingBox.clone();
         this.nativeOriginY = player.nativeOriginY;
 
-        this.velocity = player.velocity.clone();
+        this.velocity = player.stateVector.velocity.clone();
         this.lastTickFinalVelocity = player.lastTickFinalVelocity.clone();
         this.certainVelocity = player.certainVelocity;
         this.bestPossibility = player.bestPossibility;
@@ -111,12 +111,12 @@ public final class PredictionState {
 
     // Clones again on every restore, so the same state can be restored more than once.
     public void restore(final BoarPlayer player) {
-        player.position = this.position.clone();
-        player.prevPosition = this.prevPosition.clone();
+        player.stateVector.position = this.position.clone();
+        player.stateVector.prevPosition = this.prevPosition.clone();
         player.boundingBox = this.boundingBox.clone();
         player.nativeOriginY = this.nativeOriginY;
 
-        player.velocity = this.velocity.clone();
+        player.stateVector.velocity = this.velocity.clone();
         player.lastTickFinalVelocity = this.lastTickFinalVelocity.clone();
         player.certainVelocity = this.certainVelocity;
         player.bestPossibility = this.bestPossibility;

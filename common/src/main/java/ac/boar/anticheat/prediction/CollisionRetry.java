@@ -97,14 +97,14 @@ public final class CollisionRetry {
         // Also start from the client's X/Z velocity when it is close to Boar's, or the kept run drifts from the client again over the next ticks.
         // Y stays Boar's so the client's velocity can't add jump height.
         final float maxStartVelocityOffset = config.retryMaxStartVelocityOffset();
-        final Vec3 clientStartVelocity = new Vec3(player.prevClaim.delta().x, player.velocity.y, player.prevClaim.delta().z);
+        final Vec3 clientStartVelocity = new Vec3(player.prevClaim.delta().x, player.stateVector.velocity.y, player.prevClaim.delta().z);
         final boolean clientVelocity = maxStartVelocityOffset > 0 && player.certainVelocity == null
-                && clientStartVelocity.distanceTo(player.velocity) <= maxStartVelocityOffset;
+                && clientStartVelocity.distanceTo(player.stateVector.velocity) <= maxStartVelocityOffset;
         if (clientVelocity) {
-            player.velocity = clientStartVelocity;
+            player.stateVector.velocity = clientStartVelocity;
         }
         player.getMovementTrace().log("retry: running the tick again from the client's last position " + clientStart + " (first run offset=" + firstOffset + " startOffset=" + startOffset
-                + " startVel=" + player.velocity + " clientVelocity=" + clientVelocity + ")");
+                + " startVel=" + player.stateVector.velocity + " clientVelocity=" + clientVelocity + ")");
         new PredictionRunner(player).run();
 
         final float retryOffset = offset(player);
@@ -129,9 +129,9 @@ public final class CollisionRetry {
                 + " startOffset=" + startOffset + " startDy=" + (clientStart.y - start.position().y) + " first=" + firstOutcome + " retry=" + retryOutcome
                 + " claimed=(h=" + claimedHorizontal + ",v=" + claimedVertical + ") clientVelocity=" + clientVelocity;
         if (reason == null) {
-            player.getMovementTrace().log("retry: kept the second run, pos=" + player.position);
+            player.getMovementTrace().log("retry: kept the second run, pos=" + player.stateVector.position);
             player.lastCollisionRetryTick = player.tick;
-            Boar.debug(name + ": [movement-debug] collision retry passed " + info + " pos=" + player.position, Boar.DebugMessage.INFO);
+            Boar.debug(name + ": [movement-debug] collision retry passed " + info + " pos=" + player.stateVector.position, Boar.DebugMessage.INFO);
             chat(player, "§aretry passed at sim tick " + player.simulationFrame + " (miss " + retryOffset + ", was " + firstOffset + ", start " + startOffset + " away)");
             return;
         }
@@ -144,7 +144,7 @@ public final class CollisionRetry {
     // Also used by BoatTopRetry.
     static float offset(final BoarPlayer player) {
         final UncertainRunner uncertainRunner = new UncertainRunner(player);
-        float offset = player.position.distanceTo(player.claim.position());
+        float offset = player.stateVector.position.distanceTo(player.claim.position());
         return offset - uncertainRunner.extraOffset(offset);
     }
 

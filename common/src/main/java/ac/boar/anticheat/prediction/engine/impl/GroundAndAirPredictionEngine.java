@@ -38,21 +38,21 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
         if (!player.scaffoldDescend || player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
             final StatusEffect effect = player.getEffect(Effect.LEVITATION);
             if (effect != null) {
-                player.velocity.y += (0.05f * (effect.getAmplifier() + 1) - player.velocity.y) * 0.2f;
+                player.stateVector.velocity.y += (0.05f * (effect.getAmplifier() + 1) - player.stateVector.velocity.y) * 0.2f;
             } else {
-                player.velocity.y = BounceGravityCorrection.applyGravity(player.velocity.y, -player.getEffectiveGravity(), correction);
+                player.stateVector.velocity.y = BounceGravityCorrection.applyGravity(player.stateVector.velocity.y, -player.getEffectiveGravity(), correction);
             }
         }
 
-        player.velocity.y *= 0.98F;
+        player.stateVector.velocity.y *= 0.98F;
 
         // Seems to be the case here!
         if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && (player.onClimbable() || player.getInBlockState().is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player))) {
-            player.velocity.y = 0.2F;
+            player.stateVector.velocity.y = 0.2F;
         }
 
         float g = this.prevSlipperiness * 0.91F;
-        player.velocity = player.velocity.multiply(g, 1, g);
+        player.stateVector.velocity = player.stateVector.velocity.multiply(g, 1, g);
     }
 
     private Vec3 halfRelativeMovementCalculate(Vec3 vec3, float f) {

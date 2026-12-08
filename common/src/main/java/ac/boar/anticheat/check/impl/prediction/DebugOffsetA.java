@@ -25,20 +25,20 @@ public class DebugOffsetA extends BaseCheck implements OffsetHandlerCheck {
         final AlertManager alertManager = Boar.getInstance().getAlertManager();
 
         final float maxOffset = player.getPosAcceptanceThreshold();
-        float eotOffset = player.claim.delta().distanceTo(player.velocity);
+        float eotOffset = player.claim.delta().distanceTo(player.stateVector.velocity);
 
-        Vec3 predicted = player.position.subtract(player.prevClaim.position());
+        Vec3 predicted = player.stateVector.position.subtract(player.prevClaim.position());
         Vec3 actual = player.claim.position().subtract(player.prevClaim.position());
         if (actual.length() > 1e-5 || offset > maxOffset || eotOffset > maxOffset) {
             String colorOffset = offset > maxOffset ? "§c" : offset > 1.0E-5 ? "§6" : "§a";
-            if (player.position.distanceTo(player.claim.position()) > maxOffset && offset < maxOffset) {
+            if (player.stateVector.position.distanceTo(player.claim.position()) > maxOffset && offset < maxOffset) {
                 colorOffset = "§7";
             }
 
-            String predDebug = colorOffset + "O:" + offset + ", T: " + player.bestPossibility.getType() + ", P: " + predicted.x + "," + predicted.y + "," + predicted.z + ", pos=" + player.position;
+            String predDebug = colorOffset + "O:" + offset + ", T: " + player.bestPossibility.getType() + ", P: " + predicted.x + "," + predicted.y + "," + predicted.z + ", pos=" + player.stateVector.position;
             alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), predDebug);
             alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), colorOffset + "A: " + actual.x + "," + actual.y + "," + actual.z + ", " + "SPRINTING=" + player.actorDataFlag.has(EntityFlag.SPRINTING) + ", SNEAKING=" + player.actorDataFlag.has(EntityFlag.SNEAKING) + ", water=" + player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE));
-            alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), "A EOT: " + player.velocity.toVector3f().toString());
+            alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), "A EOT: " + player.stateVector.velocity.toVector3f().toString());
             alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), "EOT O: " + (eotOffset > 1e-4 ? "§b" : "§a") + eotOffset + "," + player.claim.delta().toVector3f().toString());
         }
     }

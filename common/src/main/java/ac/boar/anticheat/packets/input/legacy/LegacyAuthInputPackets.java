@@ -49,7 +49,7 @@ public class LegacyAuthInputPackets {
         final boolean driverSwitchRider = player.vehicleData != null && player.vehicleData.isDriverSwitchRiderTick(player.tick);
         if (VehicleTicker.serverDriven(player, player.vehicleData) || driverSwitchRider) {
             // The server places the rider. Do not correct the rider's client view. Do not use that view as the position or velocity after the ride.
-            player.getTeleportUtil().updateLastKnownValid(player.position.up(player.getYOffset()));
+            player.getTeleportUtil().updateLastKnownValid(player.stateVector.position.up(player.getYOffset()));
             player.getMovementTrace().log(driverSwitchRider ? "post: boat driver switch rider, kept acknowledged seat"
                     : "post: server-driven rider, kept acknowledged seat");
             if (!player.getTeleportUtil().hasPendingCorrection() && player.getTeleportUtil().isCorrectionCooldown()) {
@@ -64,12 +64,12 @@ public class LegacyAuthInputPackets {
             return;
         }
 
-        player.getTeleportUtil().updateLastKnownValid(player.position.up(player.getYOffset()));
+        player.getTeleportUtil().updateLastKnownValid(player.stateVector.position.up(player.getYOffset()));
 
         final UncertainRunner uncertainRunner = new UncertainRunner(player);
 
         // Properly calculated offset by comparing position instead of poorly calculated velocity that get calculated using (pos - prevPos) to account for floating point errors.
-        float offset = player.position.distanceTo(player.claim.position());
+        float offset = player.stateVector.position.distanceTo(player.claim.position());
         final float rawOffset = offset;
         final boolean heldStaticSeat = player.staticSeat != null && player.staticSeat.heldThisTick(player);
         float extraOffset = heldStaticSeat ? 0 : uncertainRunner.extraOffset(offset);
@@ -80,7 +80,7 @@ public class LegacyAuthInputPackets {
 
         player.getMovementTrace().log("offset: raw=" + rawOffset + " extra=" + extraOffset
                 + " final=" + offset
-                + " predictedPos=" + player.position + " actualPos=" + player.claim.position());
+                + " predictedPos=" + player.stateVector.position + " actualPos=" + player.claim.position());
 
         for (Map.Entry<Class<?>, Check> entry : player.getCheckHolder().entrySet()) {
             Check v = entry.getValue();
@@ -108,22 +108,22 @@ public class LegacyAuthInputPackets {
             // The margin takes the extra offset too, as a glide faster than Boar by that much passes.
             final Prediction prediction = (Prediction) player.getCheckHolder().get(Prediction.class);
             final boolean failed = prediction != null && prediction.failedThisTick();
-            final Vec3 velocity = failed ? capped(player.claim.delta(), player.velocity, player.getPosAcceptanceThreshold() + extraOffset) : player.claim.delta().clone();
+            final Vec3 velocity = failed ? capped(player.claim.delta(), player.stateVector.velocity, player.getPosAcceptanceThreshold() + extraOffset) : player.claim.delta().clone();
             if (failed) {
                 player.getMovementTrace().log("post: capped claimed velocity " + player.claim.delta() + " to " + velocity + " for a failed claim");
             }
-            player.velocity = velocity;
+            player.stateVector.velocity = velocity;
             player.lastTickFinalVelocity = velocity.clone();
             player.setPos(player.claim.position().clone(), false);
             player.nativeOriginY = player.claim.nativeOriginY();
         } else {
             final boolean acceptVelocity = canAcceptClient
-                    && player.velocity.distanceTo(player.claim.delta()) - extraOffset < player.getPosAcceptanceThreshold();
+                    && player.stateVector.velocity.distanceTo(player.claim.delta()) - extraOffset < player.getPosAcceptanceThreshold();
 
             // Have to do this due to loss precision, especially elytra!
             if (acceptVelocity) {
                 player.getMovementTrace().log("post: accepted client velocity " + player.claim.delta());
-                player.velocity = player.claim.delta().clone();
+                player.stateVector.velocity = player.claim.delta().clone();
             }
 
             if (acceptPosition) {
@@ -135,8 +135,8 @@ public class LegacyAuthInputPackets {
             // A zero threshold never accepts velocity, even an exact one, so finishing the repair needs an exact match.
             // An accepted velocity is a copy of the client's, so it matches.
             // Compare each component. Do not test for a zero distance: squaring a tiny difference can underflow (round down) to zero.
-            final boolean repairVelocityMatches = player.velocity.x == player.claim.delta().x && player.velocity.y == player.claim.delta().y
-                    && player.velocity.z == player.claim.delta().z;
+            final boolean repairVelocityMatches = player.stateVector.velocity.x == player.claim.delta().x && player.stateVector.velocity.y == player.claim.delta().y
+                    && player.stateVector.velocity.z == player.claim.delta().z;
 
             if (vehicle != null && vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.inputClaimsClientPrediction
                     && vehicle.predictedVehicleUniqueId == vehicle.vehicleUniqueId && !vehicle.invalidVehicleInput && acceptPosition
@@ -192,7 +192,7 @@ public class LegacyAuthInputPackets {
         }
 
         // Prevent player from spoofing this to trick Geyser into sending the wrong ground status.
-        packet.setDelta(player.velocity.toVector3f());
+        packet.setDelta(player.stateVector.velocity.toVector3f());
     }
 
     // The inputs that would move an immobile player up or down, which the client ignores while the player is immobile.
@@ -353,7 +353,7 @@ public class LegacyAuthInputPackets {
                 case STOP_SPIN_ATTACK -> {
                     if (player.dirtySpinStop) {
                         player.stopRiptide();
-                        player.velocity = player.velocity.multiply(-0.2F);
+                        player.stateVector.velocity = player.stateVector.velocity.multiply(-0.2F);
                     } else if (!player.disableMitigations()) {
                         refused.add(input);
                     }

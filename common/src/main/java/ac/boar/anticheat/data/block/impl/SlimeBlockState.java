@@ -14,22 +14,22 @@ public class SlimeBlockState extends AbstractBoarBlockState {
 
     @Override
     public void onSteppedOn(BoarPlayer player, Vector3i vector3i) {
-        float d = Math.abs(player.velocity.y);
+        float d = Math.abs(player.stateVector.velocity.y);
         if (d < 0.1 && !player.actorDataFlag.has(EntityFlag.SNEAKING)) {
             float e = 0.4F + d * 0.2F;
-            player.velocity = player.velocity.multiply(e, 1, e);
+            player.stateVector.velocity = player.stateVector.velocity.multiply(e, 1, e);
         }
     }
 
     @Override
     public void updateEntityMovementAfterFallOn(BoarPlayer player, boolean living) {
         if (player.actorDataFlag.has(EntityFlag.SNEAKING)) {
-            player.velocity.y = 0;
+            player.stateVector.velocity.y = 0;
         } else {
-            if (player.velocity.y < 0.0) {
-                player.velocity.y = -player.velocity.y * (living ? 1 : 0.8F);
+            if (player.stateVector.velocity.y < 0.0) {
+                player.stateVector.velocity.y = -player.stateVector.velocity.y * (living ? 1 : 0.8F);
             } else if (player.getSession().protocolVersion() >= Bedrock_v944.CODEC.getProtocolVersion()) {
-                player.velocity.y = 0;
+                player.stateVector.velocity.y = 0;
             }
         }
     }

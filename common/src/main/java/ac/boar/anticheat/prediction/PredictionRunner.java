@@ -22,16 +22,16 @@ public class PredictionRunner {
         }
 
         new PlayerTicker(player).tick();
-        player.predictionResult = new PredictionData(player.beforeCollision.clone(), player.afterCollision.clone(), player.velocity.clone());
-        player.lastTickFinalVelocity = player.velocity.clone();
+        player.predictionResult = new PredictionData(player.beforeCollision.clone(), player.afterCollision.clone(), player.stateVector.velocity.clone());
+        player.lastTickFinalVelocity = player.stateVector.velocity.clone();
 
-        player.getMovementTrace().log("prediction done: predictedPos=" + player.position
-                + " finalVel=" + player.velocity + " beforeCollision=" + player.beforeCollision
+        player.getMovementTrace().log("prediction done: predictedPos=" + player.stateVector.position
+                + " finalVel=" + player.stateVector.velocity + " beforeCollision=" + player.beforeCollision
                 + " afterCollision=" + player.afterCollision);
 
         if (Boar.getConfig().debugMode() && !player.getTrackedDebugPlayers().isEmpty()) {
             Boar.debug("[prediction-witness] " + player.getSession().name() + " tick=" + player.tick
-                    + " path=prediction predictedPos=" + player.position + " finalVel=" + player.velocity
+                    + " path=prediction predictedPos=" + player.stateVector.position + " finalVel=" + player.stateVector.velocity
                     + " beforeCollision=" + player.beforeCollision + " afterCollision=" + player.afterCollision,
                     Boar.DebugMessage.WARNING);
         }
@@ -45,10 +45,10 @@ public class PredictionRunner {
     }
 
     private boolean findBestTickStartVelocity() {
-        player.bestPossibility = Objects.requireNonNullElseGet(player.certainVelocity, () -> new Vector(VectorType.NORMAL, player.velocity.clone()));
+        player.bestPossibility = Objects.requireNonNullElseGet(player.certainVelocity, () -> new Vector(VectorType.NORMAL, player.stateVector.velocity.clone()));
         player.certainVelocity = null;
-        player.velocity = player.bestPossibility.getVelocity().clone();
-        player.getMovementTrace().log("start velocity: type=" + player.bestPossibility.getType() + " vel=" + player.velocity);
+        player.stateVector.velocity = player.bestPossibility.getVelocity().clone();
+        player.getMovementTrace().log("start velocity: type=" + player.bestPossibility.getType() + " vel=" + player.stateVector.velocity);
         return true;
     }
 }

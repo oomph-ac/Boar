@@ -100,9 +100,9 @@ public final class MovementTrace {
         log("client: pos=" + player.claim.position() + " prevPos=" + player.prevClaim.position()
                 + " claimedDelta=" + player.claim.delta() + " analogMotion=" + player.claim.motion()
                 + " yaw=" + player.actorRotation.yaw + " pitch=" + player.actorRotation.pitch);
-        log("server: pos=" + player.position + " prevPos=" + player.prevPosition
+        log("server: pos=" + player.stateVector.position + " prevPos=" + player.stateVector.prevPosition
                 + " nativeOriginY=" + player.nativeOriginY + " claimedNativeOriginY=" + player.claim.nativeOriginY()
-                + " vel=" + player.velocity + " lastTickFinalVel=" + player.lastTickFinalVelocity
+                + " vel=" + player.stateVector.velocity + " lastTickFinalVel=" + player.lastTickFinalVelocity
                 + " certainVel=" + (player.certainVelocity == null ? "none"
                         : player.certainVelocity.getType() + ":" + player.certainVelocity.getVelocity()));
         log("state: onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) + " hColl=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)

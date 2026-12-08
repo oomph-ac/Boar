@@ -21,7 +21,7 @@ public class Collider {
 
     public static boolean canStandUp(final BoarPlayer player) {
         // should we just use 1.8 here??? maybe account for scaling and whatnot later on
-        final Box standing = EntityDimensions.changing(player.dimensions.width(), 1.8F).getBoxAt(player.position).contract(1.0E-4F);
+        final Box standing = EntityDimensions.changing(player.dimensions.width(), 1.8F).getBoxAt(player.stateVector.position).contract(1.0E-4F);
         return player.compensatedWorld.noCollision(standing);
     }
 
@@ -100,8 +100,8 @@ public class Collider {
     }
 
     private static boolean clientAcceptsAutoStep(final BoarPlayer player, final Vec3 collisionVelocity, final Vec3 stepVelocity) {
-        float collisionDistance = player.position.add(collisionVelocity).distanceTo(player.claim.position());
-        float stepDistance = player.position.add(stepVelocity).distanceTo(player.claim.position());
+        float collisionDistance = player.stateVector.position.add(collisionVelocity).distanceTo(player.claim.position());
+        float stepDistance = player.stateVector.position.add(stepVelocity).distanceTo(player.claim.position());
         final float correctionThreshold = Boar.getConfig().alertThreshold();
         return (correctionThreshold > 0.0F && collisionDistance > correctionThreshold) || stepDistance <= collisionDistance;
     }

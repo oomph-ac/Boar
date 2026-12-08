@@ -21,7 +21,7 @@ public final class HorseJumpBlocks {
     // Checks the feet block first. Checks the block below when the feet block is a carpet or the box bottom is on a block edge.
     // The client uses the same probe for step height (VariableMaxAutoStepSystemImpl::tickEntity).
     public static Boolean preventsJump(final BoarPlayer player, final Box box) {
-        final int x = (int) Math.floor(player.position.x), y = (int) Math.floor(box.minY), z = (int) Math.floor(player.position.z);
+        final int x = (int) Math.floor(player.stateVector.position.x), y = (int) Math.floor(box.minY), z = (int) Math.floor(player.stateVector.position.z);
         final HorseJumpMaterial feet = material(player, x, y, z);
         if (!feet.known) {
             return null;

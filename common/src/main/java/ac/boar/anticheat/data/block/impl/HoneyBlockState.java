@@ -14,16 +14,16 @@ public class HoneyBlockState extends AbstractBoarBlockState {
 
     @Override
     public void onSteppedOn(BoarPlayer player, Vector3i vector3i) {
-        float d = Math.abs(player.velocity.y);
+        float d = Math.abs(player.stateVector.velocity.y);
         if (d < 0.1 && !player.actorDataFlag.has(EntityFlag.SNEAKING)) {
             float e = 0.4F + d * 0.2F;
-            player.velocity = player.velocity.multiply(e, 1, e);
+            player.stateVector.velocity = player.stateVector.velocity.multiply(e, 1, e);
         }
     }
 
     @Override
     public void entityInside(BoarPlayer player, Mutable pos) {
-        player.velocity = player.velocity.multiply(0.40000001F, 1, 0.40000001F);
-        player.velocity.y = Math.max(-0.12F, player.velocity.y);
+        player.stateVector.velocity = player.stateVector.velocity.multiply(0.40000001F, 1, 0.40000001F);
+        player.stateVector.velocity.y = Math.max(-0.12F, player.stateVector.velocity.y);
     }
 }

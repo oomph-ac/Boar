@@ -31,7 +31,7 @@ public abstract class PredictionEngine {
     protected final Vec3 applyClimbingSpeed(final Vec3 motion) {
         if (player.onClimbable()) {
             float g = Math.max(motion.y, -0.2F);
-            if (g < 0.0 && !player.compensatedWorld.getBlockState(player.position.toVector3i(), 0).is(Blocks.SCAFFOLDING) && player.actorDataFlag.has(EntityFlag.SNEAKING)) {
+            if (g < 0.0 && !player.compensatedWorld.getBlockState(player.stateVector.position.toVector3i(), 0).is(Blocks.SCAFFOLDING) && player.actorDataFlag.has(EntityFlag.SNEAKING)) {
                 g = 0;
             }
 

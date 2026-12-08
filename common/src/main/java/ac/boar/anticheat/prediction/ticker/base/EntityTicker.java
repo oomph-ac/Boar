@@ -60,9 +60,9 @@ public class EntityTicker {
 
         final float nativeY = player.nativeOriginY;
         final float headY = nativeY - player.headSampleOffsetY;
-        final int x = GenericMath.floor(player.position.x);
+        final int x = GenericMath.floor(player.stateVector.position.x);
         final int y = GenericMath.floor(headY);
-        final int z = GenericMath.floor(player.position.z);
+        final int z = GenericMath.floor(player.stateVector.position.z);
 
         // BlockSource::getLiquidBlock - use layer 0 only when the extra layer contains air.
         BoarBlockState block = player.compensatedWorld.getBlockState(x, y, z, 1);
@@ -71,7 +71,7 @@ public class EntityTicker {
             block = player.compensatedWorld.getBlockState(x, y, z, 0);
         }
         if (!block.is(Blocks.WATER)) {
-            player.getMovementTrace().log("head water: sample=[" + player.position.x + "," + headY + "," + player.position.z
+            player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
                     + "] cell=[" + x + "," + y + "," + z + "] layer=" + (useLayerZero ? 0 : 1)
                     + " block=" + block.block() + " sampleOffset=" + player.headSampleOffsetY + " headInWater=false");
             return;
@@ -82,7 +82,7 @@ public class EntityTicker {
         final int n = rawDepth < 8 ? rawDepth + 1 : 1;
         final float surfaceY = (float) (y + 1) - ((float) n / 9.0F - 0.11111111F);
         player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, headY < surfaceY);
-        player.getMovementTrace().log("head water: sample=[" + player.position.x + "," + headY + "," + player.position.z
+        player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
                 + "] cell=[" + x + "," + y + "," + z + "] layer=" + (useLayerZero ? 0 : 1)
                 + " rawDepth=" + rawDepth + " surfaceY=" + surfaceY + " sampleOffset=" + player.headSampleOffsetY
                 + " currentOffset=" + player.vanillaOffsetY + " previousOffset=" + player.previousVanillaOffsetY
@@ -201,7 +201,7 @@ public class EntityTicker {
     private void applyFluidPush(final List<FluidFlowEntry> entries) {
         final Vec3 push = this.fluidPush(this.player.selectedFluid, entries, true);
         if (push.lengthSquared() > 0) {
-            this.player.velocity = this.player.velocity.add(push);
+            this.player.stateVector.velocity = this.player.stateVector.velocity.add(push);
         }
     }
 
@@ -301,7 +301,7 @@ public class EntityTicker {
     public final BounceGravityCorrection doSelfMove(Vec3 vec3) {
         if (player.abilities.abilities.contains(Ability.NO_CLIP)) {
             player.getMovementTrace().log("move: noclip, no collision applied");
-            player.setPos(player.position.add(vec3));
+            player.setPos(player.stateVector.position.add(vec3));
             return null;
         }
 
@@ -310,7 +310,7 @@ public class EntityTicker {
                     + " applied, velocity zeroed");
             vec3 = vec3.multiply(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier);
             player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier = Vec3.ZERO;
-            player.velocity = Vec3.ZERO.clone();
+            player.stateVector.velocity = Vec3.ZERO.clone();
         }
 
         Vec3 oldVec3 = vec3.clone();
@@ -323,11 +323,11 @@ public class EntityTicker {
         );
         vec3 = moveResult.requestedMovement();
         final Vec3 vec32 = moveResult.clippedMovement();
-        player.setPos(player.position.add(vec32));
+        player.setPos(player.stateVector.position.add(vec32));
 
         player.getMovementTrace().log("move: input=" + oldVec3 + " afterEdgeBackoff=" + vec3
                 + " afterCollide=" + vec32 + " penetrationSum=" + this.player.depenetration.lastPenetrationSum()
-                + " depenetrationFlags=" + this.player.depenetration.flags() + " newPos=" + this.player.position);
+                + " depenetrationFlags=" + this.player.depenetration.flags() + " newPos=" + this.player.stateVector.position);
 
         boolean collidedX = Math.abs(vec3.x - vec32.x) >= COLLISION_EPSILON;
         boolean collidedZ = Math.abs(vec3.z - vec32.z) >= COLLISION_EPSILON;
@@ -340,12 +340,12 @@ public class EntityTicker {
         // (SneakMovementSystem::tickSneakMovementSystem, 1.26.30, FLT_EPSILON test).
         final boolean edgeBackedOffX = oldVec3.x != vec3.x, edgeBackedOffZ = oldVec3.z != vec3.z;
         if (edgeBackedOffX || edgeBackedOffZ) {
-            player.velocity = new Vec3(
-                    Math.abs(vec3.x) <= FLT_EPSILON ? 0 : player.velocity.x,
-                    player.velocity.y,
-                    Math.abs(vec3.z) <= FLT_EPSILON ? 0 : player.velocity.z
+            player.stateVector.velocity = new Vec3(
+                    Math.abs(vec3.x) <= FLT_EPSILON ? 0 : player.stateVector.velocity.x,
+                    player.stateVector.velocity.y,
+                    Math.abs(vec3.z) <= FLT_EPSILON ? 0 : player.stateVector.velocity.z
             );
-            player.getMovementTrace().log("move: edge backoff velocity, vel=" + player.velocity);
+            player.getMovementTrace().log("move: edge backoff velocity, vel=" + player.stateVector.velocity);
         }
 
         final MovementCollision.StandingBlock standing = MovementCollision.selectStandingBlock(moveResult.finalBox(), moveResult.records());
@@ -355,11 +355,11 @@ public class EntityTicker {
         } else {
             bounceCorrection = null;
             if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
-                player.velocity = new Vec3(collidedX ? 0 : player.velocity.x, player.velocity.y, collidedZ ? 0 : player.velocity.z);
+                player.stateVector.velocity = new Vec3(collidedX ? 0 : player.stateVector.velocity.x, player.stateVector.velocity.y, collidedZ ? 0 : player.stateVector.velocity.z);
             }
             if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE)) {
                 if (standing == null) { // mainly can happen with teleports
-                    player.velocity.y = 0.0F;
+                    player.stateVector.velocity.y = 0.0F;
                 } else {
                     standing.state().updateEntityMovementAfterFallOn(player, true);
                 }
@@ -373,13 +373,13 @@ public class EntityTicker {
 
         player.getMovementTrace().log("move done: hColl=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) + " (x=" + collidedX
                 + " z=" + collidedZ + ") vColl=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + " onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)
-                + " bounceCorrection=" + bounceCorrection + " vel=" + player.velocity);
+                + " bounceCorrection=" + bounceCorrection + " vel=" + player.stateVector.velocity);
         return bounceCorrection;
     }
 
     // ComputeBlockRestitutionSystem::tick
     private BounceGravityCorrection restituteMovementAfterCollisions(final MovementCollision.StandingBlock standing, final boolean xCollision, final boolean zCollision, final Vec3 requested, final Vec3 actual) {
-        final Vec3 incoming = player.velocity;
+        final Vec3 incoming = player.stateVector.velocity;
         float restitutionY = 0.0F;
         if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && incoming.y < 0.0F && Math.abs(incoming.y) >= MIN_BOUNCE_SPEED && !player.actorDataFlag.has(EntityFlag.SNEAKING) && standing != null) {
             final float bounciness = standing.state().getBlockBounciness();
@@ -388,7 +388,7 @@ public class EntityTicker {
             }
         }
         final BounceGravityCorrection correction = BounceGravityCorrection.fromMove(restitutionY, requested.y, actual.y);
-        player.velocity = new Vec3(
+        player.stateVector.velocity = new Vec3(
                 xCollision ? 0.0F : incoming.x,
                 player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) ? restitutionY : incoming.y,
                 zCollision ? 0.0F : incoming.z

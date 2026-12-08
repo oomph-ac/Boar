@@ -211,7 +211,7 @@ public final class ItemTransactionValidator {
                     return fail("ITEM_USE: held item mismatch, heldSlot=" + inventory.heldItemSlot + ", predicted=" + describe(SD1) + ", claimed=" + describe(packet.getItemInHand()));
                 }
 
-                float distance = player.position.toVector3f().distanceSquared(position.getX(), position.getY(), position.getZ());
+                float distance = player.stateVector.position.toVector3f().distanceSquared(position.getX(), position.getY(), position.getZ());
                 boolean isValidPos = MathUtil.isValid(position);
                 // ItemUseInventoryTransaction::handle checks no reach for a click on the air or a spear jab, which name no block. GameMode::baseUseItemAsAttack sends the jab as action 3 at 0, 0, 0.
                 final boolean jab = packet.getActionType() == 3 && Vector3i.ZERO.equals(packet.getBlockPosition());
@@ -219,9 +219,9 @@ public final class ItemTransactionValidator {
                     if (isValidPos) {
                         BlockUtil.restoreCorrectBlock(player, BlockUtil.getBlockPosition(position, packet.getBlockFace()));
                         BlockUtil.restoreCorrectBlock(player, position);
-                        placementDebug("denied clicked=" + position + " face=" + packet.getBlockFace() + " reason=too far from " + player.position + ", resynced");
+                        placementDebug("denied clicked=" + position + " face=" + packet.getBlockFace() + " reason=too far from " + player.stateVector.position + ", resynced");
                     }
-                    return fail("ITEM_USE: invalid block position " + position + ", distanceSq=" + distance + ", playerPos=" + player.position);
+                    return fail("ITEM_USE: invalid block position " + position + ", distanceSq=" + distance + ", playerPos=" + player.stateVector.position);
                 }
 
                 // The rest is going to validate by Geyser.
