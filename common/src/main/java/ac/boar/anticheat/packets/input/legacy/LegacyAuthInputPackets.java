@@ -303,7 +303,7 @@ public class LegacyAuthInputPackets {
         // and registerActorMovementTickSystems
         final boolean swimmingAtTickStart = flagAtTickStart(player, EntityFlag.SWIMMING, PlayerAuthInputData.START_SWIMMING, PlayerAuthInputData.STOP_SWIMMING);
         final boolean crawlingAtTickStart = flagAtTickStart(player, EntityFlag.CRAWLING, PlayerAuthInputData.START_CRAWLING, PlayerAuthInputData.STOP_CRAWLING);
-        player.swimAmount = swimmingAtTickStart || crawlingAtTickStart ? Math.min(player.swimAmount + 0.1F, 1.0F) : Math.max(player.swimAmount - 0.1F, 0.0F);
+        player.swimAmount.swimAmount = swimmingAtTickStart || crawlingAtTickStart ? Math.min(player.swimAmount.swimAmount + 0.1F, 1.0F) : Math.max(player.swimAmount.swimAmount - 0.1F, 0.0F);
 
         if (player.getFlagTracker().has(EntityFlag.CRAWLING)) {
             player.ticksSinceCrawling++;

@@ -1,5 +1,7 @@
 package ac.boar.anticheat.player;
 
+import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
+import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.Acknowledgment;
@@ -437,7 +439,7 @@ public final class BoarPlayer extends PlayerData {
 
     // Actor::isInWaterOrRain. Boar has no biomes, so rain falls everywhere in the overworld, and only a full vanilla block over the top of the player's box is a roof.
     public boolean isInWaterOrRain() {
-        if (this.touchingWater) {
+        if (this.entityContext.hasComponent(WasInWaterFlagComponent.TYPE)) {
             return true;
         }
         if (this.rainLevel <= 0.2F || this.compensatedWorld.getDimension() != Dimension.OVERWORLD) {
@@ -666,8 +668,8 @@ public final class BoarPlayer extends PlayerData {
 
         boolean canJumpInWater = this.selectedFluid == Fluid.WATER, canJumpInLava = this.selectedFluid == Fluid.LAVA;
         if ((jumping || autoJumping) && (canJumpInWater || canJumpInLava)) {
-            final boolean swimmingWithDryHead = this.getFlagTracker().has(EntityFlag.SWIMMING) && !this.headInWater;
-            final boolean partialSwimAmount = this.swimAmount > 0 && this.swimAmount < 1;
+            final boolean swimmingWithDryHead = this.getFlagTracker().has(EntityFlag.SWIMMING) && !this.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE);
+            final boolean partialSwimAmount = this.swimAmount.swimAmount > 0 && this.swimAmount.swimAmount < 1;
             if (swimmingWithDryHead || partialSwimAmount) {
                 this.getMovementTrace().log("liquid jump: swim-state return, dryHead=" + swimmingWithDryHead + " partialAmount=" + partialSwimAmount + " selected=" + this.selectedFluid);
                 return canJumpInWater ? new Vec3(vec3.x, 0, vec3.z) : vec3; // MobJumpSystem::doMobJumpSystem

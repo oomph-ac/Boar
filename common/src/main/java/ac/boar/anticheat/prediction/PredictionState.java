@@ -1,5 +1,7 @@
 package ac.boar.anticheat.prediction;
 
+import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
+import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
@@ -77,8 +79,8 @@ public final class PredictionState {
         this.depenetration = player.depenetration.copy();
         this.stuckSpeedMultiplier = player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.clone();
 
-        this.touchingWater = player.touchingWater;
-        this.headInWater = player.headInWater;
+        this.touchingWater = player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE);
+        this.headInWater = player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE);
         this.selectedFluid = player.selectedFluid;
         this.fluidHeight = new HashMap<>(player.fluidHeight);
 
@@ -130,8 +132,8 @@ public final class PredictionState {
         player.depenetration.restore(this.depenetration);
         player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier = this.stuckSpeedMultiplier.clone();
 
-        player.touchingWater = this.touchingWater;
-        player.headInWater = this.headInWater;
+        player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, this.touchingWater);
+        player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, this.headInWater);
         player.selectedFluid = this.selectedFluid;
         player.fluidHeight.clear();
         player.fluidHeight.putAll(this.fluidHeight);

@@ -1,5 +1,7 @@
 package ac.boar.anticheat.prediction.ticker.impl;
 
+import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
+import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.collision.util.CuboidBlockIterator;
@@ -61,7 +63,7 @@ public class LivingTicker extends EntityTicker {
             float pushY = strength * dirY;
             // No 1.2 block lift like Java. On the ground the client only changes the Y push.
             if (player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
-                if (player.touchingWater && !player.headInWater) {
+                if (player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && !player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE)) {
                     pushY = (pushY / 0.8F) * 0.98F;
                 } else {
                     pushY = pushY + 0.08F;

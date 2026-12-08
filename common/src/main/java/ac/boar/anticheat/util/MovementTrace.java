@@ -1,5 +1,6 @@
 package ac.boar.anticheat.util;
 
+import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
@@ -105,7 +106,7 @@ public final class MovementTrace {
                 + " certainVel=" + (player.certainVelocity == null ? "none"
                         : player.certainVelocity.getType() + ":" + player.certainVelocity.getVelocity()));
         log("state: onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) + " hColl=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)
-                + " vColl=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + player.touchingWater
+                + " vColl=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE)
                 + " fluidHeights=" + player.fluidHeight
                 + " stuckMul=" + this.player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier + " consecutivelyPenetrated=" + this.player.depenetration.consecutivelyPenetrated()
                 + " fallDistance=" + player.fallDistance);
@@ -114,7 +115,7 @@ public final class MovementTrace {
         log("flags: " + player.getFlagTracker().cloneFlags() + " flying=" + player.getFlagTracker().isFlying()
                 + " wasFlying=" + player.getFlagTracker().isWasFlying() + " abilities=" + player.abilities);
         log("effects: " + this.effectsString() + " speedAttr=" + this.speedString());
-        log("counters: glideBoost=" + player.glideBoostTicks + " swimAmount=" + player.swimAmount
+        log("counters: glideBoost=" + player.glideBoostTicks + " swimAmount=" + player.swimAmount.swimAmount
                 + " sinceCrawl=" + player.ticksSinceCrawling + " sinceCanSlowdown=" + player.ticksSinceCanSlowdown
                 + " autoSpin=" + player.autoSpinAttackTicks + " sinceLoadingScreen=" + player.sinceLoadingScreen);
         log("world: teleporting=" + player.getTeleportUtil().isTeleporting()

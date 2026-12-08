@@ -1,5 +1,7 @@
 package ac.boar.anticheat.prediction.ticker.base;
 
+import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
+import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
@@ -49,9 +51,9 @@ public class EntityTicker {
     }
 
     protected void updateHeadInWater() {
-        player.headInWater = false;
+        player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, false);
         // ref from LiquidPhysicsSystem::_liquidBlockFetch and UnderWaterSensingSystem::doUnderWaterSensing
-        if (!player.touchingWater) {
+        if (!player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE)) {
             player.getMovementTrace().log("head water: body contact=false, headInWater=false");
             return;
         }
@@ -79,17 +81,17 @@ public class EntityTicker {
         final int rawDepth = block.get(Properties.LEVEL);
         final int n = rawDepth < 8 ? rawDepth + 1 : 1;
         final float surfaceY = (float) (y + 1) - ((float) n / 9.0F - 0.11111111F);
-        player.headInWater = headY < surfaceY;
+        player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, headY < surfaceY);
         player.getMovementTrace().log("head water: sample=[" + player.position.x + "," + headY + "," + player.position.z
                 + "] cell=[" + x + "," + y + "," + z + "] layer=" + (useLayerZero ? 0 : 1)
                 + " rawDepth=" + rawDepth + " surfaceY=" + surfaceY + " sampleOffset=" + player.headSampleOffsetY
                 + " currentOffset=" + player.vanillaOffsetY + " previousOffset=" + player.previousVanillaOffsetY
-                + " headInWater=" + player.headInWater);
+                + " headInWater=" + player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE));
     }
 
     private void updateSwimming() {
         if (player.getFlagTracker().has(EntityFlag.SWIMMING)) {
-            player.getFlagTracker().set(EntityFlag.SWIMMING, player.touchingWater && player.vehicleData == null);
+            player.getFlagTracker().set(EntityFlag.SWIMMING, player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.vehicleData == null);
         }
     }
 
@@ -102,7 +104,7 @@ public class EntityTicker {
     private void updateWaterState() {
         player.fluidHeight.clear();
         player.selectedFluid = Fluid.EMPTY;
-        player.touchingWater = false;
+        player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, false);
         if (player.isRegionUnloaded()) {
             return;
         }
@@ -111,7 +113,7 @@ public class EntityTicker {
         final List<FluidFlowEntry> entries = new ArrayList<>();
         final FluidContact lava = this.gatherFluid(this.player.boundingBox, Fluid.LAVA, entries, true);
         final FluidContact water = this.gatherFluid(this.player.boundingBox, Fluid.WATER, lava.found() ? null : entries, true);
-        player.touchingWater = water.found();
+        player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, water.found());
         player.fluidHeight.put(Fluid.LAVA, lava.height());
         player.fluidHeight.put(Fluid.WATER, water.height());
         player.selectedFluid = lava.found() ? Fluid.LAVA : water.found() ? Fluid.WATER : Fluid.EMPTY;

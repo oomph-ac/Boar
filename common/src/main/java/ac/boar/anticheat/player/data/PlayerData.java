@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.SwimAmountComponent;
 import ac.boar.anticheat.entity.component.BlockMovementSlowdownMultiplierComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
@@ -126,11 +127,10 @@ public class PlayerData {
     public int ticksSinceCrawling, ticksSinceCanSlowdown;
     // ViewT<StrictEntityContext, Include<InterpolateMovementNeededComponent>, SwimAmountComponent, ActorDataFlagComponent const>::each<void (*)(StrictEntityContext const&, SwimAmountComponent&, ActorDataFlagComponent const&)>
     // The swimAmount rises toward 1 while swimming or crawling. Otherwise, it falls toward 0
-    public float swimAmount;
+    public final SwimAmountComponent swimAmount = this.entityContext.addComponent(SwimAmountComponent.TYPE, new SwimAmountComponent());
 
     public float vanillaOffsetY = 0.0F, previousVanillaOffsetY = 0.0F;
     public float headSampleOffsetY = 0.0F;
-    public boolean headInWater;
 
     public boolean doingInventoryAction;
     public AtomicLong desyncedFlag = new AtomicLong(-1);
@@ -216,7 +216,6 @@ public class PlayerData {
 
     public float fallDistance = 0;
 
-    public boolean touchingWater;
     public Fluid selectedFluid = Fluid.EMPTY;
     public final DepenetrationComponent depenetration = this.entityContext.addComponent(DepenetrationComponent.TYPE, new DepenetrationComponent(new Vec3(.01F, .01F, .01F)));
     private final HorizontalCollisionFlagComponent horizontalCollisionFlag = new HorizontalCollisionFlagComponent();

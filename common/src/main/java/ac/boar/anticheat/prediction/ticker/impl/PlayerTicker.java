@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction.ticker.impl;
 
+import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.FluidState;
@@ -23,7 +24,7 @@ public class PlayerTicker extends LivingTicker {
 
         Vec3 input = super.applyInput(moveVector);
         boolean sneaking = player.getFlagTracker().has(EntityFlag.SNEAKING) || player.input.has(PlayerAuthInputData.STOP_SNEAKING);
-        final boolean sneakSlowdown = (sneaking || player.ticksSinceCrawling > 0 || player.getFlagTracker().has(EntityFlag.GLIDING)) && !player.isInLava() && !player.touchingWater;
+        final boolean sneakSlowdown = (sneaking || player.ticksSinceCrawling > 0 || player.getFlagTracker().has(EntityFlag.GLIDING)) && !player.isInLava() && !player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE);
         if (sneakSlowdown) {
             player.ticksSinceCanSlowdown++;
 
@@ -83,7 +84,7 @@ public class PlayerTicker extends LivingTicker {
 
     @Override
     public void aiStep() {
-        if (player.touchingWater && player.input.has(PlayerAuthInputData.SNEAKING) /*&& this.isAffectedByFluids()*/) {
+        if (player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.input.has(PlayerAuthInputData.SNEAKING) /*&& this.isAffectedByFluids()*/) {
             player.velocity.y -= 0.04F;
             player.getMovementTrace().log("water: sneak sink, y velocity -0.04");
         }
