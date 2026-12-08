@@ -486,7 +486,7 @@ public final class BoarPlayer extends PlayerData {
     // Prediction related method
     public void tick() {
         this.followerArrivalClock.observe(this.inputArrivalNs, this.tick);
-        this.getActiveEffects().entrySet().removeIf(filter -> {
+        this.mobEffects.activeEffects.entrySet().removeIf(filter -> {
             filter.getValue().tick();
             return filter.getValue().getDuration() == 0;
         });
@@ -591,7 +591,7 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public void postTick() {
-        this.glideBoostTicks--; // Glide boost should tick regardless if the player is gliding or not!
+        this.movementEffects.glideBoostTicks--; // Glide boost should tick regardless if the player is gliding or not!
         this.getItemInUse().postTick();
     }
 
@@ -655,7 +655,7 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public float getJumpBoostPower() {
-        return this.hasEffect(Effect.JUMP_BOOST) ? 0.1F * (this.getActiveEffects().get(Effect.JUMP_BOOST).getAmplifier() + 1.0F) : 0.0F;
+        return this.hasEffect(Effect.JUMP_BOOST) ? 0.1F * (this.mobEffects.activeEffects.get(Effect.JUMP_BOOST).getAmplifier() + 1.0F) : 0.0F;
     }
 
     public Vec3 jump(Vec3 vec3) {

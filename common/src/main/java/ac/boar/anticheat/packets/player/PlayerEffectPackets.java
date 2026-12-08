@@ -47,9 +47,9 @@ public class PlayerEffectPackets {
             }
             final int raw = ack.duration();
             final int duration = raw < 0 || raw == Integer.MAX_VALUE ? Integer.MAX_VALUE : raw + 1;
-            player.getActiveEffects().put(ack.effect(), new StatusEffect(ack.effect(), ack.amplifier(), duration));
+            player.mobEffects.activeEffects.put(ack.effect(), new StatusEffect(ack.effect(), ack.amplifier(), duration));
         } else if (ack.event() == MobEffectPacket.Event.REMOVE) {
-            player.getActiveEffects().remove(ack.effect());
+            player.mobEffects.activeEffects.remove(ack.effect());
         }
     }
 }

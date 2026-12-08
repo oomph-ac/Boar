@@ -42,7 +42,7 @@ public class GlidingPredictionEngine extends PredictionEngine {
 
         // It seems like it's the same as java code (https://mcsrc.dev/1/26.1.2/net/minecraft/world/entity/projectile/FireworkRocketEntity#L136)
         // Although different is that it's ticking here instead of in the fireworks entity (since the fireworks entity logic doesn't really exist)
-        if (player.glideBoostTicks > 0) {
+        if (player.movementEffects.glideBoostTicks > 0) {
             movement = movement.add(lookAngle.x * 0.1f + (lookAngle.x * 1.5f - movement.x) * 0.5f,
                     lookAngle.y * 0.1f + (lookAngle.y * 1.5f - movement.y) * 0.5f,
                     lookAngle.z * 0.1f + (lookAngle.z * 1.5f - movement.z) * 0.5f);

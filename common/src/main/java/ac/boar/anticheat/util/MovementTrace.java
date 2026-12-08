@@ -115,7 +115,7 @@ public final class MovementTrace {
         log("flags: " + player.getFlagTracker().cloneFlags() + " flying=" + player.getFlagTracker().isFlying()
                 + " wasFlying=" + player.getFlagTracker().isWasFlying() + " abilities=" + player.abilities);
         log("effects: " + this.effectsString() + " speedAttr=" + this.speedString());
-        log("counters: glideBoost=" + player.glideBoostTicks + " swimAmount=" + player.swimAmount.swimAmount
+        log("counters: glideBoost=" + player.movementEffects.glideBoostTicks + " swimAmount=" + player.swimAmount.swimAmount
                 + " sinceCrawl=" + player.ticksSinceCrawling + " sinceCanSlowdown=" + player.ticksSinceCanSlowdown
                 + " autoSpin=" + player.autoSpinAttackTicks + " sinceLoadingScreen=" + player.sinceLoadingScreen);
         log("world: teleporting=" + player.getTeleportUtil().isTeleporting()
@@ -129,7 +129,7 @@ public final class MovementTrace {
     }
 
     private String effectsString() {
-        final Map<Effect, StatusEffect> effects = player.getActiveEffects();
+        final Map<Effect, StatusEffect> effects = player.mobEffects.activeEffects;
         if (effects.isEmpty()) {
             return "none";
         }

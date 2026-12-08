@@ -34,10 +34,10 @@ public class PlayerVelocityPackets {
     }
 
     public static void applyGlideBoost(final BoarPlayer player, final GlideBoostAck ack) {
-        if (player.glideBoostTicks == 0 && ack.duration() == 0 || ack.duration() == Integer.MAX_VALUE) {
-            player.glideBoostTicks = 1;
+        if (player.movementEffects.glideBoostTicks == 0 && ack.duration() == 0 || ack.duration() == Integer.MAX_VALUE) {
+            player.movementEffects.glideBoostTicks = 1;
             return;
         }
-        player.glideBoostTicks = Math.max(1, ack.duration() / 2);
+        player.movementEffects.glideBoostTicks = Math.max(1, ack.duration() / 2);
     }
 }

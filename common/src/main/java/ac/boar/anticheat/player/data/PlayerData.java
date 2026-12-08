@@ -1,5 +1,7 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.MovementEffectsComponent;
+import ac.boar.anticheat.entity.component.MobEffectsComponent;
 import ac.boar.anticheat.entity.component.SwimAmountComponent;
 import ac.boar.anticheat.entity.component.BlockMovementSlowdownMultiplierComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
@@ -123,7 +125,6 @@ public class PlayerData {
     public long lastCollisionRetryTick = Long.MIN_VALUE;
     public float sneakingEyeHeightReduction = 0.35F;
 
-    public int glideBoostTicks;
     public int ticksSinceCrawling, ticksSinceCanSlowdown;
     // ViewT<StrictEntityContext, Include<InterpolateMovementNeededComponent>, SwimAmountComponent, ActorDataFlagComponent const>::each<void (*)(StrictEntityContext const&, SwimAmountComponent&, ActorDataFlagComponent const&)>
     // The swimAmount rises toward 1 while swimming or crawling. Otherwise, it falls toward 0
@@ -142,14 +143,14 @@ public class PlayerData {
     public volatile SetEntityDataPacket correctionMetadataPacket;
 
     // Effect status related
-    @Getter
-    private final Map<Effect, StatusEffect> activeEffects = new ConcurrentHashMap<>();
+    public final MobEffectsComponent mobEffects = this.entityContext.addComponent(MobEffectsComponent.TYPE, new MobEffectsComponent());
+    public final MovementEffectsComponent movementEffects = this.entityContext.addComponent(MovementEffectsComponent.TYPE, new MovementEffectsComponent());
 
     public boolean hasEffect(final Effect effect) {
-        return this.activeEffects.containsKey(effect);
+        return this.mobEffects.activeEffects.containsKey(effect);
     }
     public StatusEffect getEffect(final Effect effect) {
-        return this.activeEffects.get(effect);
+        return this.mobEffects.activeEffects.get(effect);
     }
 
     // What the client sent for this tick, and the result it reports for this tick and the one before.
