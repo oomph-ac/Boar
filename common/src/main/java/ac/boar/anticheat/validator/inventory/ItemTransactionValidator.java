@@ -396,18 +396,15 @@ public final class ItemTransactionValidator {
                                 player.compensatedWorld.updateBlock(target, layer, player.mappingInfo.waterId());
                             }
 
-                            BoarItemStack stack = BoarItemStack.of(player.getSession(), Items.BUCKET, 1);
-                            inventory.inventoryContainer.set(inventory.heldItemSlot, stack.toItemData(player.getSession()));
+                            this.emptyHeldBucket(inventory);
                         } else if (item.is(Items.LAVA_BUCKET)) {
                             player.compensatedWorld.updateBlock(newBlockPos, 0, player.mappingInfo.lavaDefinition().getRuntimeId());
 
-                            BoarItemStack stack = BoarItemStack.of(player.getSession(), Items.BUCKET, 1);
-                            inventory.inventoryContainer.set(inventory.heldItemSlot, stack.toItemData(player.getSession()));
+                            this.emptyHeldBucket(inventory);
                         } else if (item.is(Items.POWDER_SNOW_BUCKET)) {
                             player.compensatedWorld.updateBlock(newBlockPos, 0, player.mappingInfo.powderSnowDefinition().getRuntimeId());
 
-                            BoarItemStack stack = BoarItemStack.of(player.getSession(), Items.BUCKET, 1);
-                            inventory.inventoryContainer.set(inventory.heldItemSlot, stack.toItemData(player.getSession()));
+                            this.emptyHeldBucket(inventory);
                         } else if (item.is(Items.BUCKET)) {
                             final BoarBlockState secondLayer = player.compensatedWorld.getBlockState(position, 1);
                             Reference<Item> itemRef = null;
@@ -671,6 +668,13 @@ public final class ItemTransactionValidator {
         packet.setMessage(message);
         packet.setXuid("");
         player.getConnection().sendPacket(packet);
+    }
+
+    // BucketItem::_useOn leaves a player in creative the full bucket.
+    private void emptyHeldBucket(final CompensatedInventory inventory) {
+        if (player.gameType != GameType.CREATIVE) {
+            inventory.inventoryContainer.set(inventory.heldItemSlot, BoarItemStack.of(player.getSession(), Items.BUCKET, 1).toItemData(player.getSession()));
+        }
     }
 
     // Same as BucketItem::_useOn: one empty bucket comes off the held stack. The filled bucket takes the held slot if the stack ran out,
