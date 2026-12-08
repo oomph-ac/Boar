@@ -141,13 +141,17 @@ public class ServerDataPackets {
             player.queueAcknowledgment(new SeatOffsetAck(seatOffset));
         }
 
+        final Float height = packet.getMetadata().get(EntityDataTypes.HEIGHT);
+        final Float width = packet.getMetadata().get(EntityDataTypes.WIDTH);
+        final Float scale = packet.getMetadata().get(EntityDataTypes.SCALE);
         if (player.vehicleData != null) {
+            // The client keeps a size it gets while riding for after the dismount.
+            if (height != null || width != null || scale != null) {
+                player.queueAcknowledgment(new PlayerMetadataAck(width, height, scale, null, null, null, player.tick));
+            }
             return;
         }
 
-        Float height = packet.getMetadata().get(EntityDataTypes.HEIGHT);
-        Float width = packet.getMetadata().get(EntityDataTypes.WIDTH);
-        Float scale = packet.getMetadata().get(EntityDataTypes.SCALE);
         Vector3i bedPosition = packet.getMetadata().get(EntityDataTypes.BED_POSITION);
 
         final EnumMap<EntityFlag, Boolean> flags = packet.getMetadata().getFlags();
@@ -173,10 +177,6 @@ public class ServerDataPackets {
         } else {
             flagsCopy = null;
         }
-        if (width != null) {
-            width = Math.max(0f, width - 1e-4f);
-        }
-
         // Dimension seems to be controlled server-side as far as I know (tested with clumsy).
         final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, flagsCopy, swimming, bedPosition, player.tick);
         if (Boar.getConfig().debugMode()) {
@@ -383,26 +383,31 @@ public class ServerDataPackets {
             player.getMovementTrace().log("metadata apply after: ack=" + System.identityHashCode(ack) + " playerTick=" + player.tick + " current=" + player.getFlagTracker().cloneFlags());
         }
 
-        if (ack.width() != null) {
-            player.setDimensions(EntityDimensions.fixed(ack.width(), player.dimensions.height()).withEyeHeight(player.dimensions.eyeHeight()));
-            player.setBoundingBox(player.position);
-        }
-
-        if (ack.height() != null) {
-            float eyeHeight = 1.62F;
-            if (Math.abs(ack.height() - 0.2F) <= 1.0E-3) {
-                eyeHeight = 0.2F;
-            } else if (Math.abs(ack.height() - 0.6F) <= 1.0E-3) {
-                eyeHeight = 0.4F;
-            } else if (Math.abs(ack.height() - 1.5F) <= 1.0E-3) {
-                eyeHeight = 1.27F;
+        if (ack.width() != null || ack.height() != null || ack.scale() != null) {
+            float eyeHeight = player.dimensions.eyeHeight();
+            if (ack.width() != null) {
+                player.synchedWidth = ack.width();
             }
-            player.setDimensions(EntityDimensions.fixed(player.dimensions.width(), ack.height()).withEyeHeight(eyeHeight));
-            player.setBoundingBox(player.position);
-        }
-
-        if (ack.scale() != null) {
-            player.setDimensions(player.dimensions.hardScaled(ack.scale()));
+            if (ack.height() != null) {
+                player.synchedHeight = ack.height();
+                eyeHeight = 1.62F;
+                if (Math.abs(ack.height() - 0.2F) <= 1.0E-3) {
+                    eyeHeight = 0.2F;
+                } else if (Math.abs(ack.height() - 0.6F) <= 1.0E-3) {
+                    eyeHeight = 0.4F;
+                } else if (Math.abs(ack.height() - 1.5F) <= 1.0E-3) {
+                    eyeHeight = 1.27F;
+                }
+            }
+            if (ack.scale() != null) {
+                player.synchedScale = ack.scale();
+            }
+            // The client's box is the synched width and height times SCALE, each side at least 0.005, and it keeps its box for a width of 1e9 or more (UpdateBoundingBox::baseSetSize).
+            final float boxWidth = Math.max(player.synchedWidth * player.synchedScale - 1.0E-4F, 0.005F);
+            if (boxWidth < 1.0E9F) {
+                player.setDimensions(EntityDimensions.fixed(boxWidth, Math.max(player.synchedHeight * player.synchedScale, 0.005F)).withEyeHeight(eyeHeight));
+                player.setBoundingBox(player.position);
+            }
         }
 
         if (ack.bedPosition() != null) {
