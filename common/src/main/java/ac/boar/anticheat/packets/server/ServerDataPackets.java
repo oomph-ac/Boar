@@ -35,6 +35,7 @@ import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.data.LevelEvent;
 import org.cloudburstmc.protocol.bedrock.packet.LevelEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
@@ -389,7 +390,7 @@ public class ServerDataPackets {
         }
         // A packet that sets neither FLYING nor MAY_FLY leaves the flight as it is. A FLYING kept from an earlier packet does not make a player who has stopped flying fly again.
         if (setsFlying || setsMayFly) {
-            player.getFlagTracker().setFlying(setsFlying && player.abilities.abilities.contains(Ability.FLYING) || player.abilities.abilities.contains(Ability.MAY_FLY) && player.getFlagTracker().isFlying());
+            player.abilities.setFlying(setsFlying && player.abilities.abilities.contains(Ability.FLYING) || player.abilities.abilities.contains(Ability.MAY_FLY) && player.abilities.isFlying());
         }
     }
 
@@ -398,19 +399,19 @@ public class ServerDataPackets {
             player.getMovementTrace().log("metadata apply before: ack=" + System.identityHashCode(ack)
                     + " playerTick=" + player.tick + " sentTick=" + ack.sentTick()
                     + " swimming=" + ack.swimming() + " flags=" + ack.flags()
-                    + " current=" + player.getFlagTracker().cloneFlags());
+                    + " current=" + player.actorDataFlag.cloneFlags());
         }
         if (ack.flags() != null) {
             if (ack.flags().contains(EntityFlag.USING_ITEM)) {
                 player.getItemInUse().onServerUsingAcked(ack.sentTick());
             }
-            player.getFlagTracker().set(player, ack.flags(), ack.sentTick());
+            setServerFlags(player, ack.flags(), ack.sentTick());
         }
         if (ack.swimming() != null) {
-            player.getFlagTracker().set(EntityFlag.SWIMMING, ack.swimming());
+            player.actorDataFlag.set(EntityFlag.SWIMMING, ack.swimming());
         }
         if (Boar.getConfig().debugMode()) {
-            player.getMovementTrace().log("metadata apply after: ack=" + System.identityHashCode(ack) + " playerTick=" + player.tick + " current=" + player.getFlagTracker().cloneFlags());
+            player.getMovementTrace().log("metadata apply after: ack=" + System.identityHashCode(ack) + " playerTick=" + player.tick + " current=" + player.actorDataFlag.cloneFlags());
         }
 
         if (ack.width() != null || ack.height() != null || ack.scale() != null) {
@@ -475,9 +476,48 @@ public class ServerDataPackets {
             if (Boar.getConfig().debugMode() && data.getName().equals("minecraft:movement")) {
                 Boar.debug(player.getSession().name() + ": [speed-debug] tick=" + player.tick + " speed ack applied value=" + data.getValue()
                         + " base=" + data.getDefaultValue() + " boarSpeed=" + player.getSpeed()
-                        + " boarSprinting=" + player.getFlagTracker().has(EntityFlag.SPRINTING), Boar.DebugMessage.INFO);
+                        + " boarSprinting=" + player.actorDataFlag.has(EntityFlag.SPRINTING), Boar.DebugMessage.INFO);
             }
         }
     }
 
+    // Applies the server's actor flags to the player, keeping Boar's swimming state. It also writes the player's sprint and item-use state.
+    private static void setServerFlags(final BoarPlayer player, final Set<EntityFlag> flags, final long sentTick) {
+        boolean swimming = player.actorDataFlag.has(EntityFlag.SWIMMING);
+        boolean sprinting = player.actorDataFlag.has(EntityFlag.SPRINTING);
+        boolean wasUsingFlag = player.actorDataFlag.has(EntityFlag.USING_ITEM);
+
+        player.actorDataFlag.restoreFlags(flags);
+
+        // Don't use the server state for swimming since it'll cause desync and we want to handle it on PlayerAuthInput
+        player.actorDataFlag.set(EntityFlag.SWIMMING, swimming);
+
+        // The server's sprint wins for this tick, like on the client. Remember if it stopped a sprint the client started itself: the client will turn it back on silently.
+        if (sprinting && !player.actorDataFlag.has(EntityFlag.SPRINTING) && player.clientSprintIntent) {
+            player.serverClearedSprint = true;
+            player.serverClearedSprintTick = player.tick;
+            Boar.debug(player.getSession().name() + ": [sprint-debug] tick=" + player.tick + " server metadata stopped the client's sprint, expecting a silent re-sprint", Boar.DebugMessage.INFO);
+        } else if (player.actorDataFlag.has(EntityFlag.SPRINTING)) {
+            player.serverClearedSprint = false;
+        }
+
+        boolean oldUsingItem = player.getItemInUse().getStack() != ItemData.AIR || wasUsingFlag;
+        if (player.getItemInUse().getStack() != ItemData.AIR && player.lastItemUseStateChangeTick >= sentTick) {
+            player.actorDataFlag.set(EntityFlag.USING_ITEM, wasUsingFlag);
+            return;
+        }
+
+        // Don't update this directly, if player actually start using item they will let us know next tick. If the player has already start using, then nothing changed.
+        if (player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
+            player.actorDataFlag.set(EntityFlag.USING_ITEM, oldUsingItem);
+            // Metadata sent before Boar stopped the use by the client's rules is the server's own use, which it ends without Boar.
+            if (!oldUsingItem && sentTick > player.getItemInUse().getStopTick()) {
+                player.getItemInUse().setServerOnlyUse(true);
+            }
+        } else {
+            // If the player send an inventory transaction packet then receive metadata update set using item to false right before next tick, then the
+            // START_USING_ITEM should be ignored (bedrock is weird).
+            player.getItemInUse().setServerOnlyUse(false);
+        }
+    }
 }

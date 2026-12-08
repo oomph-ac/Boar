@@ -37,7 +37,7 @@ public class DebugOffsetA extends BaseCheck implements OffsetHandlerCheck {
 
             String predDebug = colorOffset + "O:" + offset + ", T: " + player.bestPossibility.getType() + ", P: " + predicted.x + "," + predicted.y + "," + predicted.z + ", pos=" + player.position;
             alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), predDebug);
-            alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), colorOffset + "A: " + actual.x + "," + actual.y + "," + actual.z + ", " + "SPRINTING=" + player.getFlagTracker().has(EntityFlag.SPRINTING) + ", SNEAKING=" + player.getFlagTracker().has(EntityFlag.SNEAKING) + ", water=" + player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE));
+            alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), colorOffset + "A: " + actual.x + "," + actual.y + "," + actual.z + ", " + "SPRINTING=" + player.actorDataFlag.has(EntityFlag.SPRINTING) + ", SNEAKING=" + player.actorDataFlag.has(EntityFlag.SNEAKING) + ", water=" + player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE));
             alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), "A EOT: " + player.velocity.toVector3f().toString());
             alertManager.alertToPlayers(player.getTrackedDebugPlayers().values().stream().toList(), "EOT O: " + (eotOffset > 1e-4 ? "§b" : "§a") + eotOffset + "," + player.claim.delta().toVector3f().toString());
         }

@@ -23,8 +23,8 @@ public class PlayerTicker extends LivingTicker {
         final float rawInputLen = moveVector.horizontalLength();
 
         Vec3 input = super.applyInput(moveVector);
-        boolean sneaking = player.getFlagTracker().has(EntityFlag.SNEAKING) || player.input.has(PlayerAuthInputData.STOP_SNEAKING);
-        final boolean sneakSlowdown = (sneaking || player.ticksSinceCrawling > 0 || player.getFlagTracker().has(EntityFlag.GLIDING)) && !player.isInLava() && !player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE);
+        boolean sneaking = player.actorDataFlag.has(EntityFlag.SNEAKING) || player.input.has(PlayerAuthInputData.STOP_SNEAKING);
+        final boolean sneakSlowdown = (sneaking || player.ticksSinceCrawling > 0 || player.actorDataFlag.has(EntityFlag.GLIDING)) && !player.isInLava() && !player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE);
         if (sneakSlowdown) {
             player.ticksSinceCanSlowdown++;
 
@@ -45,7 +45,7 @@ public class PlayerTicker extends LivingTicker {
             player.ticksSinceCanSlowdown = 0;
         }
 
-        final boolean usingFlag = player.getFlagTracker().has(EntityFlag.USING_ITEM);
+        final boolean usingFlag = player.actorDataFlag.has(EntityFlag.USING_ITEM);
         final boolean trackerHasItem = player.getItemInUse().getItem() != null;
         if (usingFlag != player.prevUsingItemFlag) {
             player.lastItemUseStateChangeTick = player.tick;
@@ -111,7 +111,7 @@ public class PlayerTicker extends LivingTicker {
 
     private void swimControl() {
         final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
-        if (player.getFlagTracker().has(EntityFlag.SWIMMING) && !jumping) { // SwimControlSystem::tick
+        if (player.actorDataFlag.has(EntityFlag.SWIMMING) && !jumping) { // SwimControlSystem::tick
             float d = MathUtil.getRotationVector(player.actorRotation.pitch, player.actorRotation.yaw).y;
 
             // Seems to be the case, on JE they check for fluid state 0.9 blocks up to prevent player from resurfacing when swimming

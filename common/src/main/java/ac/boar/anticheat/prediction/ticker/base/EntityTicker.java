@@ -90,8 +90,8 @@ public class EntityTicker {
     }
 
     private void updateSwimming() {
-        if (player.getFlagTracker().has(EntityFlag.SWIMMING)) {
-            player.getFlagTracker().set(EntityFlag.SWIMMING, player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.vehicleData == null);
+        if (player.actorDataFlag.has(EntityFlag.SWIMMING)) {
+            player.actorDataFlag.set(EntityFlag.SWIMMING, player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.vehicleData == null);
         }
     }
 
@@ -319,7 +319,7 @@ public class EntityTicker {
                 player,
                 Collider.maybeBackOffFromEdge(player, vec3),
                 this.player.depenetration,
-                this.player.getFlagTracker().has(EntityFlag.PUSH_TOWARDS_CLOSEST_SPACE)
+                this.player.actorDataFlag.has(EntityFlag.PUSH_TOWARDS_CLOSEST_SPACE)
         );
         vec3 = moveResult.requestedMovement();
         final Vec3 vec32 = moveResult.clippedMovement();
@@ -381,7 +381,7 @@ public class EntityTicker {
     private BounceGravityCorrection restituteMovementAfterCollisions(final MovementCollision.StandingBlock standing, final boolean xCollision, final boolean zCollision, final Vec3 requested, final Vec3 actual) {
         final Vec3 incoming = player.velocity;
         float restitutionY = 0.0F;
-        if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && incoming.y < 0.0F && Math.abs(incoming.y) >= MIN_BOUNCE_SPEED && !player.getFlagTracker().has(EntityFlag.SNEAKING) && standing != null) {
+        if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && incoming.y < 0.0F && Math.abs(incoming.y) >= MIN_BOUNCE_SPEED && !player.actorDataFlag.has(EntityFlag.SNEAKING) && standing != null) {
             final float bounciness = standing.state().getBlockBounciness();
             if (Math.abs(bounciness) > FLT_EPSILON && bounciness != -1.0F) {
                 restitutionY = Math.max(0.0F, -(incoming.y * bounciness));

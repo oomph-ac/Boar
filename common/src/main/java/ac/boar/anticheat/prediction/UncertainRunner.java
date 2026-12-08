@@ -370,7 +370,7 @@ public class UncertainRunner {
     public float extraOffset(float offset) {
         float extra = 0;
 
-        if (player.getFlagTracker().has(EntityFlag.GLIDING)) {
+        if (player.actorDataFlag.has(EntityFlag.GLIDING)) {
             extra += 8.0E-4F; // gliding accuracy is... yuck.
 
             if (offset <= 8.0E-4 && player.movementEffects.glideBoostTicks >= 0) {

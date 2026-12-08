@@ -321,7 +321,7 @@ public class TeleportUtil {
         Boar.debug(this.player.getSession().name() + ": [movement-debug] sent correction tick=" + this.player.tick + " simFrame=" + this.player.simulationFrame
                 + " pos=" + correction.getPosition() + " delta=" + correction.getDelta()
                 + " onGround=" + correction.isOnGround()
-                + " boarSprinting=" + player.getFlagTracker().has(org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag.SPRINTING)
+                + " boarSprinting=" + player.actorDataFlag.has(org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag.SPRINTING)
                 + " clientVector=" + player.claim.motion() + " rawInput=" + player.input.moveVector().horizontalLength(), Boar.DebugMessage.WARNING);
     }
 
@@ -358,9 +358,9 @@ public class TeleportUtil {
         }
 
         final EnumMap<EntityFlag, Boolean> flags = new EnumMap<>(lastFlags);
-        flags.put(EntityFlag.SPRINTING, player.getFlagTracker().has(EntityFlag.SPRINTING));
-        flags.put(EntityFlag.SNEAKING, player.getFlagTracker().has(EntityFlag.SNEAKING));
-        flags.put(EntityFlag.USING_ITEM, player.getFlagTracker().has(EntityFlag.USING_ITEM));
+        flags.put(EntityFlag.SPRINTING, player.actorDataFlag.has(EntityFlag.SPRINTING));
+        flags.put(EntityFlag.SNEAKING, player.actorDataFlag.has(EntityFlag.SNEAKING));
+        flags.put(EntityFlag.USING_ITEM, player.actorDataFlag.has(EntityFlag.USING_ITEM));
 
         final SetEntityDataPacket packet = new SetEntityDataPacket();
         packet.setRuntimeEntityId(player.runtimeEntityId);

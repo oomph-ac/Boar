@@ -15,7 +15,7 @@ public class HoneyBlockState extends AbstractBoarBlockState {
     @Override
     public void onSteppedOn(BoarPlayer player, Vector3i vector3i) {
         float d = Math.abs(player.velocity.y);
-        if (d < 0.1 && !player.getFlagTracker().has(EntityFlag.SNEAKING)) {
+        if (d < 0.1 && !player.actorDataFlag.has(EntityFlag.SNEAKING)) {
             float e = 0.4F + d * 0.2F;
             player.velocity = player.velocity.multiply(e, 1, e);
         }

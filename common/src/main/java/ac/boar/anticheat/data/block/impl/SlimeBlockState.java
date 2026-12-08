@@ -15,7 +15,7 @@ public class SlimeBlockState extends AbstractBoarBlockState {
     @Override
     public void onSteppedOn(BoarPlayer player, Vector3i vector3i) {
         float d = Math.abs(player.velocity.y);
-        if (d < 0.1 && !player.getFlagTracker().has(EntityFlag.SNEAKING)) {
+        if (d < 0.1 && !player.actorDataFlag.has(EntityFlag.SNEAKING)) {
             float e = 0.4F + d * 0.2F;
             player.velocity = player.velocity.multiply(e, 1, e);
         }
@@ -23,7 +23,7 @@ public class SlimeBlockState extends AbstractBoarBlockState {
 
     @Override
     public void updateEntityMovementAfterFallOn(BoarPlayer player, boolean living) {
-        if (player.getFlagTracker().has(EntityFlag.SNEAKING)) {
+        if (player.actorDataFlag.has(EntityFlag.SNEAKING)) {
             player.velocity.y = 0;
         } else {
             if (player.velocity.y < 0.0) {

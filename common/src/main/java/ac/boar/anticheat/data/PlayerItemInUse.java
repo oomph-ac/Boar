@@ -63,7 +63,7 @@ public class PlayerItemInUse {
     }
 
     public void preTick() {
-        final boolean using = this.player.getFlagTracker().has(EntityFlag.USING_ITEM);
+        final boolean using = this.player.actorDataFlag.has(EntityFlag.USING_ITEM);
         if (using && this.wasUsing) {
             this.duration--;
         }
@@ -112,7 +112,7 @@ public class PlayerItemInUse {
     }
 
     public void postTick() {
-        if (!this.player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+        if (!this.player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
             if (this.stack != ItemData.AIR || this.item != null) {
                 this.release();
             }
@@ -135,7 +135,7 @@ public class PlayerItemInUse {
         this.duration = 0;
         this.slowdownFactor = DEFAULT_SLOWDOWN_FACTOR;
         this.player.sinceTridentUse = 0;
-        this.player.getFlagTracker().set(EntityFlag.USING_ITEM, false);
+        this.player.actorDataFlag.set(EntityFlag.USING_ITEM, false);
     }
 
     public boolean startFromTransaction(final ItemData usedItem, final Item item) {
@@ -171,7 +171,7 @@ public class PlayerItemInUse {
         this.slowdownFactor = this.fromClaim ? DEFAULT_SLOWDOWN_FACTOR : this.readSlowdownFactor();
         this.wasUsing = false;
         this.player.sinceTridentUse = 0;
-        this.player.getFlagTracker().set(EntityFlag.USING_ITEM, true);
+        this.player.actorDataFlag.set(EntityFlag.USING_ITEM, true);
         return true;
     }
 
@@ -312,7 +312,7 @@ public class PlayerItemInUse {
 
     // The last tick of the use.
     public boolean isPastConsumeDuration() {
-        if (!this.wasUsing || this.item == null || !this.player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+        if (!this.wasUsing || this.item == null || !this.player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
             return false;
         }
 

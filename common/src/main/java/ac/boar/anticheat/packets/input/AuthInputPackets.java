@@ -102,7 +102,7 @@ public class AuthInputPackets extends TeleportHandler {
         player.getItemInUse().preTick();
         LegacyAuthInputPackets.processAuthInput(player, packet, true);
 
-        if (player.tick <= player.ackDebugUntilTick || (Boar.getConfig().debugMode() && player.getFlagTracker().has(EntityFlag.USING_ITEM))) {
+        if (player.tick <= player.ackDebugUntilTick || (Boar.getConfig().debugMode() && player.actorDataFlag.has(EntityFlag.USING_ITEM))) {
             final var input = packet.getInputData();
             Boar.debug(player.getSession().name() + ": [ack-debug] tick=" + player.tick + " t=" + (System.nanoTime() / 1_000_000L % 100_000L)
                     + "ms INPUT clientSprinting=" + input.contains(PlayerAuthInputData.SPRINTING)
@@ -111,8 +111,8 @@ public class AuthInputPackets extends TeleportHandler {
                     + (input.contains(PlayerAuthInputData.START_USING_ITEM) ? " START_USING_ITEM" : "")
                     + (input.contains(PlayerAuthInputData.PERFORM_ITEM_INTERACTION) && packet.getItemUseTransaction() != null
                         ? " PERFORM_ITEM_INTERACTION(action=" + packet.getItemUseTransaction().getActionType() + ")" : "")
-                    + " boarSprinting=" + player.getFlagTracker().has(EntityFlag.SPRINTING)
-                    + " boarUsing=" + player.getFlagTracker().has(EntityFlag.USING_ITEM)
+                    + " boarSprinting=" + player.actorDataFlag.has(EntityFlag.SPRINTING)
+                    + " boarUsing=" + player.actorDataFlag.has(EntityFlag.USING_ITEM)
                     + " boarSpeed=" + player.getSpeed(), Boar.DebugMessage.INFO);
         }
 
@@ -651,8 +651,8 @@ public class AuthInputPackets extends TeleportHandler {
         player.rainTarget = Math.max(player.rainTarget, player.startGameRain);
         player.rainLevel = Math.max(player.rainLevel, player.startGameRain);
         player.blockPlacements.clearPlacements();
-        player.getFlagTracker().clear();
-        player.getFlagTracker().flying(false);
+        player.actorDataFlag.clear();
+        player.abilities.flying(false);
     }
 
     public static void applyRespawnState(final BoarPlayer player, final RespawnStateAck ack) {

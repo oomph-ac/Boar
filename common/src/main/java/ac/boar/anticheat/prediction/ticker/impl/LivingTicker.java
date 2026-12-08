@@ -39,7 +39,7 @@ public class LivingTicker extends EntityTicker {
         super.tick();
 
         if (player.dirtyRiptide && player.input.has(PlayerAuthInputData.START_SPIN_ATTACK)) {
-            player.getFlagTracker().set(EntityFlag.DAMAGE_NEARBY_MOBS, true);
+            player.actorDataFlag.set(EntityFlag.DAMAGE_NEARBY_MOBS, true);
             // System.out.println("Trying to riptide.");
 
             // SpinAttackSystem::_tickSpinAttackAction
@@ -90,14 +90,14 @@ public class LivingTicker extends EntityTicker {
         final Vec3 input = this.applyInput(player.input.moveVector());
 
         // Stop invalid grounded gliding before the jump and travel calculations use it.
-        final boolean stoppedGroundedGlide = player.getFlagTracker().has(EntityFlag.GLIDING) && player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
+        final boolean stoppedGroundedGlide = player.actorDataFlag.has(EntityFlag.GLIDING) && player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
         if (stoppedGroundedGlide) {
             player.getMovementTrace().log("glide: stopped, player is on ground");
-            player.getFlagTracker().set(EntityFlag.GLIDING, false);
+            player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }
 
-        boolean inAscendable = player.getFlagTracker().has(EntityFlag.IN_ASCENDABLE_BLOCK) || player.getFlagTracker().has(EntityFlag.IN_SCAFFOLDING);
-        boolean onAscendable = player.getFlagTracker().has(EntityFlag.OVER_DESCENDABLE_BLOCK) || player.getFlagTracker().has(EntityFlag.OVER_SCAFFOLDING);
+        boolean inAscendable = player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING);
+        boolean onAscendable = player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.OVER_SCAFFOLDING);
         if (inAscendable && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
             if (player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK)) {
                 player.getMovementTrace().log("ascendable: y velocity set to 0.15");
@@ -129,9 +129,9 @@ public class LivingTicker extends EntityTicker {
             }
         }
 
-        if (player.getFlagTracker().has(EntityFlag.GLIDING) && (player.vehicleData != null || player.hasEffect(Effect.LEVITATION))) {
+        if (player.actorDataFlag.has(EntityFlag.GLIDING) && (player.vehicleData != null || player.hasEffect(Effect.LEVITATION))) {
             player.getMovementTrace().log("glide: stopped, player has a vehicle or levitation");
-            player.getFlagTracker().set(EntityFlag.GLIDING, false);
+            player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }
 
         player.cachedOnPos = null;
@@ -148,10 +148,10 @@ public class LivingTicker extends EntityTicker {
         }
 
         // Seems to be the case, even if the server doesn't send the data packet, this will still get determined at the end of the tick.
-        player.getFlagTracker().set(EntityFlag.IN_SCAFFOLDING, false);
-        player.getFlagTracker().set(EntityFlag.IN_ASCENDABLE_BLOCK, false);
-        player.getFlagTracker().set(EntityFlag.OVER_DESCENDABLE_BLOCK, false);
-        player.getFlagTracker().set(EntityFlag.OVER_SCAFFOLDING, false);
+        player.actorDataFlag.set(EntityFlag.IN_SCAFFOLDING, false);
+        player.actorDataFlag.set(EntityFlag.IN_ASCENDABLE_BLOCK, false);
+        player.actorDataFlag.set(EntityFlag.OVER_DESCENDABLE_BLOCK, false);
+        player.actorDataFlag.set(EntityFlag.OVER_SCAFFOLDING, false);
         final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(player.boundingBox);
         while (iterator.step()) {
             int x = iterator.getX(), y = iterator.getY(), z = iterator.getZ();
@@ -159,16 +159,16 @@ public class LivingTicker extends EntityTicker {
                 int flooredY = GenericMath.floor(player.position.y);
                 if (player.compensatedWorld.getBlockState(x, y, z, 0).is(Blocks.SCAFFOLDING)) {
                     if (y == flooredY && player.boundingBox.intersects(x, y, z, x + 1, y + 1, z + 1)) {
-                        player.getFlagTracker().set(EntityFlag.IN_SCAFFOLDING, true);
-                        player.getFlagTracker().set(EntityFlag.IN_ASCENDABLE_BLOCK, true);
+                        player.actorDataFlag.set(EntityFlag.IN_SCAFFOLDING, true);
+                        player.actorDataFlag.set(EntityFlag.IN_ASCENDABLE_BLOCK, true);
                     } else if (y + 1 == flooredY && player.boundingBox.offset(0, -1, 0).intersects(x, y, z, x + 1, y + 1, z + 1)) {
-                        player.getFlagTracker().set(EntityFlag.OVER_DESCENDABLE_BLOCK, true);
+                        player.actorDataFlag.set(EntityFlag.OVER_DESCENDABLE_BLOCK, true);
                     }
                 }
             }
         }
 
-        player.getFlagTracker().set(EntityFlag.OVER_SCAFFOLDING, player.getFlagTracker().has(EntityFlag.OVER_DESCENDABLE_BLOCK) && player.getFlagTracker().has(EntityFlag.SNEAKING));
+        player.actorDataFlag.set(EntityFlag.OVER_SCAFFOLDING, player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) && player.actorDataFlag.has(EntityFlag.SNEAKING));
     }
 
     protected final void checkAutoSpinAttack(Box aABB, Box aABB2) {
@@ -219,7 +219,7 @@ public class LivingTicker extends EntityTicker {
     protected void travel(final Vec3 input) {
         if (player.selectedFluid != Fluid.EMPTY) {
             this.travelInFluid(input);
-        } else if (player.getFlagTracker().has(EntityFlag.GLIDING)) {
+        } else if (player.actorDataFlag.has(EntityFlag.GLIDING)) {
 //            if (this.onClimbable()) {
 //                this.travelInAir(vec3);
 //                this.stopFallFlying();

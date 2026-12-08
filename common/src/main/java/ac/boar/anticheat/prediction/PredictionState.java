@@ -98,7 +98,7 @@ public final class PredictionState {
         this.autoSpinAttackTicks = player.autoSpinAttackTicks;
         this.riptideItem = player.riptideItem;
 
-        this.flags = player.getFlagTracker().cloneFlags();
+        this.flags = player.actorDataFlag.cloneFlags();
     }
 
     public static PredictionState capture(final BoarPlayer player) {
@@ -152,6 +152,6 @@ public final class PredictionState {
         player.autoSpinAttackTicks = this.autoSpinAttackTicks;
         player.riptideItem = this.riptideItem;
 
-        player.getFlagTracker().restoreFlags(this.flags);
+        player.actorDataFlag.restoreFlags(this.flags);
     }
 }

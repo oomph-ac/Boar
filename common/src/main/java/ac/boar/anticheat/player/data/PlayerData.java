@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.ActorDataFlagComponent;
 import ac.boar.anticheat.entity.component.ActorRotationComponent;
 import ac.boar.anticheat.entity.component.AttributesComponent;
 import ac.boar.anticheat.entity.component.AbilitiesComponent;
@@ -26,7 +27,6 @@ import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.EntityContext;
 import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.player.BoarPlayer;
-import ac.boar.anticheat.player.data.tracker.FlagTracker;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
@@ -112,8 +112,7 @@ public class PlayerData {
     public float nativeOriginY;
 
     // Sprinting, sneaking, swimming and other status.
-    @Getter
-    private final FlagTracker flagTracker = new FlagTracker();
+    public final ActorDataFlagComponent actorDataFlag = this.entityContext.addComponent(ActorDataFlagComponent.TYPE, new ActorDataFlagComponent());
 
     public float sneakingAttributeModifier;
     public float hunger = 20;
@@ -200,7 +199,7 @@ public class PlayerData {
         this.autoSpinAttackTicks = 0;
         this.riptideItem = ItemData.AIR;
 
-        this.getFlagTracker().set(EntityFlag.DAMAGE_NEARBY_MOBS, false);
+        this.actorDataFlag.set(EntityFlag.DAMAGE_NEARBY_MOBS, false);
     }
 
     // Prediction related
@@ -261,7 +260,7 @@ public class PlayerData {
     }
 
     public final void setSprinting(boolean sprinting) {
-        this.getFlagTracker().set(EntityFlag.SPRINTING, sprinting);
+        this.actorDataFlag.set(EntityFlag.SPRINTING, sprinting);
         final AttributeInstance lv = this.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
         if (lv == null) {
             ((BoarPlayer) this).fault("sprint", "no movement attribute");

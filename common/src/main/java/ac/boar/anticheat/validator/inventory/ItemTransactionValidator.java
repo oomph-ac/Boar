@@ -167,7 +167,7 @@ public final class ItemTransactionValidator {
                         && player.isInWaterOrRain()) {
                     player.setDirtyRiptide(player.sinceTridentUse, held);
                 }
-                if (player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+                if (player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
                     itemUseDebug("released (action=" + packet.getActionType() + ")");
                 }
                 player.getItemInUse().release();
@@ -529,7 +529,7 @@ public final class ItemTransactionValidator {
                     // This seems to for things that is not related to block interact and only for item interaction.
                     case 1 -> {
                         // Debug: every click-air while we think the player is using an item, to see if the "done eating" click arrives and why it might not count.
-                        if (player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+                        if (player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
                             final boolean matches = packet.getItemInHand() != null && validate(SD1, packet.getItemInHand());
                             itemUseDebug("click-air while using: heldMatches=" + matches
                                     + " finishing=" + (matches && player.getItemInUse().isFinishedConsuming(SD1))
@@ -562,7 +562,7 @@ public final class ItemTransactionValidator {
                         }
 
                         BoarItemStack item = BoarItemStack.of(player.getSession(), SD1);
-                        if (item.is(Items.FIREWORK_ROCKET) && player.getFlagTracker().has(EntityFlag.GLIDING)) {
+                        if (item.is(Items.FIREWORK_ROCKET) && player.actorDataFlag.has(EntityFlag.GLIDING)) {
 //                            player.glideBoostTicks = 20; // Latest geyser break this.
                         }
 
@@ -789,7 +789,7 @@ public final class ItemTransactionValidator {
 
     private void handleUseClick(final ItemData usedItem, final Item item) {
         // A click in another slot starts a new use, as Player::startUsingItem replaces the item in use with the one of the selected slot.
-        if (player.getFlagTracker().has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlot() == player.compensatedInventory.heldItemSlot) {
+        if (player.actorDataFlag.has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlot() == player.compensatedInventory.heldItemSlot) {
             return;
         }
         if (player.getItemInUse().startFromTransaction(usedItem, item)) {

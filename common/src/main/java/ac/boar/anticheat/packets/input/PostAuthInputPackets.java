@@ -28,7 +28,7 @@ public class PostAuthInputPackets {
 
     public static void tickPlacementsAndFlying(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
         player.blockPlacements.tick();
-        player.getFlagTracker().tickFlying();
+        player.abilities.tickFlying();
     }
 
     public static void cancelIfVehicleGone(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {

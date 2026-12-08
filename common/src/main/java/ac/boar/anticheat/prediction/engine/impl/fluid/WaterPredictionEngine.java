@@ -45,7 +45,7 @@ public class WaterPredictionEngine extends PredictionEngine {
 
     @Override
     public void finalizeMovement(final BounceGravityCorrection correction) {
-        boolean sprinting = player.getFlagTracker().has(EntityFlag.SPRINTING);
+        boolean sprinting = player.actorDataFlag.has(EntityFlag.SPRINTING);
 
         // Yep, on bedrock the player can move fast in water just by sprinting, not swimming, and they can sprint in water yay!
         // This was natively fixed in 1.21.80 but then the fix was removed in 1.21.81 (lol), so if you want to support
@@ -74,7 +74,7 @@ public class WaterPredictionEngine extends PredictionEngine {
         }
 
         // ViewT<StrictEntityContext, Include<WaterTravelFlagComponent, PlayerComponent>, Exclude<LevitateTravelFlagComponent>, ActorDataFlagComponent const>::each<void (*)(StrictEntityContext const&, ActorDataFlagComponent const&, EntityModifier<ApplyGravityComponent>), EntityModifier<ApplyGravityComponent>&>
-        if (gravity != 0.0 && !player.getFlagTracker().has(EntityFlag.SWIMMING)) {
+        if (gravity != 0.0 && !player.actorDataFlag.has(EntityFlag.SWIMMING)) {
             return new Vec3(motion.x, BounceGravityCorrection.applyGravity(motion.y, -0.005F, correction), motion.z);
         }
 

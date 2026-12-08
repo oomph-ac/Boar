@@ -112,8 +112,8 @@ public final class MovementTrace {
                 + " fallDistance=" + player.fallDistance);
         log("input: vec=" + player.input.moveVector() + " data=" + player.input.inputData()
                 + " inputMode=" + player.inputMode + " gameType=" + player.actorGameType.gameType);
-        log("flags: " + player.getFlagTracker().cloneFlags() + " flying=" + player.getFlagTracker().isFlying()
-                + " wasFlying=" + player.getFlagTracker().isWasFlying() + " abilities=" + player.abilities.abilities);
+        log("flags: " + player.actorDataFlag.cloneFlags() + " flying=" + player.abilities.isFlying()
+                + " wasFlying=" + player.abilities.isWasFlying() + " abilities=" + player.abilities.abilities);
         log("effects: " + this.effectsString() + " speedAttr=" + this.speedString());
         log("counters: glideBoost=" + player.movementEffects.glideBoostTicks + " swimAmount=" + player.swimAmount.swimAmount
                 + " sinceCrawl=" + player.ticksSinceCrawling + " sinceCanSlowdown=" + player.ticksSinceCanSlowdown

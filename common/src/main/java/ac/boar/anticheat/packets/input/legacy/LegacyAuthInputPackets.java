@@ -229,8 +229,8 @@ public class LegacyAuthInputPackets {
             // Player isn't moving forward but is sprinting and their flag sync, this shouldn't happen unless the player is swimming
             // The client keeps the swim and the sprint flag while the input vector's length is at least 0.7071 long, in any direction
             // as-per SwimTriggerSystem::doTick
-            if (player.input.moveVector().z <= 0 && player.getFlagTracker().has(EntityFlag.SPRINTING) && !player.getFlagTracker().has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
-                player.getFlagTracker().set(EntityFlag.SPRINTING, false);
+            if (player.input.moveVector().z <= 0 && player.actorDataFlag.has(EntityFlag.SPRINTING) && !player.actorDataFlag.has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
+                player.actorDataFlag.set(EntityFlag.SPRINTING, false);
                 if (!player.disableMitigations()) { // tell the server that the player "wants" to stop sprinting.
                     packet.getInputData().add(PlayerAuthInputData.STOP_SPRINTING);
                 }
@@ -248,7 +248,7 @@ public class LegacyAuthInputPackets {
         if (player.input.has(start)) {
             return false;
         }
-        return player.getFlagTracker().has(flag);
+        return player.actorDataFlag.has(flag);
     }
 
     private static void updateVanillaOffset(final BoarPlayer player) {
@@ -257,14 +257,14 @@ public class LegacyAuthInputPackets {
         player.previousVanillaOffsetY = player.vanillaOffsetY;
 
         // UpdateHorizontalPoseSystem::update
-        final boolean horizontal = player.getFlagTracker().has(EntityFlag.GLIDING)
-                || player.getFlagTracker().has(EntityFlag.DAMAGE_NEARBY_MOBS)
-                || player.getFlagTracker().has(EntityFlag.SWIMMING)
-                || player.getFlagTracker().has(EntityFlag.CRAWLING);
+        final boolean horizontal = player.actorDataFlag.has(EntityFlag.GLIDING)
+                || player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS)
+                || player.actorDataFlag.has(EntityFlag.SWIMMING)
+                || player.actorDataFlag.has(EntityFlag.CRAWLING);
         float targetEyeHeight = 1.62001F;
         if (horizontal) {
             targetEyeHeight = 0.4F;
-        } else if (player.getFlagTracker().has(EntityFlag.SNEAKING)) {
+        } else if (player.actorDataFlag.has(EntityFlag.SNEAKING)) {
             // VanillaOffsetSystem::tick uses the world base game version from StartGame.
             targetEyeHeight = 1.62001F - player.sneakingEyeHeightReduction;
         }
@@ -275,7 +275,7 @@ public class LegacyAuthInputPackets {
     // SprintTriggerSystem: no sprint start with 6 food or less without MayFly (doSetRequestTick), or while the used item slows the player (doIntentTick).
     private static boolean canStartSprinting(final BoarPlayer player) {
         return (player.hunger > 6 || player.abilities.abilities.contains(Ability.MAY_FLY))
-                && !(player.getFlagTracker().has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlowdownFactor() != 1.0F);
+                && !(player.actorDataFlag.has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlowdownFactor() != 1.0F);
     }
 
     // Returns true if the client is slowed by item use this tick. That includes a "using" the server's metadata put it in, which we don't track, so go by the client's own vector (raw 1.0 -> 0.1225 by default) and the START_USING_ITEM it echoes back.
@@ -293,7 +293,7 @@ public class LegacyAuthInputPackets {
     public static void processInputData(final BoarPlayer player, final ClientClaim claim, final Set<PlayerAuthInputData> packetInputData) {
         final Set<PlayerAuthInputData> refused = EnumSet.noneOf(PlayerAuthInputData.class);
         player.tickRain();
-        if (!player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+        if (!player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
             player.sinceTridentUse = 0;
         }
 
@@ -303,7 +303,7 @@ public class LegacyAuthInputPackets {
         final boolean crawlingAtTickStart = flagAtTickStart(player, EntityFlag.CRAWLING, PlayerAuthInputData.START_CRAWLING, PlayerAuthInputData.STOP_CRAWLING);
         player.swimAmount.swimAmount = swimmingAtTickStart || crawlingAtTickStart ? Math.min(player.swimAmount.swimAmount + 0.1F, 1.0F) : Math.max(player.swimAmount.swimAmount - 0.1F, 0.0F);
 
-        if (player.getFlagTracker().has(EntityFlag.CRAWLING)) {
+        if (player.actorDataFlag.has(EntityFlag.CRAWLING)) {
             player.ticksSinceCrawling++;
         } else {
             player.ticksSinceCrawling = 0;
@@ -316,12 +316,12 @@ public class LegacyAuthInputPackets {
                     final ContainerCache cache = player.compensatedInventory.armorContainer;
 
                     // Prevent player from spoofing elytra gliding, could false, considering that the compensated inventory is a bit half-baked but should works in most case.
-                    player.getFlagTracker().set(EntityFlag.GLIDING, BoarItemStack.of(player.getSession(), cache.getBacking(1).getData()).is(Items.ELYTRA));
-                    if (!player.getFlagTracker().has(EntityFlag.GLIDING) && !player.disableMitigations()) {
+                    player.actorDataFlag.set(EntityFlag.GLIDING, BoarItemStack.of(player.getSession(), cache.getBacking(1).getData()).is(Items.ELYTRA));
+                    if (!player.actorDataFlag.has(EntityFlag.GLIDING) && !player.disableMitigations()) {
                         refused.add(input);
                     }
                 }
-                case STOP_GLIDING -> player.getFlagTracker().set(EntityFlag.GLIDING, false);
+                case STOP_GLIDING -> player.actorDataFlag.set(EntityFlag.GLIDING, false);
 
                 case START_SPRINTING -> {
                     final boolean canSprint = moveVector.getZ() > 0 && canStartSprinting(player);
@@ -341,14 +341,14 @@ public class LegacyAuthInputPackets {
                     player.serverClearedSprint = false;
                 }
 
-                case START_SWIMMING -> player.getFlagTracker().set(EntityFlag.SWIMMING, true);
-                case STOP_SWIMMING -> player.getFlagTracker().set(EntityFlag.SWIMMING, false);
+                case START_SWIMMING -> player.actorDataFlag.set(EntityFlag.SWIMMING, true);
+                case STOP_SWIMMING -> player.actorDataFlag.set(EntityFlag.SWIMMING, false);
 
-                case START_SNEAKING -> player.getFlagTracker().set(EntityFlag.SNEAKING, true);
-                case STOP_SNEAKING -> player.getFlagTracker().set(EntityFlag.SNEAKING, false);
+                case START_SNEAKING -> player.actorDataFlag.set(EntityFlag.SNEAKING, true);
+                case STOP_SNEAKING -> player.actorDataFlag.set(EntityFlag.SNEAKING, false);
 
-                case START_FLYING -> player.getFlagTracker().setFlying(player.abilities.abilities.contains(Ability.MAY_FLY) || player.abilities.abilities.contains(Ability.FLYING));
-                case STOP_FLYING -> player.getFlagTracker().setFlying(false);
+                case START_FLYING -> player.abilities.setFlying(player.abilities.abilities.contains(Ability.MAY_FLY) || player.abilities.abilities.contains(Ability.FLYING));
+                case STOP_FLYING -> player.abilities.setFlying(false);
 
                 case STOP_SPIN_ATTACK -> {
                     if (player.dirtySpinStop) {
@@ -363,7 +363,7 @@ public class LegacyAuthInputPackets {
                     // We prefer to obtain the item use state only from transactions now (click-air starts, release/finish stops)
                     // This input can arrive after the client already let go (since PAI is end-of-tick), so it must not turn "using" back on
                     final PlayerItemInUse use = player.getItemInUse();
-                    final boolean usesASlot = player.getFlagTracker().has(EntityFlag.USING_ITEM) && use.getSlot() >= 0;
+                    final boolean usesASlot = player.actorDataFlag.has(EntityFlag.USING_ITEM) && use.getSlot() >= 0;
                     // The first input after a click comes before the MobEquipment of the clicked slot, so it is checked against that slot.
                     final boolean waitsForMobEquipment = usesASlot && use.getSlot() != player.compensatedInventory.heldItemSlot && !use.isSelectedSinceStart()
                             && player.tick <= use.getTransactionStartTick() + 1;
@@ -386,7 +386,7 @@ public class LegacyAuthInputPackets {
                         continue;
                     }
 
-                    if (!player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+                    if (!player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
                         Boar.debug(player.getSession().name() + ": [item-use-debug] tick=" + player.tick + " START_USING_ITEM input ignored, no use transaction (not using)", Boar.DebugMessage.INFO);
                     }
                 }
@@ -394,8 +394,8 @@ public class LegacyAuthInputPackets {
                 // Should we really validate crawling, I mean sure 1 block gap, but it's that big of advantage if they lose speed
                 // in the process? It's not *that* big of an advantage since it's not really hard to get into crawling mode anyway.
                 // But maybe we should still validate it in case some parkour server start complaining.
-                case START_CRAWLING -> player.getFlagTracker().set(EntityFlag.CRAWLING, true);
-                case STOP_CRAWLING -> player.getFlagTracker().set(EntityFlag.CRAWLING, false);
+                case START_CRAWLING -> player.actorDataFlag.set(EntityFlag.CRAWLING, true);
+                case STOP_CRAWLING -> player.actorDataFlag.set(EntityFlag.CRAWLING, false);
             }
         }
 
@@ -403,18 +403,18 @@ public class LegacyAuthInputPackets {
             // Shit hack, I know I'm too lazy to properly check for when the item is actually usable eg: riptide trident in water.
             // Also, there are bugs in bedrock where the player can still use even tho they're not supposed to so what we get will never
             // be reliable (https://bugs.mojang.com/browse/MCPE/issues/MCPE-178647), call me out for being lazy but blame bugrock.
-            if (!player.getFlagTracker().has(EntityFlag.USING_ITEM)) {
+            if (!player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
                 player.getEntity().releaseItem();
             }
 
-            player.getFlagTracker().set(EntityFlag.USING_ITEM, false);
+            player.actorDataFlag.set(EntityFlag.USING_ITEM, false);
             player.getItemInUse().setServerOnlyUse(false);
         }
         // The server stopped a sprint the client started itself. Its value lasts one tick (there's another comment about this
         // somewhere else pls read that) after that the client turns sprint back on by itself if the sprint key is still held and it
         // can sprint, and doesn't send START_SPRINTING
         if (player.serverClearedSprint) {
-            if (player.getFlagTracker().has(EntityFlag.SPRINTING)) {
+            if (player.actorDataFlag.has(EntityFlag.SPRINTING)) {
                 player.serverClearedSprint = false;
             } else if (player.tick >= player.serverClearedSprintTick + 2
                     && player.input.has(PlayerAuthInputData.SPRINT_DOWN)

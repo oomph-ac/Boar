@@ -380,7 +380,7 @@ public final class BoarPlayer extends PlayerData {
     // The server's NO_AI flag, once the client has it: the client then does not move the player or let it jump, though it still sends the keys held.
     // Servers use it to freeze players, such as Dragonfly's Player#SetImmobile before a duel starts.
     public boolean isImmobile() {
-        return this.getFlagTracker().has(EntityFlag.NO_AI);
+        return this.actorDataFlag.has(EntityFlag.NO_AI);
     }
 
     public boolean isMovementExempted() {
@@ -392,7 +392,7 @@ public final class BoarPlayer extends PlayerData {
             this.fault("exempt permission check", e);
         }
 
-        return this.abilities.abilities.contains(Ability.MAY_FLY) || this.getFlagTracker().isFlying() || this.getFlagTracker().isWasFlying();
+        return this.abilities.abilities.contains(Ability.MAY_FLY) || this.abilities.isFlying() || this.abilities.isWasFlying();
     }
 
     public void fault(String place, Throwable cause) {
@@ -635,7 +635,7 @@ public final class BoarPlayer extends PlayerData {
             return ratio * ratio * ratio * this.getSpeed();
         }
 
-        return this.getFlagTracker().has(EntityFlag.SPRINTING) ? 0.026F : 0.02F;
+        return this.actorDataFlag.has(EntityFlag.SPRINTING) ? 0.026F : 0.02F;
     }
 
     public BoarBlockState getInBlockState() {
@@ -668,7 +668,7 @@ public final class BoarPlayer extends PlayerData {
 
         boolean canJumpInWater = this.selectedFluid == Fluid.WATER, canJumpInLava = this.selectedFluid == Fluid.LAVA;
         if ((jumping || autoJumping) && (canJumpInWater || canJumpInLava)) {
-            final boolean swimmingWithDryHead = this.getFlagTracker().has(EntityFlag.SWIMMING) && !this.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE);
+            final boolean swimmingWithDryHead = this.actorDataFlag.has(EntityFlag.SWIMMING) && !this.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE);
             final boolean partialSwimAmount = this.swimAmount.swimAmount > 0 && this.swimAmount.swimAmount < 1;
             if (swimmingWithDryHead || partialSwimAmount) {
                 this.getMovementTrace().log("liquid jump: swim-state return, dryHead=" + swimmingWithDryHead + " partialAmount=" + partialSwimAmount + " selected=" + this.selectedFluid);
@@ -688,7 +688,7 @@ public final class BoarPlayer extends PlayerData {
             return vec3;
         }
         vec3 = new Vec3(vec3.x, Math.max(f, vec3.y), vec3.z);
-        if (this.getFlagTracker().has(EntityFlag.SPRINTING)) {
+        if (this.actorDataFlag.has(EntityFlag.SPRINTING)) {
             float g = this.actorRotation.yaw * MathUtil.DEGREE_TO_RAD;
             vec3 = vec3.add(-TrigMath.sin(g) * 0.2F, 0, TrigMath.cos(g) * 0.2F);
         }
