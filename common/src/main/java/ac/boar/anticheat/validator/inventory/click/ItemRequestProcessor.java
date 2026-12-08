@@ -118,6 +118,14 @@ public class ItemRequestProcessor {
         return this.failReasons.size() == before;
     }
 
+    // Fails the request, with no prediction, and marks it unchecked when it reaches the server, which is with mitigations off.
+    public void refuse(final ItemStackRequest request) {
+        this.failReasons.add("request " + request.getRequestId() + ": its ID is that of a request that waits for its answer");
+        if (player.disableMitigations()) {
+            player.compensatedInventory.markUnchecked(request.getRequestId());
+        }
+    }
+
     private ItemStackRequestActionCraftHandler craft() {
         if (this.craft == null) {
             this.craft = new ItemStackRequestActionCraftHandler(player);

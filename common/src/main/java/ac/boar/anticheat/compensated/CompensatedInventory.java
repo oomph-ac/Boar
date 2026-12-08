@@ -78,6 +78,8 @@ public class CompensatedInventory {
 
     // The requests with an action Boar skipped or failed, until their answer.
     private final Set<Integer> uncheckedRequests = new LinkedHashSet<>();
+    // The lowest ID of a request that Boar stopped holding before its answer.
+    private int droppedRequestFloor = Integer.MAX_VALUE;
 
     public boolean switchHeldSlot(final int slot) {
         if (slot < 0 || slot > 8) {
@@ -109,12 +111,25 @@ public class CompensatedInventory {
         return null;
     }
 
-    public void predict(final int requestId, final ContainerCache container, final int slot, final ItemCache item) {
+    // Holds a request that Boar checks until its answer, also when it predicts nothing, and returns its predictions.
+    public List<SlotPrediction> awaitAnswer(final int requestId) {
         final List<SlotPrediction> predictions = this.pendingRequests.computeIfAbsent(requestId, id -> new ArrayList<>());
         // Prevent abuse against clients not sending back acknowledgments
         while (this.pendingRequests.size() > 64) {
-            this.dropRequest(this.pendingRequests.keySet().iterator().next());
+            final int oldest = this.pendingRequests.keySet().iterator().next();
+            this.droppedRequestFloor = Math.min(this.droppedRequestFloor, oldest);
+            this.dropRequest(oldest);
         }
+        return predictions;
+    }
+
+    public boolean awaitsAnswer(final int requestId) {
+        // The client's request IDs only go down (TypedClientNetId::clientInit), so a request at or over a dropped ID may be that one again.
+        return requestId >= this.droppedRequestFloor || this.pendingRequests.containsKey(requestId) || this.uncheckedRequests.contains(requestId);
+    }
+
+    public void predict(final int requestId, final ContainerCache container, final int slot, final ItemCache item) {
+        final List<SlotPrediction> predictions = this.awaitAnswer(requestId);
         for (int i = 0; i < predictions.size(); i++) {
             final SlotPrediction prediction = predictions.get(i);
             if (prediction.container() == container && prediction.slot() == slot) {
@@ -161,7 +176,9 @@ public class CompensatedInventory {
     public void markUnchecked(final int requestId) {
         this.uncheckedRequests.add(requestId);
         while (this.uncheckedRequests.size() > 64) {
-            this.uncheckedRequests.remove(this.uncheckedRequests.iterator().next());
+            final int oldest = this.uncheckedRequests.iterator().next();
+            this.droppedRequestFloor = Math.min(this.droppedRequestFloor, oldest);
+            this.uncheckedRequests.remove(oldest);
         }
     }
 

@@ -48,6 +48,8 @@ import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -62,6 +64,10 @@ public final class ItemTransactionValidator {
     // True if the last transaction is valid but should not reach the server.
     @Getter
     private boolean shouldDropPacket;
+
+    // The requests of the last handled list whose ID waits for an answer.
+    @Getter
+    private final List<ItemStackRequest> refusedRequests = new ArrayList<>();
 
     private long lastFailureDebugTick = Long.MIN_VALUE;
     private Vector3i lastFailureDebugPos;
@@ -575,12 +581,21 @@ public final class ItemTransactionValidator {
 
     public boolean handle(final List<ItemStackRequest> requests) {
         this.failReason = null;
+        this.refusedRequests.clear();
 
         final ItemRequestProcessor processor = new ItemRequestProcessor(player);
+        final Set<Integer> ids = new HashSet<>();
         for (final ItemStackRequest request : requests) {
+            // The client never sends the ID of a request that waits for its answer, and the answer to that ID would apply the predictions of both requests.
+            if (!ids.add(request.getRequestId()) || player.compensatedInventory.awaitsAnswer(request.getRequestId())) {
+                processor.refuse(request);
+                this.refusedRequests.add(request);
+                continue;
+            }
             if (request.getActions().length == 0) {
                 continue;
             }
+            player.compensatedInventory.awaitAnswer(request.getRequestId());
 
             // Failures do not drop the request. We process everything like before,
             // collect every fail reason, and report them all after the loop.

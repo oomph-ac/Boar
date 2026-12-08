@@ -207,6 +207,14 @@ public class PlayerInventoryPackets {
         if (!player.transactionValidator.handle(packet)) {
             reportFailedRequests(player, context, packet.getRequests().size());
         }
+        final List<ItemStackRequest> refused = player.transactionValidator.getRefusedRequests();
+        if (!refused.isEmpty() && !context.mitigationsOff()) {
+            packet.getRequests().removeIf(request -> refused.stream().anyMatch(other -> other == request));
+            context.setModified();
+            if (packet.getRequests().isEmpty()) {
+                context.cancel("refused requests");
+            }
+        }
     }
 
     // The item stack request a PlayerAuthInput can carry (PlayerAuthInputPacket::setFromComponent), which the client makes for a block it breaks with server-side block breaking.
@@ -219,6 +227,14 @@ public class PlayerInventoryPackets {
         player.compensatedInventory.inputRequest = request.getRequestId();
         if (!player.transactionValidator.handle(List.of(request))) {
             reportFailedRequests(player, context, 1);
+        }
+        if (!player.transactionValidator.getRefusedRequests().isEmpty()) {
+            // A cancel of the input must not drop the predictions of the request that has this ID.
+            player.compensatedInventory.inputRequest = null;
+            if (!context.mitigationsOff()) {
+                packet.setItemStackRequest(null);
+                packet.getInputData().remove(PlayerAuthInputData.PERFORM_ITEM_STACK_REQUEST);
+            }
         }
     }
 
@@ -255,8 +271,12 @@ public class PlayerInventoryPackets {
         if (!context.cancelled()) {
             return;
         }
+        final List<ItemStackRequest> refused = player.transactionValidator.getRefusedRequests();
         for (final ItemStackRequest request : packet.getRequests()) {
-            player.compensatedInventory.dropRequest(request.getRequestId());
+            // The ID of a refused request belongs to another request.
+            if (refused.stream().noneMatch(other -> other == request)) {
+                player.compensatedInventory.dropRequest(request.getRequestId());
+            }
         }
     }
 
@@ -602,7 +622,7 @@ public class PlayerInventoryPackets {
             }
             // The client drops what is left of the request's predictions, also those of an accepted request that the response did not name.
             inv.dropRequest(response.getRequestId());
-            if (predictions == null || response.getResult() == ItemStackResponseStatus.OK) {
+            if (predictions == null || predictions.isEmpty() || response.getResult() == ItemStackResponseStatus.OK) {
                 continue;
             }
 
