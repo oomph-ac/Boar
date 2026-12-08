@@ -222,8 +222,7 @@ public class LegacyAuthInputPackets {
         player.inputMode = player.input.inputMode();
 
         if (processInputData) {
-            // The packet of an immobile player keeps the flags that Boar refuses.
-            processInputData(player, claim, immobile ? EnumSet.noneOf(PlayerAuthInputData.class) : packet.getInputData());
+            processInputData(player, claim, packet.getInputData());
             updateVanillaOffset(player);
 
             // Player isn't moving forward but is sprinting and their flag sync, this shouldn't happen unless the player is swimming
@@ -331,7 +330,8 @@ public class LegacyAuthInputPackets {
 
                     // Don't let player send an START_SPRINTING to force server to send back a sprinting attribute or allow the
                     // client to trick the server into letting it get sprinting speed while not moving forward.
-                    if (!canSprint && !player.disableMitigations()) {
+                    // An immobile client still starts a sprint from the keys it holds (SprintTriggerSystem::doIntentTick 104c98224 has no immobile check), while Boar's move vector is zero.
+                    if (!canSprint && !(player.isImmobile() && canStartSprinting(player)) && !player.disableMitigations()) {
                         refused.add(input);
                     }
                 }
