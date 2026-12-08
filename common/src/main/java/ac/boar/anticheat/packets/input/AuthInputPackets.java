@@ -6,6 +6,7 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import ac.boar.anticheat.ack.types.DimensionSwitchAck;
 import ac.boar.anticheat.ack.types.RespawnStateAck;
+import ac.boar.anticheat.check.impl.prediction.Prediction;
 import ac.boar.anticheat.check.impl.reach.Reach;
 import ac.boar.anticheat.check.impl.badpackets.BadPacketA;
 import ac.boar.anticheat.check.impl.timer.Timer;
@@ -20,6 +21,7 @@ import ac.boar.anticheat.prediction.PredictionState;
 import ac.boar.anticheat.prediction.vehicle.VehiclePredictionRunner;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.compensated.world.base.CompensatedWorld;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.teleport.data.TeleportData;
@@ -72,6 +74,7 @@ public class AuthInputPackets extends TeleportHandler {
 
         final Timer timer = (Timer) player.getCheckHolder().get(Timer.class);
         final Reach reach = (Reach) player.getCheckHolder().get(Reach.class);
+        final Prediction prediction = (Prediction) player.getCheckHolder().get(Prediction.class);
         if (timer != null && timer.isInvalid()) {
             if (!player.disableMitigations()) {
                 context.cancel("timer");
@@ -250,7 +253,10 @@ public class AuthInputPackets extends TeleportHandler {
             processImmobile(player);
         } else if (player.insideUnloadedChunk) {
             player.getMovementTrace().log("path: unloaded chunk, no movement expected");
-            processImmobile(player);
+            if (prediction != null) {
+                prediction.onUnloadedChunkInput();
+            }
+            processUnloaded(player);
         } else {
             // The client moves with the change of a packet whose step threw from the input after its answer, and Boar may have missed part of that change.
             if (player.isMovementExempted() || player.sinceLoadingScreen < 2 || player.lostStateInput) {
@@ -267,6 +273,9 @@ public class AuthInputPackets extends TeleportHandler {
                 CollisionRetry.attempt(player, start);
                 BoatTopRetry.attempt(player, start);
                 runner.capturePrediction();
+                if (prediction != null) {
+                    prediction.onPredictedInput(start.position());
+                }
             }
         }
 
@@ -620,6 +629,7 @@ public class AuthInputPackets extends TeleportHandler {
         player.staticSeatTracker.resetSent(player);
         player.sendLatencyStack(new RespawnStateAck(packet.getState()));
         if (packet.getState() == RespawnPacket.State.SERVER_READY) {
+            player.compensatedWorld.markSpawn(CompensatedWorld.SpawnSource.RESPAWN, player.compensatedWorld.getDimension(), packet.getPosition().getX(), packet.getPosition().getZ());
             Boar.debug(player.getSession().name() + ": [movement-debug] queued server teleport source=RespawnPacket runtimeId="
                     + packet.getRuntimeEntityId() + " pos=" + packet.getPosition() + " tick=" + player.tick, Boar.DebugMessage.WARNING);
             player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), true, TeleportData.Source.RESPAWN));

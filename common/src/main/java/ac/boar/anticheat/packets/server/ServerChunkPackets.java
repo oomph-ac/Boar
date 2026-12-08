@@ -39,6 +39,8 @@ public class ServerChunkPackets {
     }
 
     public static void onLevelChunk(final BoarPlayer player, final BoarPacketContext context, final LevelChunkPacket packet) {
+        // Before any return, as the client loads the column whatever part of it Boar reads.
+        player.compensatedWorld.markSent(DimensionUtil.dimensionFromId(packet.getDimension()), packet.getChunkX(), packet.getChunkZ());
         // Servers will have to implement their own custom handlers for chunks if they want to use the sub-chunk cache system.
         if (packet.isCachingEnabled()) {
             return;

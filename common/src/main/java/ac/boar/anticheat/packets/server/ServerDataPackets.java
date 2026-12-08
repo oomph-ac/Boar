@@ -10,12 +10,14 @@ import ac.boar.anticheat.ack.types.SeatOffsetAck;
 import ac.boar.anticheat.ack.types.UpdateAbilitiesAck;
 import ac.boar.anticheat.ack.types.UpdateAttributesAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.compensated.world.base.CompensatedWorld.SpawnSource;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.DimensionUtil;
 import ac.boar.anticheat.util.VanillaOffsetUtil;
 import ac.boar.anticheat.util.math.Vec3;
@@ -36,6 +38,7 @@ import org.cloudburstmc.protocol.bedrock.data.LevelEvent;
 import org.cloudburstmc.protocol.bedrock.packet.LevelEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetPlayerGameTypePacket;
+import org.cloudburstmc.protocol.bedrock.packet.SetSpawnPositionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateAbilitiesPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
@@ -54,11 +57,16 @@ public class ServerDataPackets {
         player.sneakingEyeHeightReduction = VanillaOffsetUtil.sneakingEyeHeightReduction(start.getVanillaVersion());
         player.startGameRain = Math.min(start.getRainLevel(), 1);
         player.rainTarget = player.rainLevel = player.startGameRain;
+        player.clientSideGeneration = start.isClientSideGenerationEnabled();
 
         final Vec3 wirePosition = new Vec3(start.getPlayerPosition());
         final Vec3 playerPosition = wirePosition.down(player.getYOffset());
         player.compensatedWorld.clearChunks();
         player.compensatedWorld.setDimension(DimensionUtil.dimensionFromId(start.getDimensionId()));
+        player.compensatedWorld.markSpawn(SpawnSource.START_GAME_POSITION, player.compensatedWorld.getDimension(), playerPosition.x, playerPosition.z);
+        if (start.getDefaultSpawn() != null) {
+            player.compensatedWorld.markSpawn(SpawnSource.START_GAME_WORLD_SPAWN, player.compensatedWorld.getDimension(), start.getDefaultSpawn().getX(), start.getDefaultSpawn().getZ());
+        }
         player.setPos(playerPosition, false);
         player.prevPosition = playerPosition.clone();
         player.unvalidatedPosition = playerPosition.clone();
@@ -78,6 +86,19 @@ public class ServerDataPackets {
         player.serverBreakBlockValidator = (ServerBreakBlockValidator) player.getCheckHolder().get(ServerBreakBlockValidator.class);
 
         player.sendLatencyStack(new GameTypeAck(start.getPlayerGameType()));
+    }
+
+    // The block of a spawn point and the position the player stood at when it was set (Player::setSpawnBlockRespawnPosition), for the view the client may keep around it.
+    public static void onSetSpawnPosition(final BoarPlayer player, final BoarPacketContext context, final SetSpawnPositionPacket packet) {
+        final Dimension dimension = DimensionUtil.dimensionFromId(packet.getDimensionId());
+        final boolean world = packet.getSpawnType() == SetSpawnPositionPacket.Type.WORLD_SPAWN;
+        if (packet.getBlockPosition() != null) {
+            player.compensatedWorld.markSpawn(world ? SpawnSource.WORLD_SPAWN_BLOCK : SpawnSource.PLAYER_SPAWN_BLOCK, dimension, packet.getBlockPosition().getX(), packet.getBlockPosition().getZ());
+        }
+        final Vector3i position = packet.getSpawnPosition();
+        if (position != null && position.getX() != Integer.MIN_VALUE) {
+            player.compensatedWorld.markSpawn(world ? SpawnSource.WORLD_SPAWN_POSITION : SpawnSource.PLAYER_SPAWN_POSITION, dimension, position.getX(), position.getZ());
+        }
     }
 
     // Weather::levelEvent: the data of a start of rain is the level it goes to, times 65535.

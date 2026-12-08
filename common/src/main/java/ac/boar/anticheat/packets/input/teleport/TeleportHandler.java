@@ -56,6 +56,16 @@ public class TeleportHandler {
         player.clearMovementForImmobileInput();
     }
 
+    // The client does not move the player in a column it lacks (InitialTickFilterSystem::validChunkFilterTickEntity 0x104a540bc).
+    // With mitigations off Boar takes the claimed position, as on every other input, so a claim that leaves the column is predicted from where it is.
+    protected void processUnloaded(BoarPlayer player) {
+        player.clearMovementForImmobileInput();
+        if (player.disableMitigations()) {
+            player.setPos(player.unvalidatedPosition.clone());
+            player.nativeOriginY = player.unvalidatedNativeOriginY;
+        }
+    }
+
     protected void processExempted(BoarPlayer player) {
         player.setPos(player.unvalidatedPosition);
         player.nativeOriginY = player.unvalidatedNativeOriginY;

@@ -26,6 +26,7 @@ import org.cloudburstmc.math.vector.Vector3i;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -39,6 +40,11 @@ public class CompensatedWorld {
     private static final int INITIAL_CHUNK_CLEANUP_DELAY_TICKS = 300;
     // How long, in player ticks after Boar first gets a chunk, a player is held for a sub-chunk the server has not sent yet.
     private static final int MAX_SUB_CHUNK_WAIT_TICKS = 200;
+    // How many chunks past its view the client may still hold a column: Player::moveView (0x109444c84) widens the client's own view by 0x70 blocks under a flag
+    // (Player+0xa4a) that Boar does not track.
+    private static final int CLIENT_VIEW_MARGIN_CHUNKS = 7;
+    // The radius of the client's view around a spawn point, 0x70 blocks (Player::moveSpawnView 0x109444e5c).
+    private static final int SPAWN_VIEW_CHUNKS = 7;
 
     private final BoarPlayer player;
     private final Long2ObjectMap<BoarChunk> chunks = new Long2ObjectOpenHashMap<>();
@@ -47,6 +53,22 @@ public class CompensatedWorld {
     private final Long2ObjectMap<Map<PendingBlockUpdateKey, Integer>> pendingBlockUpdates = new Long2ObjectOpenHashMap<>();
 
     private Dimension dimension;
+    // The chunk columns the server sent in each dimension, recorded as it sends them and dropped once they are far from the player.
+    @Getter(AccessLevel.NONE)
+    private final Map<Dimension, LongSet> sentColumns = new HashMap<>();
+    // The spawn points the client may keep a view around, by where they come from. The client moves one view around its spawn (Player::moveSpawnView), and Boar has not
+    // traced which of these it follows, so it keeps the columns around each.
+    @Getter(AccessLevel.NONE)
+    private final Map<SpawnSource, SpawnView> spawnViews = new EnumMap<>(SpawnSource.class);
+
+    // Where a spawn point comes from: the StartGame's player position and world spawn, the block and the player position of a SetSpawnPosition of each type, and the
+    // position of a respawn.
+    public enum SpawnSource {
+        START_GAME_POSITION, START_GAME_WORLD_SPAWN, PLAYER_SPAWN_BLOCK, PLAYER_SPAWN_POSITION, WORLD_SPAWN_BLOCK, WORLD_SPAWN_POSITION, RESPAWN
+    }
+
+    private record SpawnView(Dimension dimension, int chunkX, int chunkZ) {
+    }
 
     private final Long2ObjectMap<EntityCache> entities = new Long2ObjectOpenHashMap<>();
     // Entities the server has spawned but the client has not acknowledged yet. An AddEntityAck
@@ -203,6 +225,16 @@ public class CompensatedWorld {
             this.pendingBlockUpdates.remove(key);
             return true;
         });
+
+        // The client drops a column once it leaves its view (Player::moveView, ChunkViewSource::move), so the player does not move there until the server sends it
+        // again. A column Boar dropped stays sent only within the margin the client may keep.
+        final LongSet sent = this.sentColumns.get(this.dimension);
+        if (sent != null && this.player != null) {
+            final int playerChunkX = GenericMath.floor(this.player.position.x) >> 4;
+            final int playerChunkZ = GenericMath.floor(this.player.position.z) >> 4;
+            sent.removeIf(key -> !isChunkInView(this.viewDistance + CLIENT_VIEW_MARGIN_CHUNKS, (int) key, (int) (key >> 32), playerChunkX, playerChunkZ)
+                    && !this.isInSpawnView((int) key, (int) (key >> 32)));
+        }
     }
 
     public boolean isOutOfRadius(int blockX, int blockZ) {
@@ -306,6 +338,31 @@ public class CompensatedWorld {
         this.exemptedChunks.clear();
         this.pendingBlockUpdates.clear();
         this.lastChunkClean = Long.MIN_VALUE;
+    }
+
+    // Records a spawn point the server sent from this source, replacing the last one from it.
+    public void markSpawn(final SpawnSource source, final Dimension dimension, final float x, final float z) {
+        this.spawnViews.put(source, new SpawnView(dimension, GenericMath.floor(x) >> 4, GenericMath.floor(z) >> 4));
+    }
+
+    private boolean isInSpawnView(final int chunkX, final int chunkZ) {
+        for (final SpawnView spawn : this.spawnViews.values()) {
+            if (spawn.dimension().equals(this.dimension) && isChunkInView(SPAWN_VIEW_CHUNKS, chunkX, chunkZ, spawn.chunkX(), spawn.chunkZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void markSent(final Dimension dimension, final int chunkX, final int chunkZ) {
+        this.sentColumns.computeIfAbsent(dimension, ignored -> new LongOpenHashSet()).add(MathUtil.chunkPositionToLong(chunkX, chunkZ));
+    }
+
+    // Whether the server sent the column of this position in the current dimension. The client finds its column by the floored position
+    // (InitialTickFilterSystem::validChunkFilterTickEntity 0x104a540bc, frintm before BlockSource::hasChunksAt).
+    public boolean wasSentAt(final float x, final float z) {
+        final LongSet sent = this.sentColumns.get(this.dimension);
+        return sent != null && sent.contains(MathUtil.chunkPositionToLong(GenericMath.floor(x) >> 4, GenericMath.floor(z) >> 4));
     }
 
     public boolean isChunkLoaded(int blockX, int blockZ) {

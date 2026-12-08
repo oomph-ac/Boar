@@ -81,6 +81,8 @@ public class PlayerData {
     // When an answer last made an input exempt.
     public long lostStateExemptionMs = Long.MIN_VALUE / 2;
     public boolean insideUnloadedChunk;
+    // The StartGame lets the client build chunk columns the server never sent.
+    public boolean clientSideGeneration;
 
     public boolean dead;
 

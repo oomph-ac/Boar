@@ -16,6 +16,8 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 public class Prediction extends BaseCheck implements OffsetHandlerCheck {
 
     private static final float DRIFT_CONTACT_EPSILON = 1.0E-4F;
+    private static final float UNLOADED_CLAIM_MARGIN = 1.0F;
+    private static final float FROZEN_TOLERANCE = 1.0E-3F;
 
     private final Check correction;
 
@@ -69,7 +71,46 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
                 + " serverCollision=(h=" + player.horizontalCollision + ",v=" + player.verticalCollision + ")"
                 + " claimedCollision=(h=" + claimedHorizontal + ",v=" + claimedVertical + ")";
         player.getTeleportUtil().correct();
+        this.flag(posDiff, failureInfo);
+    }
 
+    // With mitigations off, flag a predicted input whose predicted or claimed chunk is not loaded when the claim is more than a block past the prediction.
+    public void onPredictedInput(final Vec3 start) {
+        if (player.tick < 10 || !player.disableMitigations()
+                || player.compensatedWorld.isLoadedForPlayerAt(player.position.x, player.position.y, player.position.z)
+                && player.compensatedWorld.isChunkLoadedAt(player.unvalidatedPosition.x, player.unvalidatedPosition.z)
+                || !this.canCheckUnloadedChunks()) {
+            return;
+        }
+        final float claimed = start.distanceTo(player.unvalidatedPosition);
+        final float predicted = start.distanceTo(player.position);
+        if (claimed > predicted + UNLOADED_CLAIM_MARGIN) {
+            this.flag(claimed, "claim into an unloaded chunk tick=" + player.tick + " claimedMove=" + claimed + " predictedMove=" + predicted
+                    + " start=" + start + " actualPos=" + player.unvalidatedPosition);
+        }
+    }
+
+    // With mitigations off, flag a move from a claim in a column the server never sent: the client does not move the player there (InitialTickFilterSystem::validChunkFilterTickEntity 0x104a540bc).
+    public void onUnloadedChunkInput() {
+        final Vec3 from = player.prevUnvalidatedPosition;
+        if (player.tick < 10 || !player.disableMitigations() || player.clientSideGeneration || player.compensatedWorld.wasSentAt(from.x, from.z) || !this.canCheckUnloadedChunks()) {
+            return;
+        }
+        final float moved = from.distanceTo(player.unvalidatedPosition);
+        if (moved > FROZEN_TOLERANCE) {
+            this.flag(moved, "moved in a chunk the server never sent tick=" + player.tick + " from=" + from + " actualPos=" + player.unvalidatedPosition);
+        }
+    }
+
+    private boolean canCheckUnloadedChunks() {
+        return player.disableMitigations()
+                && player.vehicleData == null
+                && !player.dead
+                && !player.getTeleportUtil().correctedWithin(1)
+                && this.canFlagOutsideChunks();
+    }
+
+    private void flag(final float posDiff, final String failureInfo) {
         final String consoleTrace;
         if (Boar.getConfig().debugMode() && Boar.getInstance().getPlatform().developerDebug()) {
             consoleTrace = player.getMovementTrace().dump(failureInfo);
@@ -168,13 +209,17 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
 
     private boolean canFlagMovement() {
         return !player.insideUnloadedChunk
-                && !player.getTeleportUtil().isTeleporting()
+                && this.canFlagOutsideChunks()
+                && player.compensatedWorld.isChunkLoadedAt(player.position.x, player.position.z)
+                && player.compensatedWorld.isChunkLoadedAt(player.unvalidatedPosition.x, player.unvalidatedPosition.z);
+    }
+
+    private boolean canFlagOutsideChunks() {
+        return !player.getTeleportUtil().isTeleporting()
                 && !player.getTeleportUtil().hasPendingCorrection()
                 && !player.getTeleportUtil().isCorrectionCooldown()
                 && !player.isMovementExempted()
                 && !player.inLoadingScreen
-                && player.sinceLoadingScreen > 5
-                && player.compensatedWorld.isChunkLoadedAt(player.position.x, player.position.z)
-                && player.compensatedWorld.isChunkLoadedAt(player.unvalidatedPosition.x, player.unvalidatedPosition.z);
+                && player.sinceLoadingScreen > 5;
     }
 }
