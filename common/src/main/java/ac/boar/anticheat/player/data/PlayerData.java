@@ -12,6 +12,8 @@ import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
+import ac.boar.anticheat.entity.EntityContext;
+import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.tracker.FlagTracker;
 import ac.boar.anticheat.prediction.engine.data.Vector;
@@ -58,6 +60,9 @@ public class PlayerData {
 
     // Mappings related
     public final BlockMappingInfo mappingInfo;
+
+    public final EntityRegistry entityRegistry = new EntityRegistry();
+    public final EntityContext entityContext = this.entityRegistry.createEntity();
 
     @Getter
     @Setter
