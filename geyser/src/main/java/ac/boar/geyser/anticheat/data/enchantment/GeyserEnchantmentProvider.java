@@ -19,6 +19,7 @@ public class GeyserEnchantmentProvider implements EnchantmentProvider {
             case RIPTIDE -> Enchantment.RIPTIDE;
             case SOUL_SPEED -> Enchantment.SOUL_SPEED;
             case SWIFT_SNEAK -> Enchantment.SWIFT_SNEAK;
+            case BINDING_CURSE -> Enchantment.BINDING_CURSE;
             default -> null;
         };
     }

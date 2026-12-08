@@ -2,6 +2,7 @@ package ac.boar.anticheat.validator.inventory;
 
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.compensated.CompensatedInventory;
+import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.InteractionResult;
 import ac.boar.anticheat.data.block.BoarBlockState;
@@ -29,6 +30,7 @@ import ac.boar.mappings.item.Items;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.math.vector.Vector3i;
+import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.protocol.bedrock.codec.v1001.Bedrock_v1001;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
@@ -560,27 +562,10 @@ public final class ItemTransactionValidator {
 
                         this.handleUseClick(SD1, item.item());
 
+                        // Container 6 is the armor.
                         List<LegacySetItemSlotData> legacySlots = packet.getLegacySlots();
-                        if (packet.getActions().size() == 1 && !legacySlots.isEmpty()) {
-                            if (packet.getHotbarSlot() != inventory.heldItemSlot) {
-                                break;
-                            }
-
-                            LegacySetItemSlotData slotData = legacySlots.get(0);
-                            if (slotData.getSlots().length == 0) {
-                                break;
-                            }
-
-                            int actualSlot = slotData.getSlots()[0];
-                            if (actualSlot < 0 || actualSlot >= inventory.armorContainer.getContainerSize()) {
-                                break;
-                            }
-
-                            if (slotData.getContainerId() == 6) {
-                                ItemData oldHotbar = inventory.inventoryContainer.getHeldItemData();
-                                inventory.inventoryContainer.set(packet.getHotbarSlot(), inventory.armorContainer.getBacking(actualSlot));
-                                inventory.armorContainer.set(actualSlot, oldHotbar);
-                            }
+                        if (packet.getActions().size() == 1 && !legacySlots.isEmpty() && legacySlots.get(0).getContainerId() == 6) {
+                            this.wear(SD1);
                         }
                     }
                 }
@@ -697,6 +682,87 @@ public final class ItemTransactionValidator {
         }
 
         return null;
+    }
+
+    // HumanoidArmorItem::use and the minecraft:wearable use (0x109696764): a piece with Curse of Binding stays on outside creative, and an item locked in its slot does not move.
+    private void wear(final ItemData held) {
+        final CompensatedInventory inventory = player.compensatedInventory;
+        final int armorSlot = armorSlotOf(held);
+        if (armorSlot < 0) {
+            return;
+        }
+        final ItemData worn = inventory.armorContainer.get(armorSlot).getData();
+        final boolean creative = player.gameType == GameType.CREATIVE;
+        if (lockedInSlot(held) || !isEmpty(worn) && (lockedInSlot(worn) || !creative && CompensatedInventory.getEnchantments(worn).containsKey(Enchantment.BINDING_CURSE))) {
+            return;
+        }
+        // The minecraft:wearable use puts one item into an empty slot and takes it from the hand only outside creative, and swaps with a worn piece only a stack of 1.
+        if (componentsIfWearable(held) != null) {
+            if (isEmpty(worn)) {
+                inventory.armorContainer.set(armorSlot, held.toBuilder().count(1).build());
+                if (!creative) {
+                    inventory.inventoryContainer.set(inventory.heldItemSlot, held.getCount() > 1 ? held.toBuilder().count(held.getCount() - 1).build() : ItemData.AIR);
+                }
+                return;
+            }
+            if (held.getCount() > 1) {
+                return;
+            }
+        }
+        // HumanoidArmorItem::use swaps the whole stack.
+        inventory.inventoryContainer.set(inventory.heldItemSlot, inventory.armorContainer.getBacking(armorSlot));
+        inventory.armorContainer.set(armorSlot, held);
+    }
+
+    // ItemStackBase::getArmorSlot, whatever slot the transaction names: the slot of a minecraft:wearable component, else the kind a vanilla armor name ends in, or -1 for an item not worn by a click, as heads and pumpkins are not.
+    private static int armorSlotOf(final ItemData item) {
+        if (isEmpty(item) || item.getDefinition() == null || item.getDefinition().getIdentifier() == null) {
+            return -1;
+        }
+        final ItemDefinition definition = item.getDefinition();
+        final NbtMap components = componentsIfWearable(item);
+        if (components != null) {
+            if (components.containsKey("minecraft:block_placer") || !(((NbtMap) components.get("minecraft:wearable")).get("slot") instanceof String slot)) {
+                return -1;
+            }
+            return switch (slot) {
+                case "slot.armor.head" -> 0;
+                case "slot.armor.chest" -> 1;
+                case "slot.armor.legs" -> 2;
+                case "slot.armor.feet" -> 3;
+                case "slot.armor.body" -> 4;
+                default -> -1;
+            };
+        }
+        if (!definition.getIdentifier().startsWith("minecraft:")) {
+            return -1;
+        }
+        final String name = definition.getIdentifier().substring("minecraft:".length());
+        if (name.endsWith("_helmet")) {
+            return 0;
+        }
+        if (name.endsWith("_chestplate") || name.equals("elytra")) {
+            return 1;
+        }
+        if (name.endsWith("_leggings")) {
+            return 2;
+        }
+        if (name.endsWith("_boots")) {
+            return 3;
+        }
+        return -1;
+    }
+
+    // The components of an item with a minecraft:wearable component, or null.
+    private static NbtMap componentsIfWearable(final ItemData item) {
+        final ItemDefinition definition = item.getDefinition();
+        return definition != null && definition.isComponentBased() && definition.getComponentData() != null && definition.getComponentData().get("components") instanceof NbtMap components
+                && components.get("minecraft:wearable") instanceof NbtMap ? components : null;
+    }
+
+    // The minecraft:item_lock of lock_in_slot.
+    private static boolean lockedInSlot(final ItemData item) {
+        return item.getTag() != null && item.getTag().get("minecraft:item_lock") instanceof Number mode && mode.intValue() == 1;
     }
 
     private void handleUseClick(final ItemData usedItem, final Item item) {
