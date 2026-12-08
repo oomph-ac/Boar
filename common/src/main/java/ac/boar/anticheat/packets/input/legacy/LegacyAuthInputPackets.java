@@ -228,7 +228,8 @@ public class LegacyAuthInputPackets {
             // Player isn't moving forward but is sprinting and their flag sync, this shouldn't happen unless the player is swimming
             // The client keeps the swim and the sprint flag while the input vector's length is at least 0.7071 long, in any direction
             // as-per SwimTriggerSystem::doTick
-            if (player.input.moveVector().z <= 0 && player.actorDataFlag.has(EntityFlag.SPRINTING) && !player.actorDataFlag.has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
+            final boolean forward = player.isImmobile() ? keepsSprint(sprintVector(player)) : player.input.moveVector().z > 0;
+            if (!forward && player.actorDataFlag.has(EntityFlag.SPRINTING) && !player.actorDataFlag.has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
                 // As in the client's own stop (SprintTriggerSystem::setSprinting 104c78de8), the sprint speed goes with the flag.
                 player.setSprinting(false);
                 if (!player.disableMitigations()) { // tell the server that the player "wants" to stop sprinting.
@@ -272,6 +273,20 @@ public class LegacyAuthInputPackets {
         player.vanillaOffset.vanillaOffsetY += (targetOffsetY - player.vanillaOffset.vanillaOffsetY) * 0.5F;
     }
 
+    // The vector the client's sprint test reads. An immobile client still holds its keys, and that test reads them (SetMoveSystem::setPlayerInputRequest 104c53040 and
+    // SprintTriggerSystem::doIntentTick 104c98224 have no immobile check), while Boar's move vector of an immobile player is zero.
+    private static Vec3 sprintVector(final BoarPlayer player) {
+        if (player.doingInventoryAction) {
+            return Vec3.ZERO.clone();
+        }
+        return player.isImmobile() ? InputUtil.heldMoveVector(player.input.rawMoveVector()) : player.input.moveVector();
+    }
+
+    // SprintTriggerSystem::doIntentTick keeps a sprint while the vector is at least 0.7071 long, forward, and at most 0.7071 to the side.
+    private static boolean keepsSprint(final Vec3 vector) {
+        return vector.horizontalLength() >= 0.70710677F && vector.z > 0 && Math.abs(vector.x) <= 0.70710677F;
+    }
+
     // SprintTriggerSystem: no sprint start with 6 food or less without MayFly (doSetRequestTick), or while the used item slows the player (doIntentTick).
     private static boolean canStartSprinting(final BoarPlayer player) {
         return (player.hunger > 6 || player.abilities.abilities.contains(Ability.MAY_FLY))
@@ -310,6 +325,7 @@ public class LegacyAuthInputPackets {
         }
 
         final Vec3 moveVector = player.input.moveVector();
+        final Vec3 sprintVector = sprintVector(player);
         for (final PlayerAuthInputData input : player.input.inputData()) {
             switch (input) {
                 case START_GLIDING -> {
@@ -324,15 +340,15 @@ public class LegacyAuthInputPackets {
                 case STOP_GLIDING -> player.actorDataFlag.set(EntityFlag.GLIDING, false);
 
                 case START_SPRINTING -> {
-                    final boolean canSprint = moveVector.getZ() > 0 && canStartSprinting(player);
+                    // An immobile player gets the client's start test, at least 0.7071 forward.
+                    final boolean canSprint = (player.isImmobile() ? sprintVector.getZ() >= 0.70710677F : moveVector.getZ() > 0) && canStartSprinting(player);
                     player.setSprinting(canSprint);
                     player.clientSprintIntent = true;
                     player.serverClearedSprint = false;
 
                     // Don't let player send an START_SPRINTING to force server to send back a sprinting attribute or allow the
                     // client to trick the server into letting it get sprinting speed while not moving forward.
-                    // An immobile client still starts a sprint from the keys it holds (SprintTriggerSystem::doIntentTick 104c98224 has no immobile check), while Boar's move vector is zero.
-                    if (!canSprint && !(player.isImmobile() && canStartSprinting(player)) && !player.disableMitigations()) {
+                    if (!canSprint && !player.disableMitigations()) {
                         refused.add(input);
                     }
                 }
@@ -419,7 +435,7 @@ public class LegacyAuthInputPackets {
                 player.serverClearedSprint = false;
             } else if (player.tick >= player.serverClearedSprintTick + 2
                     && player.input.has(PlayerAuthInputData.SPRINT_DOWN)
-                    && moveVector.getZ() >= 0.7071F
+                    && sprintVector.getZ() >= 0.7071F
                     && canStartSprinting(player)
                     && !isClientItemSlowed(player, claim, refused)) {
                 player.setSprinting(true);
