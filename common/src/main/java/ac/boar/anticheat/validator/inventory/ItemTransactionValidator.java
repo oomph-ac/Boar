@@ -217,7 +217,9 @@ public final class ItemTransactionValidator {
                 boolean isValidPos = MathUtil.isValid(position);
                 // ItemUseInventoryTransaction::handle checks no reach for a click on the air or a spear jab, which name no block. GameMode::baseUseItemAsAttack sends the jab as action 3 at 0, 0, 0.
                 final boolean jab = packet.getActionType() == 3 && Vector3i.ZERO.equals(packet.getBlockPosition());
-                if (!isValidPos || packet.getActionType() != 1 && !jab && distance > 12 * 12) {
+                // The server allows getMaxPickRange (0x109833830, 12 in creative, 6.7 otherwise) plus 0.5. Outside creative Boar still allows 12.
+                final float reach = player.actorGameType.gameType == GameType.CREATIVE ? 12.5F : 12;
+                if (!isValidPos || packet.getActionType() != 1 && !jab && distance > reach * reach) {
                     if (isValidPos) {
                         BlockUtil.restoreCorrectBlock(player, BlockUtil.getBlockPosition(position, packet.getBlockFace()));
                         BlockUtil.restoreCorrectBlock(player, position);
