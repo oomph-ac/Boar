@@ -417,6 +417,7 @@ public final class ItemTransactionValidator {
                             return true;
                         }
 
+                        // BucketItem::_useOn (0x109846180) ends the click with the bucket's own step. Geyser takes the powder snow bucket as a block item too, which must not place a second time.
                         if (item.is(Items.WATER_BUCKET)) {
                             // Water placed in the Nether should be gone right away/never placed down
                             if (!Dimension.THE_NETHER.equals(player.compensatedWorld.getDimension())) {
@@ -430,14 +431,17 @@ public final class ItemTransactionValidator {
                             }
 
                             this.emptyHeldBucket(inventory);
+                            return true;
                         } else if (item.is(Items.LAVA_BUCKET)) {
                             player.compensatedWorld.updateBlock(newBlockPos, 0, player.mappingInfo.lavaDefinition().getRuntimeId());
 
                             this.emptyHeldBucket(inventory);
+                            return true;
                         } else if (item.is(Items.POWDER_SNOW_BUCKET)) {
                             player.compensatedWorld.updateBlock(newBlockPos, 0, player.mappingInfo.powderSnowDefinition().getRuntimeId());
 
                             this.emptyHeldBucket(inventory);
+                            return true;
                         } else if (item.is(Items.BUCKET)) {
                             final BoarBlockState secondLayer = player.compensatedWorld.getBlockState(position, 1);
                             Reference<Item> itemRef = null;
@@ -461,6 +465,7 @@ public final class ItemTransactionValidator {
                             if (player.actorGameType.gameType != GameType.CREATIVE) {
                                 fillHeldBucket(inventory, heldItem, BoarItemStack.of(player.getSession(), itemRef, 1).toItemData(player.getSession()));
                             }
+                            return true;
                         }
 
                         // When Boar does not know the held item, it places the block of the item the client names only if that block moves a player as stone does.
