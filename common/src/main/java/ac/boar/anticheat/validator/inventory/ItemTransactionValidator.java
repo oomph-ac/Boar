@@ -62,9 +62,6 @@ public final class ItemTransactionValidator {
     @Getter
     private final List<ItemStackRequest> refusedRequests = new ArrayList<>();
 
-    private long lastFailureDebugTick = Long.MIN_VALUE;
-    private Vector3i lastFailureDebugPos;
-
     private boolean fail(final String reason) {
         this.failReason = reason;
         return false;
@@ -211,8 +208,8 @@ public final class ItemTransactionValidator {
                 final float reach = player.actorGameType.gameType == GameType.CREATIVE ? 12.5F : 12;
                 if (!isValidPos || packet.getActionType() != 1 && !jab && distance > reach * reach) {
                     if (isValidPos) {
-                        BlockUtil.restoreCorrectBlock(player, BlockUtil.getBlockPosition(position, packet.getBlockFace()));
-                        BlockUtil.restoreCorrectBlock(player, position);
+                        player.ghostBlocks.restoreCorrectBlock(BlockUtil.getBlockPosition(position, packet.getBlockFace()));
+                        player.ghostBlocks.restoreCorrectBlock(position);
                         placementDebug("denied clicked=" + position + " face=" + packet.getBlockFace() + " reason=too far from " + playerPosition + ", resynced");
                     }
                     return fail("ITEM_USE: invalid block position " + position + ", distanceSq=" + distance + ", pos=" + playerPosition);
@@ -279,28 +276,14 @@ public final class ItemTransactionValidator {
         return true;
     }
 
-    // Boar's rules for ghost blocks run after BlockPlace decides and before Boar's world and inventory follow the click, which they do only when the click goes on.
+    // BlockPlace decides what the click does, GhostBlocks whether it goes to the server, and only then do Boar's world and inventory follow it.
     private boolean handleBlockClick(final InventoryTransactionPacket packet, final BlockPlace.Result result) {
-        final Vector3i position = result.clicked();
         switch (result.outcome()) {
             case NOTHING -> {
                 return true;
             }
             case REFUSED -> {
                 return fail(result.failReason());
-            }
-            case PREDICTED_FAILURE -> {
-                // Prevent mega block desync. Boar's own held item decides, as the block definition in the click is the client's word and the server places the block anyway.
-                final ItemData held = player.compensatedInventory.inventoryContainer.getHeldItemData();
-                final boolean holdsBlock = UnknownItem.is(held) || !isEmpty(held) && BoarItemStack.of(player.getSession(), held).item().isBlock();
-                this.shouldDropPacket = holdsBlock;
-
-                if (this.lastFailureDebugTick != player.tick || !position.equals(this.lastFailureDebugPos)) {
-                    this.lastFailureDebugTick = player.tick;
-                    this.lastFailureDebugPos = position;
-                    placementDebug("skipped clicked=" + position + " face=" + packet.getBlockFace() + " reason=client predicted failure dropped=" + holdsBlock);
-                }
-                return true;
             }
             case INTERACTED -> {
                 this.applyWrites(result);
@@ -311,34 +294,13 @@ public final class ItemTransactionValidator {
             }
         }
 
-        final Vector3i newBlockPos = result.neighbor();
-        if (result.clickedBlock().isAir() && !player.blockPlacements.isUnansweredPlacement(position)) {
-            // The player can "click" against AIR during SIMULATION_TICK placements, as MCBE's block chaining does not care if the block is air or not.
-            BlockUtil.restoreCorrectBlock(player, newBlockPos);
-            BlockUtil.restoreCorrectBlock(player, position);
-
-            // At high ping the server can briefly turn a block the client stands on back into air (optimistic block updates for surrounding blocks)
-            // Just keep the click from reaching the server for now
+        if (player.ghostBlocks.dropsClick(result, packet)) {
             this.shouldDropPacket = true;
-            placementDebug("denied clicked=" + position + " face=" + result.face() + " reason=clicked block is air, resynced");
-            if (Boar.getInstance().getPlatform().developerDebug()) {
-                sendPopup("§cPLACE_AIR (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
-            }
             return true;
         }
-
-        if (player.blockPlacements.exceedsGhostBlockChain(position)) {
-            BlockUtil.restoreCorrectBlock(player, newBlockPos);
-            BlockUtil.restoreCorrectBlock(player, position);
-            this.shouldDropPacket = true;
-            placementDebug("denied clicked=" + position + " face=" + result.face() + " reason=clicked block is a refused ghost block");
-            if (Boar.getInstance().getPlatform().developerDebug()) {
-                sendPopup("§cGHOST_BLOCK (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
-            }
-            return true;
+        if (result.outcome() == BlockPlace.Outcome.USED_ITEM) {
+            this.applyItemUse(packet, result);
         }
-
-        this.applyItemUse(packet, result);
         return true;
     }
 
@@ -375,14 +337,14 @@ public final class ItemTransactionValidator {
             }
         } else if (placement.refusal() != null) {
             placementDebug("denied placePos=" + placePos + " reason=" + placement.refusal());
-            BlockUtil.restoreCorrectBlock(player, placePos);
+            player.ghostBlocks.restoreCorrectBlock(placePos);
             return;
         } else {
             placementDebug("attempt clicked=" + result.clicked() + " face=" + result.face() + " placePos=" + placePos
                     + " replacesClicked=" + placement.replacesClicked() + " mergesSlab=" + placement.mergesSlab() + " item=" + describe(heldItem.getData())
                     + " prediction=" + result.prediction() + " playerBox=" + player.aabbShape.boundingBox);
 
-            player.blockPlacements.onClientPlace(placePos, result.clicked(), Direction.fromInt(result.face()), placement.replacedRuntimeId());
+            player.ghostBlocks.onClientPlace(placePos, result.clicked(), Direction.fromInt(result.face()), placement.replacedRuntimeId());
             player.compensatedWorld.updateBlock(placePos, 0, placement.placedRuntimeId());
             placementDebug("placed placePos=" + placePos + " runtimeId=" + placement.placedRuntimeId());
         }

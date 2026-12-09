@@ -68,7 +68,7 @@ public class ServerBreakBlockValidator extends BaseCheck {
             final Vector3i blockPosition = action.getBlockPosition();
 
             if (blockPosition.distance(player.stateVector.position.toVector3i()) > 12) {
-                BlockUtil.restoreCorrectBlock(player, blockPosition);
+                player.ghostBlocks.restoreCorrectBlock(blockPosition);
                 continue;
             }
 
@@ -92,7 +92,7 @@ public class ServerBreakBlockValidator extends BaseCheck {
                     }
 
                     if (!Objects.equals(blockPosition, this.breakingData.getPosition())) {
-                        BlockUtil.restoreCorrectBlock(player, this.breakingData.getPosition());
+                        player.ghostBlocks.restoreCorrectBlock(this.breakingData.getPosition());
 
                         this.breakingData = new BreakingData(START_BREAK, action.getBlockPosition(), face);
 //                        System.out.println("Bedrock moment start break: " + this.breakingData);

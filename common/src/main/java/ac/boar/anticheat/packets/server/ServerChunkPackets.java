@@ -182,18 +182,18 @@ public class ServerChunkPackets {
             player.sendLatencyStack();
         } */
 
-        player.blockPlacements.onServerUpdateSent(packet.getBlockPosition(), packet.getDataLayer(), packet.getDefinition().getRuntimeId());
+        player.ghostBlocks.onServerUpdateSent(packet.getBlockPosition(), packet.getDataLayer(), packet.getDefinition().getRuntimeId());
         player.queueAcknowledgment(new BlockUpdateAck(packet.getBlockPosition(), packet.getDataLayer(), packet.getDefinition().getRuntimeId()));
     }
 
     public static void onSubChunkBlocks(final BoarPlayer player, final BoarPacketContext context, final UpdateSubChunkBlocksPacket packet) {
         // TODO: Figure out the difference between standard block entries and extra block entries and re-evaluate if this current handling is correct.
         for (BlockChangeEntry entry : packet.getStandardBlocks()) {
-            player.blockPlacements.onServerUpdateSent(entry.getPosition(), 0, entry.getDefinition().getRuntimeId());
+            player.ghostBlocks.onServerUpdateSent(entry.getPosition(), 0, entry.getDefinition().getRuntimeId());
             player.queueAcknowledgment(new BlockUpdateAck(entry.getPosition(), 0, entry.getDefinition().getRuntimeId()));
         }
         for (BlockChangeEntry entry : packet.getExtraBlocks()) {
-            player.blockPlacements.onServerUpdateSent(entry.getPosition(), 1, entry.getDefinition().getRuntimeId());
+            player.ghostBlocks.onServerUpdateSent(entry.getPosition(), 1, entry.getDefinition().getRuntimeId());
             player.queueAcknowledgment(new BlockUpdateAck(entry.getPosition(), 1, entry.getDefinition().getRuntimeId()));
         }
     }
@@ -260,10 +260,10 @@ public class ServerChunkPackets {
             final int oldId = player.compensatedWorld.getRawBlockAt(pos.getX(), pos.getY(), pos.getZ(), ack.layer());
             Boar.debug(player.getSession().name() + ": [placement-debug] tick=" + player.tick + " server block update pos=" + pos
                     + " layer=" + ack.layer() + " runtimeId " + oldId + " -> " + ack.runtimeId()
-                    + " wasOurPlacement=" + player.blockPlacements.isUnansweredPlacement(pos), Boar.DebugMessage.INFO);
+                    + " wasOurPlacement=" + player.ghostBlocks.isUnansweredPlacement(pos), Boar.DebugMessage.INFO);
         }
 
-        player.blockPlacements.onServerUpdateReceived(ack.position(), ack.layer());
+        player.ghostBlocks.onServerUpdateReceived(ack.position(), ack.layer());
         player.compensatedWorld.updateBlock(ack.position(), ack.layer(), ack.runtimeId());
     }
 

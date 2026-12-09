@@ -781,7 +781,7 @@ public class AuthInputPackets extends TeleportHandler {
         // The weather of the client's new dimension starts from the rain of the StartGame.
         player.rainTarget = Math.max(player.rainTarget, player.startGameRain);
         player.rainLevel = Math.max(player.rainLevel, player.startGameRain);
-        player.blockPlacements.clearPlacements();
+        player.ghostBlocks.clearPlacements();
         player.actorDataFlag.clear();
         player.abilities.flying(false);
     }

@@ -13,6 +13,6 @@ public record BlockUpdateAck(Vector3i position, int layer, int runtimeId) implem
 
     @Override
     public void discard(BoarPlayer player) {
-        player.blockPlacements.onServerUpdateDropped(this.position());
+        player.ghostBlocks.onServerUpdateDropped(this.position());
     }
 }

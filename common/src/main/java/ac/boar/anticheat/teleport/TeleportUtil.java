@@ -9,7 +9,6 @@ import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.teleport.data.TeleportData;
-import ac.boar.anticheat.util.block.BlockUtil;
 import ac.boar.anticheat.util.geyser.BoarChunk;
 import ac.boar.anticheat.util.math.Vec3;
 import lombok.Getter;
@@ -344,7 +343,7 @@ public class TeleportUtil {
         for (int x = minX; x <= maxX; x++) {
             for (int y = (int) Math.floor(pos.y - 0.05F); y <= (int) Math.ceil(pos.y + 0.05F); y++) {
                 for (int z = minZ; z <= maxZ; z++) {
-                    BlockUtil.syncBlock(player, Vector3i.from(x, y, z));
+                    player.ghostBlocks.syncBlock(Vector3i.from(x, y, z));
                 }
             }
         }

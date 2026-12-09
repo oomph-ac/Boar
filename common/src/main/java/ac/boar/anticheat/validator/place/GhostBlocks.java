@@ -1,8 +1,18 @@
-package ac.boar.anticheat.compensated.world;
+package ac.boar.anticheat.validator.place;
 
 import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.data.block.BoarBlockState;
+import ac.boar.anticheat.data.inventory.BoarItemStack;
+import ac.boar.anticheat.data.inventory.UnknownItem;
+import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Direction;
+import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import org.cloudburstmc.math.vector.Vector3i;
+import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
+import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
+import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
+import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockPacket;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
@@ -10,21 +20,115 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-// Tracks the player's block placements against the block updates the server sends:
+// Boar's own rules for ghost blocks, the blocks the client shows that the server never placed. No client system matches them. GhostBlocks decides whether a block click
+// goes to the server and owns the resync of blocks to the client. For that it tracks the player's block placements against the block updates the server sends:
 // 1. Blocks the client placed that the server has not answered yet, so block resyncs don't overwrite them.
 // 2. Server block updates the client has not received yet, so block resyncs don't overwrite them.
-// 3. Which placement each placement was clicked against, to limit how far players can build on blocks the server refused (ghost blocks).
+// 3. Which placement each placement was clicked against, to limit how far players can build on blocks the server refused.
 // Server updates are counted on the outbound thread and removed on ack, so the first two maps are concurrent.
-public final class BlockPlacementTracker {
+public final class GhostBlocks {
 
     private static final int PLACEMENT_LIFETIME = 200; // How long any client block placement is tracked for
     private static final int MAX_CHAIN_WALK = 100; // Max cap on ghost-block chains to prevent abuse
+
+    private final BoarPlayer player;
 
     private final Map<Vector3i, Integer> unansweredPlacements = new ConcurrentHashMap<>();
     private final Map<Vector3i, Integer> pendingServerUpdates = new ConcurrentHashMap<>();
 
     // Read on the inbound thread and updated by server block updates on the outbound thread, so every use holds this map's lock.
     private final Map<Vector3i, ChainedPlacement> clientPlacedBlocks = new HashMap<>();
+
+    private long lastFailureDebugTick = Long.MIN_VALUE;
+    private Vector3i lastFailureDebugPos;
+
+    public GhostBlocks(final BoarPlayer player) {
+        this.player = player;
+    }
+
+    // Whether Boar keeps this block click from the server.
+    public boolean dropsClick(final BlockPlace.Result result, final InventoryTransactionPacket packet) {
+        final Vector3i position = result.clicked();
+        if (result.outcome() == BlockPlace.Outcome.PREDICTED_FAILURE) {
+            // Prevent mega block desync. Boar's own held item decides, as the block definition in the click is the client's word and the server places the block anyway.
+            final ItemData held = player.compensatedInventory.inventoryContainer.getHeldItemData();
+            final boolean holdsBlock = UnknownItem.is(held) || !ItemTransactionValidator.isEmpty(held) && BoarItemStack.of(player.getSession(), held).item().isBlock();
+            if (this.lastFailureDebugTick != player.tick || !position.equals(this.lastFailureDebugPos)) {
+                this.lastFailureDebugTick = player.tick;
+                this.lastFailureDebugPos = position;
+                placementDebug("skipped clicked=" + position + " face=" + packet.getBlockFace() + " reason=client predicted failure dropped=" + holdsBlock);
+            }
+            return holdsBlock;
+        }
+
+        final Vector3i newBlockPos = result.neighbor();
+        if (result.clickedBlock().isAir() && !this.isUnansweredPlacement(position)) {
+            // The player can "click" against AIR during SIMULATION_TICK placements, as MCBE's block chaining does not care if the block is air or not.
+            this.restoreCorrectBlock(newBlockPos);
+            this.restoreCorrectBlock(position);
+
+            // At high ping the server can briefly turn a block the client stands on back into air (optimistic block updates for surrounding blocks)
+            // Just keep the click from reaching the server for now
+            placementDebug("denied clicked=" + position + " face=" + result.face() + " reason=clicked block is air, resynced");
+            if (Boar.getInstance().getPlatform().developerDebug()) {
+                sendPopup("§cPLACE_AIR (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
+            }
+            return true;
+        }
+
+        if (this.exceedsGhostBlockChain(position)) {
+            this.restoreCorrectBlock(newBlockPos);
+            this.restoreCorrectBlock(position);
+            placementDebug("denied clicked=" + position + " face=" + result.face() + " reason=clicked block is a refused ghost block");
+            if (Boar.getInstance().getPlatform().developerDebug()) {
+                sendPopup("§cGHOST_BLOCK (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
+            }
+            return true;
+        }
+        return false;
+    }
+
+    public void restoreCorrectBlock(final Vector3i blockPos) {
+        this.restoreCorrectBlock(blockPos, player.getWorldAccessor().blockStateAt(blockPos, 0));
+    }
+
+    public void restoreCorrectBlock(final Vector3i vector, final BoarBlockState blockState) {
+        if (player.disableMitigations()) {
+            return;
+        }
+
+        this.syncBlock(vector, blockState);
+        // Reset the item in hand to prevent "missing" blocks, needs more testing
+        player.getInventoryAccessor().updateSlot(player.getInventoryAccessor().heldItemSlot());
+    }
+
+    public void syncBlock(final Vector3i vector) {
+        this.syncBlock(vector, player.getWorldAccessor().blockStateAt(vector, 0));
+    }
+
+    public void syncBlock(final Vector3i vector, final BoarBlockState blockState) {
+        // Skip the block resync if:
+        // - a server update for this spot is still on its way to the client
+        // - the client just placed a block here and the server hasn't answered yet
+        // Sending ours could overwrite either with an older state (e.g. air under a bridging player)
+        if (!this.hasPendingServerUpdate(vector) && !this.isUnansweredPlacement(vector)) {
+            BlockDefinition bedrockBlock = blockState.definition(player);
+
+            UpdateBlockPacket updateBlockPacket = new UpdateBlockPacket();
+            updateBlockPacket.setDataLayer(0);
+            updateBlockPacket.setBlockPosition(vector);
+            updateBlockPacket.setDefinition(bedrockBlock);
+            updateBlockPacket.getFlags().addAll(UpdateBlockPacket.FLAG_ALL_PRIORITY);
+            player.getConnection().sendPacket(updateBlockPacket);
+
+            UpdateBlockPacket updateWaterPacket = new UpdateBlockPacket();
+            updateWaterPacket.setDataLayer(1);
+            updateWaterPacket.setBlockPosition(vector);
+            updateWaterPacket.setDefinition(blockState.isWaterlogged() ? player.mappingInfo.waterDefinition() : player.mappingInfo.airDefinition());
+            updateWaterPacket.getFlags().addAll(UpdateBlockPacket.FLAG_ALL_PRIORITY);
+            player.getConnection().sendPacket(updateWaterPacket);
+        }
+    }
 
     public void onClientPlace(Vector3i placedPosition, Vector3i clickedPosition, Direction face, int prePlaceRuntimeId) {
         this.unansweredPlacements.put(key(placedPosition), PLACEMENT_LIFETIME);
@@ -136,6 +240,19 @@ public final class BlockPlacementTracker {
         synchronized (this.clientPlacedBlocks) {
             this.clientPlacedBlocks.clear();
         }
+    }
+
+    private void placementDebug(final String message) {
+        Boar.debug(player.getSession().name() + ": [placement-debug] tick=" + player.tick + " " + message, Boar.DebugMessage.INFO);
+    }
+
+    private void sendPopup(final String message) {
+        final TextPacket packet = new TextPacket();
+        packet.setType(TextPacket.Type.POPUP);
+        packet.setSourceName("");
+        packet.setMessage(message);
+        packet.setXuid("");
+        player.getConnection().sendPacket(packet);
     }
 
     // A client placement, linked to the placement it was clicked against (its parent) and to the placements clicked against it.
