@@ -36,7 +36,6 @@ import org.cloudburstmc.nbt.NbtMapBuilder;
 import org.cloudburstmc.protocol.bedrock.codec.v1001.Bedrock_v1001;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
-import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -238,9 +237,9 @@ public final class ItemTransactionValidator {
                         }
 
                         if (packet.getClientInteractPrediction() == ItemUseTransaction.PredictedResult.FAILURE) {
-                            // Prevent mega block desync
-                            final BlockDefinition heldBlock = packet.getItemInHand().getBlockDefinition();
-                            final boolean holdsBlock = heldBlock != null && heldBlock.getRuntimeId() != 0 && !player.mappingInfo.airIds().contains(heldBlock.getRuntimeId());
+                            // Prevent mega block desync. Boar's own held item decides, as the block definition in the click is the client's word and the server places the block anyway.
+                            final ItemData held = inventory.inventoryContainer.getHeldItemData();
+                            final boolean holdsBlock = UnknownItem.is(held) || !isEmpty(held) && BoarItemStack.of(player.getSession(), held).item().isBlock();
                             this.shouldDropPacket = holdsBlock;
 
                             if (this.lastFailureDebugTick != player.tick || !position.equals(this.lastFailureDebugPos)) {
