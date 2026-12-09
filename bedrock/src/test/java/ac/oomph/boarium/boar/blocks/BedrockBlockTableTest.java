@@ -3,6 +3,8 @@ package ac.oomph.boarium.boar.blocks;
 import org.cloudburstmc.nbt.NbtMap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -229,6 +231,22 @@ class BedrockBlockTableTest {
                 "pins Geyser 2.11.3-b1248's 1.26.30 palette; with new Bedrock data, rebuild it from a Geyser build with that palette, or drop this check");
         assertEquals(-2144268767, table.networkHash(STONE));
         assertEquals(-604749536, table.networkHash(AIR));
+    }
+
+    // The fingerprint of Geyser's block_palette.<version>.nbt: 1.26.0 to 1.26.30 from Geyser 2.11.0-SNAPSHOT's core jar, 1.26.40 to 1.26.60 from 2.12.1-SNAPSHOT's
+    @ParameterizedTest
+    @CsvSource({
+            "924, 707f83339b775bbcfbb3b68f4cc6a05332f6700c53882fdf90d99dbd82d81b03",
+            "944, 1a2f804173003f00c8c5c2e3722812adbb0189ba7f62f00e7c0460676aace48d",
+            "975, fca5d0dcf1d4a439aa04acbb80e889397632c851a0fe4e39be6f6cd1a571e79c",
+            "1001, 966564b76e8d97da64e7bae92473b79c7c435924659a76c38a341fb0d6bc49ea",
+            "2168, 42aa612a5fce3723e23e98820a80b84a97595c6599a5eb91b0509677719c0db3",
+            "2193, 066dbc28219ef2ccc8c7cf47bcfa090c52cc8e6f317c7163dcb2fe5faa13aab3",
+            "2225, 85d576052589510e387b55b038165ae272d3fc49248549c5c9728af13a5e0eb2"
+    })
+    void everyTableIsGeysers(int protocol, String fingerprint) throws NoSuchAlgorithmException {
+        BedrockBlockTable table = BedrockBlockTable.forProtocol(protocol);
+        assertEquals(fingerprint, fingerprint(table.paletteSize(), table::name, table::states, table::networkHash));
     }
 
     @Test
