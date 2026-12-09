@@ -8,6 +8,7 @@ import ac.boar.anticheat.entity.EntityContext;
 import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.entity.component.AABBShapeComponent;
 import ac.boar.anticheat.entity.component.ActorRotationComponent;
+import ac.boar.anticheat.entity.component.BoatPaddleComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -517,8 +518,6 @@ public class VehicleData {
 
     // Boat state, see BoatPaddleInputSystem and BoatMoveControlSystem on the client.
     public float yawVelocity;
-    public final Paddle firstPaddle = new Paddle(), secondPaddle = new Paddle();
-    public int paddleTick;
     // Block slowdown for the vehicle's next move (client BlockMovementSlowdownMultiplierComponent). null = none. Only BoatTicker and HorseTicker
     // use it. They never share it: a ride's type does not change once it is BOAT or HORSE (attachLateVehicle only fills a ride with no mountedEntity).
     // - Boat: set by a cobweb or powder snow the boat was inside after its last move, used up by the next move (BoatTicker.simulate).
@@ -526,11 +525,10 @@ public class VehicleData {
     //   (HorseTicker.predictSimulation) and is cleared after it (HorseTicker.applySimulation).
     public Vec3 slowdown;
 
-    public static final class Paddle {
-        // The client constructor sets the paddle component to zero.
-        public int rowStart;
-        public int lastRowStart;
-        public float speed;
+    // The client gives only a boat a BoatPaddleComponent, and its constructor sets it to zero. The ride gets one the first time Boar steers it as a boat.
+    public BoatPaddleComponent boatPaddle() {
+        final BoatPaddleComponent paddle = this.entity.tryGetComponent(BoatPaddleComponent.TYPE);
+        return paddle != null ? paddle : this.entity.addComponent(BoatPaddleComponent.TYPE, new BoatPaddleComponent());
     }
 
     // The client keeps the box edges as the vehicle state and gets the position back from them, so we do the same.

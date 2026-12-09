@@ -2,6 +2,7 @@ package ac.boar.anticheat.prediction.vehicle.impl;
 
 import ac.boar.anticheat.entity.component.AABBShapeComponent;
 import ac.boar.anticheat.entity.component.ActorRotationComponent;
+import ac.boar.anticheat.entity.component.BoatPaddleComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.Collider;
@@ -215,26 +216,14 @@ public class BoatTicker extends VehicleTicker {
         }
     }
 
-    private record PaddleState(int rowStart, int lastRowStart, float speed) {
-        static PaddleState capture(final VehicleData.Paddle paddle) {
-            return new PaddleState(paddle.rowStart, paddle.lastRowStart, paddle.speed);
-        }
-
-        void restore(final VehicleData.Paddle paddle) {
-            paddle.rowStart = this.rowStart;
-            paddle.lastRowStart = this.lastRowStart;
-            paddle.speed = this.speed;
-        }
-    }
-
     // The vehicle's components are copies, and aabbShape is null while the vehicle has no AABBShapeComponent.
     private record BoatTickState(MovementSnapshotComponent playerState, AABBShapeComponent aabbShape, ActorRotationComponent actorRotation, boolean onGround,
-                                 float yawVelocity, int paddleTick, PaddleState first, PaddleState second, DepenetrationComponent depenetration, Vec3 slowdown) {
+                                 float yawVelocity, BoatPaddleComponent boatPaddle, DepenetrationComponent depenetration, Vec3 slowdown) {
         static BoatTickState extract(final BoarPlayer player, final EntityCache cache) {
             final var vehicle = player.getVehicleData();
             final AABBShapeComponent aabbShape = vehicle.entity.tryGetComponent(AABBShapeComponent.TYPE);
             return new BoatTickState(MovementSnapshotComponent.extract(player), aabbShape == null ? null : aabbShape.copy(), vehicle.actorRotation.copy(), vehicle.isOnGround(),
-                    vehicle.yawVelocity, vehicle.paddleTick, PaddleState.capture(vehicle.firstPaddle), PaddleState.capture(vehicle.secondPaddle),
+                    vehicle.yawVelocity, vehicle.boatPaddle().copy(),
                     cache.getDepenetration().copy(), vehicle.slowdown == null ? null : vehicle.slowdown.clone());
         }
 
@@ -245,9 +234,7 @@ public class BoatTicker extends VehicleTicker {
             vehicle.actorRotation.copyFrom(this.actorRotation);
             vehicle.yawVelocity = this.yawVelocity;
             vehicle.setOnGround(this.onGround);
-            vehicle.paddleTick = this.paddleTick;
-            this.first.restore(vehicle.firstPaddle);
-            this.second.restore(vehicle.secondPaddle);
+            vehicle.boatPaddle().copyFrom(this.boatPaddle);
             cache.getDepenetration().copyFrom(this.depenetration);
             vehicle.slowdown = this.slowdown == null ? null : this.slowdown.clone();
         }
@@ -314,11 +301,12 @@ public class BoatTicker extends VehicleTicker {
 
         // BoatPaddleInputSystem: touch with the classic layout uses the paddle buttons. All other input uses the MoveVector.
         final boolean buttons = this.player.inputMode == InputMode.TOUCH && this.vehicle.interactionModel == InputInteractionModel.CLASSIC;
+        final BoatPaddleComponent paddles = this.vehicle.boatPaddle();
         float firstIntent = 0, secondIntent = 0;
         if (buttons) {
             // Buttons are not mirrored: PADDLE_LEFT drives the first paddle.
-            this.updateButtonPaddleSpeed(this.vehicle.firstPaddle, this.vehicle.paddleLeft);
-            this.updateButtonPaddleSpeed(this.vehicle.secondPaddle, this.vehicle.paddleRight);
+            this.updateButtonPaddleSpeed(paddles.first, paddles.tick, this.vehicle.paddleLeft);
+            this.updateButtonPaddleSpeed(paddles.second, paddles.tick, this.vehicle.paddleRight);
         } else {
             // The names are mirrored: pressing D (x = -1) drives the first paddle and sends PADDLE_RIGHT.
             float x = this.vehicle.motion.getX();
@@ -331,15 +319,15 @@ public class BoatTicker extends VehicleTicker {
             firstIntent = Math.max(0.0F, 1.0F - Math.max(x, 0.0F)) * magnitude;
             secondIntent = (1.0F + Math.max(-1.0F, Math.min(x, 0.0F))) * magnitude;
 
-            this.updatePaddleSpeed(this.vehicle.firstPaddle, firstIntent);
-            this.updatePaddleSpeed(this.vehicle.secondPaddle, secondIntent);
+            this.updatePaddleSpeed(paddles.first, paddles.tick, firstIntent);
+            this.updatePaddleSpeed(paddles.second, paddles.tick, secondIntent);
         }
-        this.vehicle.paddleTick++;
+        paddles.tick++;
 
         // BoatMoveControlSystem::boatControl
         // BoatMoveFrictionSystem turns off thrust in dry air. The paddle animation and timing still advance.
-        final float firstPaddleForce = this.paddleForce(this.vehicle.firstPaddle);
-        final float secondPaddleForce = this.paddleForce(this.vehicle.secondPaddle);
+        final float firstPaddleForce = this.paddleForce(paddles.first);
+        final float secondPaddleForce = this.paddleForce(paddles.second);
         final float firstForce = frictionState.canPaddle() ? firstPaddleForce : 0;
         final float secondForce = frictionState.canPaddle() ? secondPaddleForce : 0;
 
@@ -404,7 +392,7 @@ public class BoatTicker extends VehicleTicker {
         // Developer debug only: a long line on every boat tick.
         if (Boar.getInstance().getPlatform().developerDebug()) {
             this.player.getMovementTrace().log("boat: buttons=" + buttons + " intent=(" + firstIntent + "," + secondIntent + ")"
-                    + " paddleSpeed=(" + this.vehicle.firstPaddle.speed + "," + this.vehicle.secondPaddle.speed + ") thrust=" + thrust + " torque=" + torque
+                    + " paddleSpeed=(" + paddles.first.speed + "," + paddles.second.speed + ") thrust=" + thrust + " torque=" + torque
                     + " friction=" + friction + " canPaddle=" + frictionState.canPaddle() + " yawVelocity=" + this.vehicle.yawVelocity
                     + " predictedYaw=" + this.vehicle.actorRotation.yaw + " clientYaw=" + this.vehicle.vehicleRotation.getY() + " box=" + dimensions
                     + " movement=" + movement + " moved=" + moved + " buoyancy=" + buoyancy.enabled() + " gravity=" + buoyancy.appliesGravity()
@@ -619,8 +607,7 @@ public class BoatTicker extends VehicleTicker {
         return union.maxX - union.minX > 0 && union.maxY - union.minY > 0 && union.maxZ - union.minZ > 0;
     }
 
-    private void updatePaddleSpeed(final VehicleData.Paddle paddle, final float intent) {
-        final int tick = this.vehicle.paddleTick;
+    private void updatePaddleSpeed(final BoatPaddleComponent.Paddle paddle, final int tick, final float intent) {
         if (intent == 0) {
             paddle.speed = 0;
         } else if (tick - paddle.rowStart >= PADDLE_PULSE_TICKS) {
@@ -631,8 +618,7 @@ public class BoatTicker extends VehicleTicker {
         }
     }
 
-    private void updateButtonPaddleSpeed(final VehicleData.Paddle paddle, final boolean held) {
-        final int tick = this.vehicle.paddleTick;
+    private void updateButtonPaddleSpeed(final BoatPaddleComponent.Paddle paddle, final int tick, final boolean held) {
         if (held) {
             if (paddle.rowStart < 0) {
                 paddle.speed = tick - paddle.lastRowStart >= PADDLE_PULSE_TICKS ? PADDLE_SPEED : Math.max(BUTTON_MIN_SPEED, paddle.speed - BUTTON_SPEED_DECAY);
@@ -649,7 +635,7 @@ public class BoatTicker extends VehicleTicker {
         }
     }
 
-    private float paddleForce(final VehicleData.Paddle paddle) {
+    private float paddleForce(final BoatPaddleComponent.Paddle paddle) {
         final float force = paddle.speed * PADDLE_FORCE;
         if (force == 0) {
             paddle.rowStart = -1;
