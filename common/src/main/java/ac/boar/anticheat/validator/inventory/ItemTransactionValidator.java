@@ -3,39 +3,25 @@ package ac.boar.anticheat.validator.inventory;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.data.enchantment.Enchantment;
-import ac.boar.anticheat.compensated.cache.entity.EntityCache;
-import ac.boar.anticheat.data.InteractionResult;
-import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
-import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.MathUtil;
-import ac.boar.anticheat.util.Reference;
 import ac.boar.anticheat.util.StringUtil;
 import ac.boar.anticheat.util.block.BlockUtil;
-import ac.boar.anticheat.util.math.Axis;
-import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Direction;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.validator.inventory.click.ItemRequestProcessor;
-import ac.boar.mappings.block.Block;
-import ac.boar.mappings.block.BlockMappings;
-import ac.boar.mappings.block.Blocks;
-import ac.boar.mappings.block.Property;
-import ac.boar.mappings.block.Properties;
+import ac.boar.anticheat.validator.place.BlockPlace;
 import ac.boar.mappings.item.Item;
-import ac.boar.mappings.item.ItemMappings;
 import ac.boar.mappings.item.Items;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.nbt.NbtMapBuilder;
 import org.cloudburstmc.protocol.bedrock.codec.v1001.Bedrock_v1001;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
-import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -44,7 +30,6 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequest;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryActionData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventorySource;
-import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.ItemUseTransaction;
 import org.cloudburstmc.protocol.bedrock.packet.InventorySlotPacket;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
@@ -56,9 +41,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-@RequiredArgsConstructor
 public final class ItemTransactionValidator {
     private final BoarPlayer player;
+    private final BlockPlace blockPlace;
+
+    public ItemTransactionValidator(final BoarPlayer player) {
+        this.player = player;
+        this.blockPlace = new BlockPlace(player);
+    }
 
     // Holds the reason of the last failed validation. Used for debug output when mitigations are off.
     @Getter
@@ -230,314 +220,9 @@ public final class ItemTransactionValidator {
 
                 // The rest is going to validate by Geyser.
 
-                final BoarBlockState boarState = player.compensatedWorld.getBlockState(position, 0);
-                final Block block = boarState.block();
                 switch (packet.getActionType()) {
-                    case 0 -> { // TODO: Maybe... move this into a separate class?
-                        if (packet.getItemInHand() == null) {
-                            return true;
-                        }
-
-                        if (packet.getClientInteractPrediction() == ItemUseTransaction.PredictedResult.FAILURE) {
-                            // Prevent mega block desync. Boar's own held item decides, as the block definition in the click is the client's word and the server places the block anyway.
-                            final ItemData held = inventory.inventoryContainer.getHeldItemData();
-                            final boolean holdsBlock = UnknownItem.is(held) || !isEmpty(held) && BoarItemStack.of(player.getSession(), held).item().isBlock();
-                            this.shouldDropPacket = holdsBlock;
-
-                            if (this.lastFailureDebugTick != player.tick || !position.equals(this.lastFailureDebugPos)) {
-                                this.lastFailureDebugTick = player.tick;
-                                this.lastFailureDebugPos = position;
-                                placementDebug("skipped clicked=" + position + " face=" + packet.getBlockFace() + " reason=client predicted failure dropped=" + holdsBlock);
-                            }
-                            return true; // Player claimed to be failing this action, no need to process it.
-                        }
-
-                        if (packet.getBlockPosition() == null) {
-                            return fail("ITEM_USE(place): null block position");
-                        }
-
-                        if (player.mappingInfo.isItemFrame(packet.getBlockDefinition())) {
-                            return true;
-                        }
-
-                        int blockFace = packet.getBlockFace();
-                        if (blockFace < 0 || blockFace > 5) {
-                            return fail("ITEM_USE(place): invalid block face " + blockFace);
-                        }
-
-                        ItemCache heldItem = inventory.inventoryContainer.getHeldItemCache();
-                        BoarItemStack geyserItemStack = BoarItemStack.of(player.getSession(), heldItem.getData());
-                        Item item = geyserItemStack.item();
-
-                        boolean heldItemExist = !heldItem.isEmpty();
-                        boolean doingSecondaryAction = player.input.has(PlayerAuthInputData.SNEAKING) && heldItemExist;
-
-                        if (!doingSecondaryAction) {
-                            InteractionResult result = InteractionResult.TRY_WITH_EMPTY_HAND;
-                            // useItemOn part.
-                            if (boarState.is(Blocks.CAULDRON) &&
-                                    (item.is(Items.WATER_BUCKET) || item.is(Items.LAVA_BUCKET) ||
-                                            item.is(Items.POWDER_SNOW_BUCKET))) {
-                                result = InteractionResult.SUCCESS;
-                            }
-
-                            if (boarState.is(Blocks.CAKE) && (ItemMappings.get().getCandleItems().contains(item) || boarState.get(Properties.BITES) == 0)) {
-                                result = InteractionResult.SUCCESS;
-                            }
-
-                            if (BlockMappings.get().getCandleBlocks().contains(block) && (geyserItemStack.isEmpty() && boarState.get(Properties.LIT))) {
-                                result = InteractionResult.SUCCESS;
-                            }
-
-                            if (boarState.is(Blocks.CHISELED_BOOKSHELF)) {
-//                                if (!tagCache.is(ItemTag.BOOKSHELF_BOOKS, item)) {
-//                                    result = InteractionResult.TRY_WITH_EMPTY_HAND;
-//                                }
-//                                OptionalInt optionalInt = this.getHitSlot(blockHitResult, blockState);
-//                                if (optionalInt.isEmpty()) {
-//                                    return InteractionResult.PASS;
-//                                }
-//                                if (((Boolean)blockState.getValue(SLOT_OCCUPIED_PROPERTIES.get(optionalInt.getAsInt()))).booleanValue()) {
-//                                    return InteractionResult.TRY_WITH_EMPTY_HAND;
-//                                }
-//                                ChiseledBookShelfBlock.addBook(level, blockPos, player, chiseledBookShelfBlockEntity, itemStack, optionalInt.getAsInt());
-//                                return InteractionResult.SUCCESS;
-                            }
-
-                            if (boarState.is(Blocks.LECTERN)) {
-                                if (!boarState.get(Properties.HAS_BOOK) && geyserItemStack.isEmpty()) {
-                                    result = InteractionResult.SUCCESS;
-                                }
-                            }
-
-                            if (boarState.is(Blocks.NOTE_BLOCK)) {
-                                if (ItemMappings.get().getHeadItems().contains(item) && blockFace == Direction.UP.ordinal()) {
-                                    result = InteractionResult.SUCCESS;
-                                }
-                            }
-
-                            if (boarState.is(Blocks.PUMPKIN) || boarState.is(Blocks.REDSTONE_ORE)) {
-                                result = InteractionResult.SUCCESS;
-                            }
-
-                            if (boarState.is(Blocks.RESPAWN_ANCHOR)) {
-                                if (item.is(Items.GLOWSTONE) && boarState.get(Properties.RESPAWN_ANCHOR_CHARGES) < 4) {
-                                    result = InteractionResult.SUCCESS;
-                                }
-                            }
-
-                            if (BlockMappings.get().getSignBlocks().contains(block)) {
-                                result = InteractionResult.SUCCESS;
-                            }
-
-                            if (boarState.is(Blocks.SWEET_BERRY_BUSH)) {
-                                if (boarState.get(Properties.AGE_3) != 3 && item.is(Items.BONE_MEAL)) {
-                                    result = InteractionResult.SUCCESS;
-                                }
-                            }
-
-                            if (boarState.is(Blocks.TNT)) {
-                                if (item.is(Items.FLINT_AND_STEEL) || item.is(Items.FIRE_CHARGE)) {
-                                    result = InteractionResult.SUCCESS;
-                                }
-                            }
-
-                            if (boarState.is(Blocks.VAULT) && (geyserItemStack.isEmpty() || !boarState.get(Properties.VAULT_STATE).equals("active"))) {
-                                result = InteractionResult.SUCCESS;
-                            }
-
-                            if (result != InteractionResult.TRY_WITH_EMPTY_HAND) {
-                                return true;
-                            }
-                            // useWithoutItem part.
-
-                            if (boarState.is(Blocks.FURNACE) || boarState.is(Blocks.BLAST_FURNACE) || boarState.is(Blocks.ANVIL) ||
-                                    boarState.is(Blocks.CHIPPED_ANVIL) || boarState.is(Blocks.DAMAGED_ANVIL) || boarState.is(Blocks.BARREL) ||
-                                    boarState.is(Blocks.BEACON) || BlockMappings.get().getBedBlocks().contains(block) || boarState.is(Blocks.BREWING_STAND) ||
-                                    BlockMappings.get().getButtonBlocks().contains(block) || BlockMappings.get().getChestBlocks().contains(block) ||
-                                    boarState.is(Blocks.LEVER)) {
-                                result = InteractionResult.SUCCESS;
-                            }
-
-                            if (boarState.is(Blocks.BELL) && packet.getClickPosition() != null && isProperHit(boarState, Direction.values()[blockFace], packet.getClickPosition().getY() - packet.getBlockPosition().getY())) {
-                                result = InteractionResult.SUCCESS;
-                            }
-
-                            final Boolean open = getOrNull(boarState, Properties.OPEN);
-                            if (open != null) {
-                                player.compensatedWorld.updateBlock(position, 0,
-                                        player.mappingInfo.fromIntermediary().applyAsInt(boarState.with(Properties.OPEN, !open).intermediaryId()));
-                                result = InteractionResult.SUCCESS;
-
-                                if (BlockMappings.get().getDoorBlocks().contains(block)) {
-                                    final Vector3i bottomPos = BlockUtil.getDoorBottom(player, position, boarState);
-                                    final BoarBlockState bottom = player.compensatedWorld.getBlockState(bottomPos, 0);
-                                    if (!bottomPos.equals(position) && bottom.is(block)) {
-                                        final boolean bottomOpen = !bottom.get(Properties.OPEN);
-                                        player.compensatedWorld.updateBlock(bottomPos, 0, player.mappingInfo.fromIntermediary().applyAsInt(bottom.with(Properties.OPEN, bottomOpen).intermediaryId()));
-                                        placementDebug("door top clicked=" + position + " -> bottom " + bottomPos + " open=" + bottomOpen);
-                                    }
-                                }
-                            }
-
-                            if (result != InteractionResult.TRY_WITH_EMPTY_HAND) {
-                                return true;
-                            }
-                        }
-
-                        Vector3i newBlockPos = BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace());
-                        if (item.is(Items.SCAFFOLDING)) {
-                            // ScaffoldingBlockItem::_useOn (0x109936f38) grows the column up for a click on scaffolding, or on the top or bottom of a spot with scaffolding behind it (face ^ 1 is the opposite face).
-                            // The client then places nothing; the server places the block and sends it.
-                            // The clicked block can be one the server just placed and Boar does not have yet, so Boar must not refuse the click as a click on the air.
-                            // Any other click places as a block item does, also a side click on scaffolding with scaffolding behind it.
-                            final boolean scaffoldingBehind = player.compensatedWorld.getBlockState(BlockUtil.getBlockPosition(position, blockFace ^ 1), 0).is(Blocks.SCAFFOLDING);
-                            if (scaffoldingBehind ? blockFace <= 1 : boarState.is(Blocks.SCAFFOLDING)) {
-                                return true;
-                            }
-                        }
-
-                        if (boarState.isAir() && !player.blockPlacements.isUnansweredPlacement(position)) {
-                            // The player can "click" against AIR during SIMULATION_TICK placements, as MCBE's block chaining does not care if the block is air or not.
-                            BlockUtil.restoreCorrectBlock(player, newBlockPos);
-                            BlockUtil.restoreCorrectBlock(player, packet.getBlockPosition());
-
-
-                            // At high ping the server can briefly turn a block the client stands on back into air (optimistic block updates for surrounding blocks)
-                            // Just keep the click from reaching the server for now
-                            this.shouldDropPacket = true;
-                            placementDebug("denied clicked=" + position + " face=" + blockFace + " reason=clicked block is air, resynced");
-                            if (Boar.getInstance().getPlatform().developerDebug()) {
-                                sendPopup("§cPLACE_AIR (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
-                            }
-                            return true;
-                        }
-
-                        if (player.blockPlacements.exceedsGhostBlockChain(position)) {
-                            BlockUtil.restoreCorrectBlock(player, newBlockPos);
-                            BlockUtil.restoreCorrectBlock(player, packet.getBlockPosition());
-                            this.shouldDropPacket = true;
-                            placementDebug("denied clicked=" + position + " face=" + blockFace + " reason=clicked block is a refused ghost block");
-                            if (Boar.getInstance().getPlatform().developerDebug()) {
-                                sendPopup("§cGHOST_BLOCK (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
-                            }
-                            return true;
-                        }
-
-                        // BucketItem::_useOn (0x109846180) ends the click with the bucket's own step. Geyser takes the powder snow bucket as a block item too, which must not place a second time.
-                        if (item.is(Items.WATER_BUCKET)) {
-                            // Water placed in the Nether should be gone right away/never placed down
-                            if (!Dimension.THE_NETHER.equals(player.compensatedWorld.getDimension())) {
-                                // BucketItem::emptyContents - a block that can hold water (e.g - slab, stairs) gets the water in its second layer
-                                // Clicking one that already holds water, or any other block, puts the water next to it instead (see BucketItem::emptyContents)
-                                final boolean fillClicked = canHoldWater(boarState) && !player.compensatedWorld.getBlockState(position, 1).is(Blocks.WATER);
-                                final Vector3i target = fillClicked ? position : newBlockPos;
-                                final BoarBlockState targetState = fillClicked ? boarState : player.compensatedWorld.getBlockState(newBlockPos, 0);
-                                final int layer = !targetState.isAir() && canHoldWater(targetState) ? 1 : 0;
-                                player.compensatedWorld.updateBlock(target, layer, player.mappingInfo.waterId());
-                            }
-
-                            this.emptyHeldBucket(inventory);
-                            return true;
-                        } else if (item.is(Items.LAVA_BUCKET)) {
-                            player.compensatedWorld.updateBlock(newBlockPos, 0, player.mappingInfo.lavaDefinition().getRuntimeId());
-
-                            this.emptyHeldBucket(inventory);
-                            return true;
-                        } else if (item.is(Items.POWDER_SNOW_BUCKET)) {
-                            player.compensatedWorld.updateBlock(newBlockPos, 0, player.mappingInfo.powderSnowDefinition().getRuntimeId());
-
-                            this.emptyHeldBucket(inventory);
-                            return true;
-                        } else if (item.is(Items.BUCKET)) {
-                            final BoarBlockState secondLayer = player.compensatedWorld.getBlockState(position, 1);
-                            Reference<Item> itemRef = null;
-                            int layer = 0;
-                            if (boarState.is(Blocks.WATER) && isSource(boarState)) {
-                                itemRef = Items.WATER_BUCKET;
-                            } else if (secondLayer.is(Blocks.WATER) && isSource(secondLayer)) {
-                                layer = 1;
-                                itemRef = Items.WATER_BUCKET;
-                            } else if (boarState.is(Blocks.LAVA) && isSource(boarState)) {
-                                itemRef = Items.LAVA_BUCKET;
-                            } else if (boarState.is(Blocks.POWDER_SNOW)) {
-                                itemRef = Items.POWDER_SNOW_BUCKET;
-                            }
-
-                            if (itemRef == null) {
-                                return true;
-                            }
-
-                            player.compensatedWorld.updateBlock(position, layer, player.mappingInfo.airId());
-                            if (player.actorGameType.gameType != GameType.CREATIVE) {
-                                fillHeldBucket(inventory, heldItem, BoarItemStack.of(player.getSession(), itemRef, 1).toItemData(player.getSession()));
-                            }
-                            return true;
-                        }
-
-                        // When Boar does not know the held item, it places the block of the item the client names only if that block moves a player as stone does.
-                        final boolean claimed = UnknownItem.is(heldItem.getData()) && packet.getItemInHand() != null;
-                        final Item placedItem = claimed ? BoarItemStack.of(player.getSession(), packet.getItemInHand()).item() : item;
-                        if (placedItem.isBlock()) { // Handle block item after bucket.
-                            Block mappedBlock = BlockMappings.get().getItemToBlock().get(placedItem);
-                            boolean known = mappedBlock != null && !mappedBlock.is(Blocks.AIR);
-
-                            // Clicking a replaceable block (tall grass, snow layer...) puts the new block in its spot instead of next to it.
-                            // Placing the same block on itself doesn't count, same as Java. Air is skipped since here it means
-                            // a client block we couldn't model (see isUnansweredPlacement above), not an empty spot.
-                            boolean replacesClicked = !boarState.isAir() && boarState.isReplaceable(player) && !(known && boarState.is(mappedBlock));
-                            Vector3i placePos = replacesClicked ? position : newBlockPos;
-
-                            if (known) {
-                                // System.out.println(player.getSession().getBlockMappings().getBedrockBlock(mappedBlock.defaultBlockState().javaId()));
-                                final float clickY = packet.getClickPosition() != null ? packet.getClickPosition().getY() : 0;
-                                BoarBlockState state1 = BlockUtil.getPlacementState(player, mappedBlock, packet.getBlockPosition(), blockFace, clickY);
-
-                                // Slab merging is skipped when the click replaces the clicked block (tall grass...), since where the client looks then is not known.
-                                final Vector3i slabMergePos = !replacesClicked && BlockUtil.getSlabType(state1) != null
-                                        ? BlockUtil.getSlabMergePosition(player, mappedBlock, position, blockFace) : null;
-                                if (slabMergePos != null) {
-                                    placePos = slabMergePos;
-                                    state1 = player.compensatedWorld.getBlockState(slabMergePos, 0)
-                                            .with(Properties.SLAB_TYPE, "double").with(Properties.WATERLOGGED, false);
-                                }
-                                if (claimed && !movesAsStone(state1)) {
-                                    placementDebug("denied placePos=" + placePos + " reason=claimed block " + state1.block() + " of an item Boar does not know");
-                                    BlockUtil.restoreCorrectBlock(player, placePos);
-                                    return true;
-                                }
-                                final int placedRuntimeId = player.mappingInfo.fromIntermediary().applyAsInt(state1.intermediaryId());
-
-                                // Don't place block if position is obstructed
-                                final String blocker = this.findPlacementBlocker(placePos, placedRuntimeId, slabMergePos != null);
-                                if (blocker != null) {
-                                    placementDebug("denied placePos=" + placePos + " reason=" + blocker);
-                                    BlockUtil.restoreCorrectBlock(player, placePos);
-                                    return true;
-                                }
-
-                                placementDebug("attempt clicked=" + position + " face=" + blockFace + " placePos=" + placePos
-                                        + " replacesClicked=" + replacesClicked + " mergesSlab=" + (slabMergePos != null) + " item=" + describe(heldItem.getData())
-                                        + " prediction=" + packet.getClientInteractPrediction() + " playerBox=" + player.aabbShape.boundingBox);
-
-                                player.blockPlacements.onClientPlace(placePos, packet.getBlockPosition(), Direction.fromInt(packet.getBlockFace()), player.compensatedWorld.getRawBlockAt(placePos.getX(), placePos.getY(), placePos.getZ(), 0));
-                                player.compensatedWorld.updateBlock(placePos, 0, placedRuntimeId);
-                                placementDebug("placed placePos=" + placePos + " runtimeId=" + placedRuntimeId);
-                            } else {
-                                placementDebug("unknown block... not mapped (or inv handling)? item=" + describe(packet.getItemInHand()));
-                                if (Boar.getInstance().getPlatform().developerDebug()) {
-                                    sendPopup("§cUNMAPPED_ITEM_BLOCK");
-                                }
-                            }
-
-                            if (player.actorGameType.gameType != GameType.CREATIVE) {
-                                if (heldItem.count() - 1 <= 0) {
-                                    inventory.inventoryContainer.set(inventory.heldItemSlot, ItemCache.AIR);
-                                } else {
-                                    inventory.inventoryContainer.set(inventory.heldItemSlot, heldItem.clone().count(heldItem.count() - 1));
-                                }
-                            }
-                        }
+                    case 0 -> {
+                        return this.handleBlockClick(packet, this.blockPlace.useItemOn(packet));
                     }
 
                     // This seems to for things that is not related to block interact and only for item interaction.
@@ -594,6 +279,123 @@ public final class ItemTransactionValidator {
         return true;
     }
 
+    // Boar's rules for ghost blocks run after BlockPlace decides and before Boar's world and inventory follow the click, which they do only when the click goes on.
+    private boolean handleBlockClick(final InventoryTransactionPacket packet, final BlockPlace.Result result) {
+        final Vector3i position = result.clicked();
+        switch (result.outcome()) {
+            case NOTHING -> {
+                return true;
+            }
+            case REFUSED -> {
+                return fail(result.failReason());
+            }
+            case PREDICTED_FAILURE -> {
+                // Prevent mega block desync. Boar's own held item decides, as the block definition in the click is the client's word and the server places the block anyway.
+                final ItemData held = player.compensatedInventory.inventoryContainer.getHeldItemData();
+                final boolean holdsBlock = UnknownItem.is(held) || !isEmpty(held) && BoarItemStack.of(player.getSession(), held).item().isBlock();
+                this.shouldDropPacket = holdsBlock;
+
+                if (this.lastFailureDebugTick != player.tick || !position.equals(this.lastFailureDebugPos)) {
+                    this.lastFailureDebugTick = player.tick;
+                    this.lastFailureDebugPos = position;
+                    placementDebug("skipped clicked=" + position + " face=" + packet.getBlockFace() + " reason=client predicted failure dropped=" + holdsBlock);
+                }
+                return true;
+            }
+            case INTERACTED -> {
+                this.applyWrites(result);
+                if (result.note() != null) {
+                    placementDebug(result.note());
+                }
+                return true;
+            }
+        }
+
+        final Vector3i newBlockPos = result.neighbor();
+        if (result.clickedBlock().isAir() && !player.blockPlacements.isUnansweredPlacement(position)) {
+            // The player can "click" against AIR during SIMULATION_TICK placements, as MCBE's block chaining does not care if the block is air or not.
+            BlockUtil.restoreCorrectBlock(player, newBlockPos);
+            BlockUtil.restoreCorrectBlock(player, position);
+
+            // At high ping the server can briefly turn a block the client stands on back into air (optimistic block updates for surrounding blocks)
+            // Just keep the click from reaching the server for now
+            this.shouldDropPacket = true;
+            placementDebug("denied clicked=" + position + " face=" + result.face() + " reason=clicked block is air, resynced");
+            if (Boar.getInstance().getPlatform().developerDebug()) {
+                sendPopup("§cPLACE_AIR (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
+            }
+            return true;
+        }
+
+        if (player.blockPlacements.exceedsGhostBlockChain(position)) {
+            BlockUtil.restoreCorrectBlock(player, newBlockPos);
+            BlockUtil.restoreCorrectBlock(player, position);
+            this.shouldDropPacket = true;
+            placementDebug("denied clicked=" + position + " face=" + result.face() + " reason=clicked block is a refused ghost block");
+            if (Boar.getInstance().getPlatform().developerDebug()) {
+                sendPopup("§cGHOST_BLOCK (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
+            }
+            return true;
+        }
+
+        this.applyItemUse(packet, result);
+        return true;
+    }
+
+    private void applyWrites(final BlockPlace.Result result) {
+        for (final BlockPlace.BlockWrite write : result.writes()) {
+            player.compensatedWorld.updateBlock(write.position(), write.layer(), write.runtimeId());
+        }
+    }
+
+    private void applyItemUse(final InventoryTransactionPacket packet, final BlockPlace.Result result) {
+        final CompensatedInventory inventory = player.compensatedInventory;
+        this.applyWrites(result);
+        switch (result.heldItemChange()) {
+            case EMPTY_BUCKET -> this.emptyHeldBucket(inventory);
+            case FILL_BUCKET -> {
+                if (player.actorGameType.gameType != GameType.CREATIVE) {
+                    fillHeldBucket(inventory, result.heldItem(), result.filledBucket());
+                }
+            }
+            case NONE -> {
+            }
+        }
+
+        final BlockPlace.Placement placement = result.placement();
+        if (placement == null) {
+            return;
+        }
+        final ItemCache heldItem = result.heldItem();
+        final Vector3i placePos = placement.position();
+        if (placePos == null) {
+            placementDebug("unknown block... not mapped (or inv handling)? item=" + describe(packet.getItemInHand()));
+            if (Boar.getInstance().getPlatform().developerDebug()) {
+                sendPopup("§cUNMAPPED_ITEM_BLOCK");
+            }
+        } else if (placement.refusal() != null) {
+            placementDebug("denied placePos=" + placePos + " reason=" + placement.refusal());
+            BlockUtil.restoreCorrectBlock(player, placePos);
+            return;
+        } else {
+            placementDebug("attempt clicked=" + result.clicked() + " face=" + result.face() + " placePos=" + placePos
+                    + " replacesClicked=" + placement.replacesClicked() + " mergesSlab=" + placement.mergesSlab() + " item=" + describe(heldItem.getData())
+                    + " prediction=" + result.prediction() + " playerBox=" + player.aabbShape.boundingBox);
+
+            player.blockPlacements.onClientPlace(placePos, result.clicked(), Direction.fromInt(result.face()), placement.replacedRuntimeId());
+            player.compensatedWorld.updateBlock(placePos, 0, placement.placedRuntimeId());
+            placementDebug("placed placePos=" + placePos + " runtimeId=" + placement.placedRuntimeId());
+        }
+
+        if (player.actorGameType.gameType != GameType.CREATIVE) {
+            if (heldItem.count() - 1 <= 0) {
+                inventory.inventoryContainer.set(inventory.heldItemSlot, ItemCache.AIR);
+            } else {
+                inventory.inventoryContainer.set(inventory.heldItemSlot, heldItem.clone().count(heldItem.count() - 1));
+            }
+        }
+    }
+
     // Checked also with no screen open, since the client sends requests from its hotbar keys and from its own inventory screen before Boar knows of it.
     public boolean handle(final ItemStackRequestPacket packet) {
         if (player.compensatedInventory.openContainer != null) {
@@ -637,67 +439,6 @@ public final class ItemTransactionValidator {
         }
 
         return true;
-    }
-
-    // Entities the client lets you place blocks into (dropped items, orbs, projectiles...).
-    private static final Set<String> NON_BLOCKING_ENTITIES = Set.of(
-            "minecraft:item", "minecraft:xp_orb", "minecraft:arrow", "minecraft:snowball", "minecraft:egg",
-            "minecraft:ender_pearl", "minecraft:thrown_trident", "minecraft:splash_potion", "minecraft:lingering_potion",
-            "minecraft:xp_bottle", "minecraft:fishing_hook", "minecraft:fireball", "minecraft:small_fireball",
-            "minecraft:dragon_fireball", "minecraft:wither_skull", "minecraft:wither_skull_dangerous",
-            "minecraft:shulker_bullet", "minecraft:llama_spit", "minecraft:wind_charge_projectile",
-            "minecraft:breeze_wind_charge_projectile", "minecraft:fireworks_rocket", "minecraft:eye_of_ender_signal",
-            "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:evocation_fang",
-            "minecraft:leash_knot", "minecraft:painting"
-    );
-
-    // A full block with stone's friction and jump, that does not bounce and is not climbed.
-    private static boolean movesAsStone(final BoarBlockState state) {
-        return state.isFullBlock() && state.getFriction() == 0.6F && state.getJumpFactor() == 1 && state.getBlockBounciness() == 0
-                && !BlockMappings.get().getClimbableBlocks().contains(state.block());
-    }
-
-    // Returns why a block can't go at this spot, or null if it can.
-    // mergesSlab: the spot holds a single slab that turns into a double slab. Entities still block it (SlabBlockItemUtil::convertToDoubleBlock).
-    private String findPlacementBlocker(final Vector3i placePos, final int runtimeId, final boolean mergesSlab) {
-        final BoarBlockState current = player.compensatedWorld.getBlockState(placePos, 0);
-        if (!mergesSlab && !current.isReplaceable(player)) {
-            return "spot not replaceable (" + current.block() + ")";
-        }
-
-        // Blocks with no collision (torches, flowers...) can go inside the player or entities.
-        // The world stores Bedrock IDs, but block states are built from our own IDs, so convert first.
-        final BoarBlockState placed = BoarBlockState.create(player.fromRawBlockId(runtimeId), placePos, 0);
-        final List<Box> boxes = placed.findCollision(player, placePos, Box.EMPTY, false);
-        if (boxes.isEmpty()) {
-            return null;
-        }
-
-        for (final Box box : boxes) {
-            if (box.intersects(player.aabbShape.boundingBox)) {
-                return "intersects player box=" + box;
-            }
-        }
-
-        // Entity positions are lag-compensated, so this is what the client sees.
-        for (final EntityCache entity : player.compensatedWorld.getEntities().values()) {
-            if (entity.getCurrent() == null || NON_BLOCKING_ENTITIES.contains(entity.getDefinition().identifier())) {
-                continue;
-            }
-
-            final Box entityBox = entity.getCurrent().getBoundingBox();
-            if (entityBox.getLengthX() <= 0 || entityBox.getLengthY() <= 0) {
-                continue; // e.g. Geyser's zero-size nametag entities.
-            }
-
-            for (final Box box : boxes) {
-                if (box.intersects(entityBox)) {
-                    return "intersects entity id=" + entity.getRuntimeId() + " type=" + entity.getDefinition().identifier() + " box=" + entityBox;
-                }
-            }
-        }
-
-        return null;
     }
 
     // HumanoidArmorItem::use and the minecraft:wearable use (0x109696764): whether a click with this item puts it on over this worn piece.
@@ -849,15 +590,6 @@ public final class ItemTransactionValidator {
         }
     }
 
-    private static boolean canHoldWater(final BoarBlockState state) {
-        return getOrNull(state, Properties.WATERLOGGED) != null;
-    }
-
-    private static boolean isSource(final BoarBlockState state) {
-        final Integer level = getOrNull(state, Properties.LEVEL);
-        return level == null || level == 0;
-    }
-
     private void placementDebug(final String message) {
         Boar.debug(player.getSession().name() + ": [placement-debug] tick=" + player.tick + " " + message, Boar.DebugMessage.INFO);
     }
@@ -920,14 +652,6 @@ public final class ItemTransactionValidator {
         return itemData.getCount() <= 0 || runtimeId == 0 || runtimeId == -1;
     }
 
-    private static <T extends Comparable<T>> T getOrNull(final BoarBlockState state, final Property<T> property) {
-        try {
-            return state.get(property);
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
-    }
-
     public static boolean validate(final ItemDefinition predicted, final ItemDefinition claimed) {
         if (predicted == null) {
             // Our fault?
@@ -943,19 +667,5 @@ public final class ItemTransactionValidator {
         }
 
         return predicted.getRuntimeId() == claimed.getRuntimeId();
-    }
-
-    private static boolean isProperHit(BoarBlockState blockState, Direction direction, float d) {
-        if (direction.getAxis() == Axis.Y || d > 0.8124f) {
-            return false;
-        }
-        Direction direction2 = blockState.get(Properties.HORIZONTAL_FACING);
-        String bellAttachType = blockState.get(Properties.BELL_ATTACHMENT);
-        return switch (bellAttachType) {
-            case "floor" -> direction2.getAxis() == direction.getAxis();
-            case "single_wall", "double_wall" -> direction2.getAxis() != direction.getAxis();
-            case "ceiling" -> true;
-            default -> false;
-        };
     }
 }
