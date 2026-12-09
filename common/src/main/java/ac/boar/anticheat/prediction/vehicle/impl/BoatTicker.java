@@ -431,22 +431,24 @@ public class BoatTicker extends VehicleTicker {
             for (int y = minY; y <= maxY; y++) {
                 for (int z = minZ; z <= maxZ; z++) {
                     final BoarBlockState block = this.player.compensatedWorld.getBlockState(x, y, z, 0);
-                    if (block.is(Blocks.BUBBLE_COLUMN)) {
-                        if (this.player.compensatedWorld.getBlockState(x, y + 1, z, 0).isAir()) {
-                            continue;
+                    switch (block.insideBlock()) {
+                        case BUBBLE_COLUMN -> {
+                            if (this.player.compensatedWorld.getBlockState(x, y + 1, z, 0).isAir()) {
+                                continue;
+                            }
+                            final float before = vy;
+                            vy = block.get(Properties.DRAG) ? Math.max(-0.3F, vy - 0.03F) : Math.min(0.7F, vy + 0.06F);
+                            this.player.getMovementTrace().log("boat: bubble column at " + x + "," + y + "," + z + " y velocity " + before + " -> " + vy);
                         }
-                        final float before = vy;
-                        vy = block.get(Properties.DRAG) ? Math.max(-0.3F, vy - 0.03F) : Math.min(0.7F, vy + 0.06F);
-                        this.player.getMovementTrace().log("boat: bubble column at " + x + "," + y + "," + z + " y velocity " + before + " -> " + vy);
-                    } else if (block.is(Blocks.COBWEB)) {
-                        VehicleTicker.slowDownInCobweb(this.vehicle);
-                    } else if (block.is(Blocks.POWDER_SNOW)) {
-                        VehicleTicker.slowDownInPowderSnow(this.vehicle);
-                    } else if (block.is(Blocks.HONEY_BLOCK)) {
-                        honey++;
-                    } else if (block.is(Blocks.LILY_PAD)) {
-                        lily++;
-                        this.lilyBreaks.add(Vector3i.from(x, y, z));
+                        case WEB -> VehicleTicker.slowDownInCobweb(this.vehicle);
+                        case POWDER_SNOW -> VehicleTicker.slowDownInPowderSnow(this.vehicle);
+                        case HONEY -> honey++;
+                        case WATERLILY -> {
+                            lily++;
+                            this.lilyBreaks.add(Vector3i.from(x, y, z));
+                        }
+                        default -> {
+                        }
                     }
                 }
             }

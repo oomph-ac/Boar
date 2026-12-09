@@ -6,6 +6,7 @@ import ac.boar.anticheat.util.Reference;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Mutable;
 import ac.boar.mappings.block.Block;
+import ac.boar.mappings.block.Blocks;
 import ac.boar.mappings.block.Property;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
@@ -82,6 +83,24 @@ public interface BoarBlockState {
     boolean is(Reference<Block> block);
 
     <T extends Comparable<T>> T get(Property<T> property);
+
+    // What this block does to an entity inside it. EntityInsideSystem::tickSetEntityInside (0x10514b458) picks it by the block's name.
+    default InsideBlock insideBlock() {
+        if (this.is(Blocks.COBWEB)) {
+            return InsideBlock.WEB;
+        } else if (this.is(Blocks.HONEY_BLOCK)) {
+            return InsideBlock.HONEY;
+        } else if (this.is(Blocks.POWDER_SNOW)) {
+            return InsideBlock.POWDER_SNOW;
+        } else if (this.is(Blocks.SWEET_BERRY_BUSH)) {
+            return InsideBlock.SWEET_BERRY_BUSH;
+        } else if (this.is(Blocks.BUBBLE_COLUMN)) {
+            return InsideBlock.BUBBLE_COLUMN;
+        } else if (this.is(Blocks.LILY_PAD)) {
+            return InsideBlock.WATERLILY;
+        }
+        return InsideBlock.NONE;
+    }
 
     static BoarBlockState create(int blockId, Vector3i pos, int layer) {
         return BoarBlockStateInst.factory().create(blockId, pos, layer);

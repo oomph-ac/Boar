@@ -122,11 +122,12 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
 
     @Override
     public void entityInside(BoarPlayer player, Mutable pos) {
-        if (is(Blocks.POWDER_SNOW) && player.aabbShape.boundingBox.offset(0, 1.0E-3F, 0).contains(pos.getX(), pos.getY(), pos.getZ())) {
+        final InsideBlock inside = this.insideBlock();
+        if (inside == InsideBlock.POWDER_SNOW && player.aabbShape.boundingBox.offset(0, 1.0E-3F, 0).contains(pos.getX(), pos.getY(), pos.getZ())) {
             return;
         }
 
-        if (is(Blocks.BUBBLE_COLUMN)) {
+        if (inside == InsideBlock.BUBBLE_COLUMN) {
             boolean drag = get(Properties.DRAG);
 
             Vec3 velocity = player.stateVector.velocity;
@@ -145,17 +146,12 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
             }
         }
 
-        Vec3 movementMultiplier = Vec3.ZERO;
-        if (is(Blocks.SWEET_BERRY_BUSH)) {
-            movementMultiplier = new Vec3(0.8F, 0.75F, 0.8F);
-        } else if (is(Blocks.POWDER_SNOW) && player.stateVector.position.y < pos.getY() + 1 - 1.0E-5f) {
-            movementMultiplier = new Vec3(0.9F, 1.5F, 0.9F);
-        } else if (is(Blocks.COBWEB)) {
-            movementMultiplier = new Vec3(0.25F, 0.05F, 0.25F);
-            if (player.hasEffect(Effect.WEAVING)) {
-                movementMultiplier = new Vec3(0.5F, 0.25F, 0.5F);
-            }
-        }
+        final Vec3 movementMultiplier = switch (inside) {
+            case SWEET_BERRY_BUSH -> new Vec3(0.8F, 0.75F, 0.8F);
+            case POWDER_SNOW -> player.stateVector.position.y < pos.getY() + 1 - 1.0E-5f ? new Vec3(0.9F, 1.5F, 0.9F) : Vec3.ZERO;
+            case WEB -> player.hasEffect(Effect.WEAVING) ? new Vec3(0.5F, 0.25F, 0.5F) : new Vec3(0.25F, 0.05F, 0.25F);
+            default -> Vec3.ZERO;
+        };
 
         if (movementMultiplier.equals(Vec3.ZERO)) {
             return;

@@ -705,25 +705,25 @@ public class HorseTicker extends VehicleTicker {
             for (int y = minY; y <= maxY; y++) {
                 for (int z = minZ; z <= maxZ; z++) {
                     final BoarBlockState block = this.player.compensatedWorld.getBlockState(x, y, z, 0);
-                    if (block.is(Blocks.HONEY_BLOCK)) {
-                        honey++;
-                    } else if (block.is(Blocks.COBWEB)) {
-                        VehicleTicker.slowDownInCobweb(this.vehicle);
-                    } else if (block.is(Blocks.POWDER_SNOW)) {
-                        VehicleTicker.slowDownInPowderSnow(this.vehicle);
-                    } else if (block.is(Blocks.SWEET_BERRY_BUSH)) {
-                        VehicleTicker.slowDown(this.vehicle, 0.8F, 0.75F, 0.8F);
-                    } else if (block.is(Blocks.BUBBLE_COLUMN)) {
-                        final boolean drag = block.get(Properties.DRAG);
-                        final boolean top = this.player.compensatedWorld.getBlockState(x, y + 1, z, 0).isAir();
-                        final float before = vy;
-                        if (top) {
-                            vy = drag ? Math.max(-0.9F, vy - 0.03F) : Math.min(1.8F, vy + 0.1F);
-                        } else {
-                            vy = drag ? Math.max(-0.3F, vy - 0.03F) : Math.min(0.7F, vy + 0.06F);
+                    switch (block.insideBlock()) {
+                        case HONEY -> honey++;
+                        case WEB -> VehicleTicker.slowDownInCobweb(this.vehicle);
+                        case POWDER_SNOW -> VehicleTicker.slowDownInPowderSnow(this.vehicle);
+                        case SWEET_BERRY_BUSH -> VehicleTicker.slowDown(this.vehicle, 0.8F, 0.75F, 0.8F);
+                        case BUBBLE_COLUMN -> {
+                            final boolean drag = block.get(Properties.DRAG);
+                            final boolean top = this.player.compensatedWorld.getBlockState(x, y + 1, z, 0).isAir();
+                            final float before = vy;
+                            if (top) {
+                                vy = drag ? Math.max(-0.9F, vy - 0.03F) : Math.min(1.8F, vy + 0.1F);
+                            } else {
+                                vy = drag ? Math.max(-0.3F, vy - 0.03F) : Math.min(0.7F, vy + 0.06F);
+                            }
+                            this.player.getMovementTrace().log("horse: bubble column at " + x + "," + y + "," + z + " top=" + top
+                                    + " y velocity " + before + " -> " + vy);
                         }
-                        this.player.getMovementTrace().log("horse: bubble column at " + x + "," + y + "," + z + " top=" + top
-                                + " y velocity " + before + " -> " + vy);
+                        default -> {
+                        }
                     }
                 }
             }
