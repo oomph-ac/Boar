@@ -2,6 +2,7 @@ package ac.boar.anticheat.player;
 
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
+import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.accessor.EntityAccessor;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
@@ -29,7 +30,7 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
                 networkSession,
                 connection,
                 this.getPlayerEntity(session),
-                this.getMappingInfo(session),
+                this.getGameContent(session),
                 this.createWorldAccessor(session),
                 this.createEntityAccessor(session),
                 this.createInventoryAccessor(session),
@@ -78,7 +79,14 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
 
     protected abstract Entity getPlayerEntity(T session);
 
-    protected abstract BlockMappingInfo getMappingInfo(T session);
+    // The content of the session's game. A platform with no ContentProvider gives only the block mapping, through getMappingInfo.
+    protected GameContent getGameContent(T session) {
+        return new GameContent(this.getMappingInfo(session));
+    }
+
+    protected BlockMappingInfo getMappingInfo(T session) {
+        throw new UnsupportedOperationException(this.getClass().getName() + " overrides neither getGameContent nor getMappingInfo");
+    }
 
     protected abstract WorldAccessor createWorldAccessor(T session);
 

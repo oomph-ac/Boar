@@ -1,5 +1,6 @@
 package ac.boar.anticheat;
 
+import ac.boar.anticheat.content.ContentProvider;
 import ac.boar.anticheat.data.block.BlockStateFactory;
 import ac.boar.anticheat.data.effect.EffectProvider;
 import ac.boar.anticheat.data.enchantment.EnchantmentProvider;
@@ -18,19 +19,38 @@ import java.nio.file.Path;
 
 public interface BoarPlatform {
 
-    BlockMappings loadBlockMappings();
+    // A platform gives Boar its content through a ContentProvider, or by overriding the content methods below.
+    default ContentProvider<?> contentProvider() {
+        throw new UnsupportedOperationException(this.getClass().getName() + " has no ContentProvider, and does not override the content methods of BoarPlatform");
+    }
 
-    BlockStateFactory blockStateFactory();
+    default BlockMappings loadBlockMappings() {
+        return this.contentProvider().loadBlockMappings();
+    }
 
-    EnchantmentProvider enchantmentProvider();
+    default BlockStateFactory blockStateFactory() {
+        return this.contentProvider().blockStateFactory();
+    }
 
-    ItemMappings loadItemMappings();
+    default EnchantmentProvider enchantmentProvider() {
+        return this.contentProvider().enchantmentProvider();
+    }
 
-    EffectProvider effectProvider();
+    default ItemMappings loadItemMappings() {
+        return this.contentProvider().loadItemMappings();
+    }
 
-    ItemStackProvider itemStackProvider();
+    default EffectProvider effectProvider() {
+        return this.contentProvider().effectProvider();
+    }
 
-    PropertyProvider propertyProvider();
+    default ItemStackProvider itemStackProvider() {
+        return this.contentProvider().itemStackProvider();
+    }
+
+    default PropertyProvider propertyProvider() {
+        return this.contentProvider().propertyProvider();
+    }
 
     Path dataFolder();
 
@@ -43,9 +63,15 @@ public interface BoarPlatform {
 
     BoarPlayerManager<?> playerManager();
 
-    void finalizeBlockMappings(ReferencePopulator<Block> populator);
+    default void finalizeBlockMappings(ReferencePopulator<Block> populator) {
+        this.contentProvider().finalizeBlockMappings(populator);
+    }
 
-    void finalizeEntityMappings(ReferencePopulator<EntityType> typePopulator, ReferencePopulator<EntityDefinition> definitionPopulator);
+    default void finalizeEntityMappings(ReferencePopulator<EntityType> typePopulator, ReferencePopulator<EntityDefinition> definitionPopulator) {
+        this.contentProvider().finalizeEntityMappings(typePopulator, definitionPopulator);
+    }
 
-    void finalizeItemMappings(ReferencePopulator<Item> populator);
+    default void finalizeItemMappings(ReferencePopulator<Item> populator) {
+        this.contentProvider().finalizeItemMappings(populator);
+    }
 }

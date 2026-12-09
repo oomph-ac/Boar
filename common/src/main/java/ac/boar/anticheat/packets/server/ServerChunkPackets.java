@@ -66,7 +66,7 @@ public class ServerChunkPackets {
         final Dimension dimension = DimensionUtil.dimensionFromId(packet.getDimension());
         final BoarChunkSection[] sections = new BoarChunkSection[dimension.height() >> 4];
         final boolean[] knownSections = new boolean[sections.length];
-        final int airId = player.mappingInfo.airId();
+        final int airId = player.gameContent.blocks().airId();
         final ChunkSectionCache cache = Boar.getInstance().getChunkCache();
 
         final ByteBuf buf = packet.getData().retainedDuplicate();
@@ -138,7 +138,7 @@ public class ServerChunkPackets {
                 continue;
             }
 
-            final int airId = player.mappingInfo.airId();
+            final int airId = player.gameContent.blocks().airId();
             BoarChunkSection section = null;
             if (result == SubChunkRequestResult.SUCCESS) {
                 if (entry.getData() != null) {
@@ -210,7 +210,7 @@ public class ServerChunkPackets {
 
         final Dimension dimension = DimensionUtil.dimensionFromId(packet.getDimension());
         final int sectionCount = dimension.height() >> 4;
-        final BoarChunkSection air = Boar.getInstance().getChunkCache().allAirSection(player.mappingInfo.airId());
+        final BoarChunkSection air = Boar.getInstance().getChunkCache().allAirSection(player.gameContent.blocks().airId());
         // The client never requests these sections. It fills each one with air when the chunk arrives
         // (LevelChunk::setClientNeedsToRequestSubchunks 0x10a09daac), and later block updates land in them block by block,
         // from UpdateBlockPacket and UpdateSubChunkBlocksPacket alike (UpdateSubChunkBlocksPacket handler lambda 0x10311a46c).

@@ -101,7 +101,7 @@ public final class BlockPlace {
             return Result.refused("ITEM_USE(place): null block position", packet);
         }
 
-        if (player.mappingInfo.isItemFrame(packet.getBlockDefinition())) {
+        if (player.gameContent.blocks().isItemFrame(packet.getBlockDefinition())) {
             return Result.of(Outcome.NOTHING, packet);
         }
 
@@ -225,7 +225,7 @@ public final class BlockPlace {
 
         final Boolean open = getOrNull(clicked, Properties.OPEN);
         if (open != null) {
-            writes.add(new BlockWrite(position, 0, player.mappingInfo.fromIntermediary().applyAsInt(clicked.with(Properties.OPEN, !open).intermediaryId())));
+            writes.add(new BlockWrite(position, 0, player.gameContent.blocks().fromIntermediary().applyAsInt(clicked.with(Properties.OPEN, !open).intermediaryId())));
             result = InteractionResult.SUCCESS;
 
             if (BlockMappings.get().getDoorBlocks().contains(block)) {
@@ -233,7 +233,7 @@ public final class BlockPlace {
                 final BoarBlockState bottom = player.compensatedWorld.getBlockState(bottomPos, 0);
                 if (!bottomPos.equals(position) && bottom.is(block)) {
                     final boolean bottomOpen = !bottom.get(Properties.OPEN);
-                    writes.add(new BlockWrite(bottomPos, 0, player.mappingInfo.fromIntermediary().applyAsInt(bottom.with(Properties.OPEN, bottomOpen).intermediaryId())));
+                    writes.add(new BlockWrite(bottomPos, 0, player.gameContent.blocks().fromIntermediary().applyAsInt(bottom.with(Properties.OPEN, bottomOpen).intermediaryId())));
                     note = "door top clicked=" + position + " -> bottom " + bottomPos + " open=" + bottomOpen;
                 }
             }
@@ -258,14 +258,14 @@ public final class BlockPlace {
                 final Vector3i target = fillClicked ? position : neighbor;
                 final BoarBlockState targetState = fillClicked ? clicked : player.compensatedWorld.getBlockState(neighbor, 0);
                 final int layer = !targetState.isAir() && canHoldWater(targetState) ? 1 : 0;
-                writes.add(new BlockWrite(target, layer, player.mappingInfo.waterId()));
+                writes.add(new BlockWrite(target, layer, player.gameContent.blocks().waterId()));
             }
             return this.usedItem(packet, clicked, heldItem, writes, HeldItemChange.EMPTY_BUCKET, null, null);
         } else if (item.is(Items.LAVA_BUCKET)) {
-            writes.add(new BlockWrite(neighbor, 0, player.mappingInfo.lavaDefinition().getRuntimeId()));
+            writes.add(new BlockWrite(neighbor, 0, player.gameContent.blocks().lavaDefinition().getRuntimeId()));
             return this.usedItem(packet, clicked, heldItem, writes, HeldItemChange.EMPTY_BUCKET, null, null);
         } else if (item.is(Items.POWDER_SNOW_BUCKET)) {
-            writes.add(new BlockWrite(neighbor, 0, player.mappingInfo.powderSnowDefinition().getRuntimeId()));
+            writes.add(new BlockWrite(neighbor, 0, player.gameContent.blocks().powderSnowDefinition().getRuntimeId()));
             return this.usedItem(packet, clicked, heldItem, writes, HeldItemChange.EMPTY_BUCKET, null, null);
         } else if (item.is(Items.BUCKET)) {
             final BoarBlockState secondLayer = player.compensatedWorld.getBlockState(position, 1);
@@ -286,7 +286,7 @@ public final class BlockPlace {
                 return this.usedItem(packet, clicked, heldItem, writes, HeldItemChange.NONE, null, null);
             }
 
-            writes.add(new BlockWrite(position, layer, player.mappingInfo.airId()));
+            writes.add(new BlockWrite(position, layer, player.gameContent.blocks().airId()));
             return this.usedItem(packet, clicked, heldItem, writes, HeldItemChange.FILL_BUCKET, BoarItemStack.of(player.getSession(), itemRef, 1).toItemData(player.getSession()), null);
         }
 
@@ -330,7 +330,7 @@ public final class BlockPlace {
         if (claimed && !movesAsStone(state)) {
             return new Placement(placePos, replacedRuntimeId, -1, replacesClicked, slabMergePos != null, "claimed block " + state.block() + " of an item Boar does not know");
         }
-        final int placedRuntimeId = player.mappingInfo.fromIntermediary().applyAsInt(state.intermediaryId());
+        final int placedRuntimeId = player.gameContent.blocks().fromIntermediary().applyAsInt(state.intermediaryId());
 
         // Don't place block if position is obstructed
         final String blocker = this.mayPlace(placePos, placedRuntimeId, slabMergePos != null);

@@ -150,7 +150,7 @@ public class BoatTicker extends VehicleTicker {
             if (!this.player.compensatedWorld.getBlockState(pos.getX(), pos.getY(), pos.getZ(), 0).is(Blocks.LILY_PAD)) {
                 continue;
             }
-            this.player.compensatedWorld.updateBlock(pos, 0, this.player.mappingInfo.airId());
+            this.player.compensatedWorld.updateBlock(pos, 0, this.player.gameContent.blocks().airId());
             this.player.getMovementTrace().log("boat: broke lily pad at " + pos);
         }
     }

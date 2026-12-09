@@ -109,7 +109,7 @@ public class ServerBreakBlockValidator extends BaseCheck {
 
                     if (this.breakingData.getBreakingProcess() >= 1) {
 //                        System.out.println("Finish break: " + this.breakingData);
-                        player.compensatedWorld.updateBlock(breakingData.getPosition(), 0, player.mappingInfo.airId());
+                        player.compensatedWorld.updateBlock(breakingData.getPosition(), 0, player.gameContent.blocks().airId());
                     } else {
                         continue;
                     }

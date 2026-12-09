@@ -190,7 +190,7 @@ public final class StaticSeatExit {
     private static BoarBlockState knownState(BoarPlayer player, int x, int y, int z) {
         final var raw = player.compensatedWorld.getKnownMappedRawBlockAt(x, y, z, 0);
         final var extra = player.compensatedWorld.getKnownRawBlockAt(x, y, z, 1);
-        if (raw.isEmpty() || extra.isEmpty() || !player.mappingInfo.airIds().contains(extra.getAsInt())) {
+        if (raw.isEmpty() || extra.isEmpty() || !player.gameContent.blocks().airIds().contains(extra.getAsInt())) {
             return null;
         }
         // getBlockState reads layer 0 through getRawBlockAt, which records that read for KnownBlockReads.

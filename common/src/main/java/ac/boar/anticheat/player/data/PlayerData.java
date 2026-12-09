@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.entity.component.VanillaOffsetComponent;
 import ac.boar.anticheat.entity.component.AABBShapeComponent;
 import ac.boar.anticheat.entity.component.StateVectorComponent;
@@ -72,8 +73,7 @@ public class PlayerData {
     public final static float STEP_HEIGHT = 0.5625F;
     public final static float GRAVITY = 0.08F;
 
-    // Mappings related
-    public final BlockMappingInfo mappingInfo;
+    public final GameContent gameContent;
 
     public final EntityRegistry entityRegistry = new EntityRegistry();
     public final EntityContext entityContext = this.entityRegistry.createEntity();
@@ -361,6 +361,6 @@ public class PlayerData {
     }
 
     public int fromRawBlockId(int id) {
-        return this.mappingInfo.toIntermediary().applyAsInt(id);
+        return this.gameContent.blocks().toIntermediary().applyAsInt(id);
     }
 }

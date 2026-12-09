@@ -466,8 +466,8 @@ public class CompensatedWorld {
 
         BoarChunkSection section = column[index];
         if (section == null) {
-            if (!this.player.mappingInfo.airIds().contains(block)) {
-                section = new BoarChunkSection(this.player.mappingInfo.airId());
+            if (!this.player.gameContent.blocks().airIds().contains(block)) {
+                section = new BoarChunkSection(this.player.gameContent.blocks().airId());
                 column[index] = section;
             } else {
                 return;
@@ -512,7 +512,7 @@ public class CompensatedWorld {
         try {
             final BoarChunkSection section = column.getSection(index);
             if (layer == 1 && section.hasOnlyLayerZeroStorage()) {
-                return OptionalInt.of(this.player.mappingInfo.airId());
+                return OptionalInt.of(this.player.gameContent.blocks().airId());
             }
             final int id = section.getFullBlock(x & 15, y & 15, z & 15, layer);
             return id == Integer.MIN_VALUE ? OptionalInt.empty() : OptionalInt.of(id);
@@ -526,7 +526,7 @@ public class CompensatedWorld {
     // It records no read for KnownBlockReads.
     public OptionalInt getKnownMappedRawBlockAt(int x, int y, int z, int layer) {
         final OptionalInt raw = this.getKnownRawBlockAt(x, y, z, layer);
-        if (raw.isEmpty() || !this.player.mappingInfo.isKnownRawId(raw.getAsInt())) {
+        if (raw.isEmpty() || !this.player.gameContent.blocks().isKnownRawId(raw.getAsInt())) {
             return OptionalInt.empty();
         }
         return raw;
@@ -535,26 +535,26 @@ public class CompensatedWorld {
     public int getRawBlockAt(int x, int y, int z, int layer) {
         BoarChunkSection[] column = this.getChunkSections(x >> 4, z >> 4);
         if (column == null) {
-            return player.mappingInfo.airId();
+            return player.gameContent.blocks().airId();
         }
 
         if (y < getMinY() || ((y - getMinY()) >> 4) > column.length - 1) {
             // Y likely goes above or below the height limit of this world
-            return player.mappingInfo.airId();
+            return player.gameContent.blocks().airId();
         }
 
         BoarChunkSection chunk = column[(y - getMinY()) >> 4];
         if (chunk != null) {
             try {
                 int id = chunk.getFullBlock(x & 0xF, y & 0xF, z & 0xF, layer);
-                return id == Integer.MIN_VALUE ? player.mappingInfo.airId() : id;
+                return id == Integer.MIN_VALUE ? player.gameContent.blocks().airId() : id;
             } catch (Exception e) {
                 player.fault("block read", "block " + x + "," + y + "," + z + " layer " + layer, e);
-                return player.mappingInfo.airId();
+                return player.gameContent.blocks().airId();
             }
         }
 
-        return player.mappingInfo.airId();
+        return player.gameContent.blocks().airId();
     }
 
     public int getBlockAt(int x, int y, int z, int layer) {

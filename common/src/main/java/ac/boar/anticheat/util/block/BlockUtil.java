@@ -78,7 +78,7 @@ public final class BlockUtil {
     }
 
     public static boolean determineCanBreak(final BoarPlayer player, final BoarBlockState state) {
-        if (player.mappingInfo.airIds().contains(state.definition(player).getRuntimeId())) {
+        if (player.gameContent.blocks().airIds().contains(state.definition(player).getRuntimeId())) {
             return false;
         }
 

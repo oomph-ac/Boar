@@ -13,6 +13,7 @@ import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.validator.place.GhostBlocks;
 import ac.boar.anticheat.compensated.world.CompensatedWorldImpl;
+import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.FluidState;
 import ac.boar.anticheat.data.PlayerItemInUse;
@@ -25,7 +26,6 @@ import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.accessor.EntityAccessor;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.accessor.WorldAccessor;
-import ac.boar.anticheat.player.data.BlockMappingInfo;
 import ac.boar.anticheat.player.data.HorseJumpInput;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.player.data.VehicleType;
@@ -174,10 +174,10 @@ public final class BoarPlayer extends PlayerData {
 
     @SneakyThrows
     public BoarPlayer(NetworkSession session, BoarConnection connection, Entity entity,
-                      BlockMappingInfo mappingInfo, WorldAccessor worldAccessor, EntityAccessor entityAccessor,
+                      GameContent gameContent, WorldAccessor worldAccessor, EntityAccessor entityAccessor,
                       InventoryAccessor inventoryAccessor, Map<String, AttributeInstance> defaultAttributes,
                       boolean disableMitigations) {
-        super(mappingInfo);
+        super(gameContent);
 
         this.session = session;
         this.connection = connection;

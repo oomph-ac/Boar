@@ -124,7 +124,7 @@ public final class GhostBlocks {
             UpdateBlockPacket updateWaterPacket = new UpdateBlockPacket();
             updateWaterPacket.setDataLayer(1);
             updateWaterPacket.setBlockPosition(vector);
-            updateWaterPacket.setDefinition(blockState.isWaterlogged() ? player.mappingInfo.waterDefinition() : player.mappingInfo.airDefinition());
+            updateWaterPacket.setDefinition(blockState.isWaterlogged() ? player.gameContent.blocks().waterDefinition() : player.gameContent.blocks().airDefinition());
             updateWaterPacket.getFlags().addAll(UpdateBlockPacket.FLAG_ALL_PRIORITY);
             player.getConnection().sendPacket(updateWaterPacket);
         }

@@ -76,7 +76,7 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         var raw = getKnownRawBlockAt(x, y, z, layer);
         if (raw.isEmpty()) {
             this.knownBlockReads.known = false;
-        } else if (this.knownBlockReads.checkedRawIds.add(raw.getAsInt()) && !getPlayer().mappingInfo.isKnownRawId(raw.getAsInt())) {
+        } else if (this.knownBlockReads.checkedRawIds.add(raw.getAsInt()) && !getPlayer().gameContent.blocks().isKnownRawId(raw.getAsInt())) {
             // A block ID we could not map is unknown, not air, even if the chunk data arrived.
             this.knownBlockReads.known = false;
         }

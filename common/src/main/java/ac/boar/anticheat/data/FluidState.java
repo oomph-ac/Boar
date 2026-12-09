@@ -83,7 +83,7 @@ public record FluidState(Fluid fluid, float height, int level) {
 
     private boolean isSolidFace(BoarPlayer player, Vector3i blockPos, Direction direction) {
         int ordinaryBlockId = player.compensatedWorld.getRawBlockAt(blockPos.getX(), blockPos.getY(), blockPos.getZ(), 0);
-        FallingFlowMaterial material = player.mappingInfo.fallingFlowMaterial().apply(ordinaryBlockId);
+        FallingFlowMaterial material = player.gameContent.blocks().fallingFlowMaterial().apply(ordinaryBlockId);
         if (material.isKnown()) {
             return material.appliesDownwardFlow();
         }
