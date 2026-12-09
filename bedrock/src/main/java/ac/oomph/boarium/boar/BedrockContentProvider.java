@@ -1,0 +1,99 @@
+package ac.oomph.boarium.boar;
+
+import ac.boar.anticheat.content.ContentProvider;
+import ac.boar.anticheat.content.GameContent;
+import ac.boar.anticheat.data.block.BlockStateFactory;
+import ac.boar.anticheat.data.effect.EffectProvider;
+import ac.boar.anticheat.data.enchantment.EnchantmentProvider;
+import ac.boar.anticheat.data.inventory.ItemStackProvider;
+import ac.boar.anticheat.util.ReferencePopulator;
+import ac.boar.mappings.block.Block;
+import ac.boar.mappings.block.BlockMappings;
+import ac.boar.mappings.block.PropertyProvider;
+import ac.boar.mappings.entity.EntityDefinition;
+import ac.boar.mappings.entity.EntityType;
+import ac.boar.mappings.item.Item;
+import ac.boar.mappings.item.ItemMappings;
+import ac.oomph.boarium.boar.blocks.BedrockBlock;
+import ac.oomph.boarium.boar.blocks.BedrockBlockMappings;
+import ac.oomph.boarium.boar.blocks.BedrockBlockTable;
+import ac.oomph.boarium.boar.blocks.BedrockPalette;
+import ac.oomph.boarium.boar.blocks.BedrockProperties;
+import ac.oomph.boarium.boar.blocks.BedrockState;
+import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
+
+/**
+ * Boar's content for a Bedrock client: the vanilla tables of the client's version, and the custom content of the packets that start its game.
+ * Block data comes from the Bedrock block table, entity data from {@link BedrockEntities} and item data from {@link BedrockItems}.
+ */
+public final class BedrockContentProvider implements ContentProvider<BedrockContentProvider.GameStart> {
+    public static final BedrockContentProvider INSTANCE = new BedrockContentProvider();
+
+    private BedrockContentProvider() {
+    }
+
+    /**
+     * The client's protocol and the StartGame it was sent.
+     *
+     * @param protocol the client's protocol, which picks the vanilla tables
+     * @param startGame the StartGame the client was sent, which sets its block runtime IDs and adds the server's custom blocks
+     */
+    public record GameStart(int protocol, StartGamePacket startGame) {
+    }
+
+    // The caller must give the content's blocks to BedrockPalette.release once the player has left; players whose clients got the same StartGame share its palette.
+    @Override
+    public GameContent gameContent(GameStart start) {
+        return new GameContent(BedrockPalette.mappingInfo(BedrockBlockTable.forProtocol(start.protocol()), start.startGame()));
+    }
+
+    @Override
+    public BlockMappings loadBlockMappings() {
+        return new BedrockBlockMappings(BedrockItems.ITEM_TO_BLOCK);
+    }
+
+    @Override
+    public BlockStateFactory blockStateFactory() {
+        return BedrockState.FACTORY;
+    }
+
+    @Override
+    public PropertyProvider propertyProvider() {
+        return BedrockProperties.INSTANCE;
+    }
+
+    @Override
+    public ItemMappings loadItemMappings() {
+        return BedrockItems.INSTANCE;
+    }
+
+    @Override
+    public ItemStackProvider itemStackProvider() {
+        return BedrockItems.INSTANCE;
+    }
+
+    @Override
+    public EffectProvider effectProvider() {
+        return BedrockEffects.INSTANCE;
+    }
+
+    @Override
+    public EnchantmentProvider enchantmentProvider() {
+        return BedrockEnchantments.INSTANCE;
+    }
+
+    @Override
+    public void finalizeBlockMappings(ReferencePopulator<Block> populator) {
+        BedrockBlock.populate(populator);
+    }
+
+    @Override
+    public void finalizeItemMappings(ReferencePopulator<Item> populator) {
+        BedrockItems.populate(populator);
+    }
+
+    @Override
+    public void finalizeEntityMappings(ReferencePopulator<EntityType> typePopulator, ReferencePopulator<EntityDefinition> definitionPopulator) {
+        BedrockEntities.populate(typePopulator, definitionPopulator);
+    }
+}

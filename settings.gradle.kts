@@ -9,4 +9,6 @@ pluginManagement {
 
 include(":api")
 include(":common")
+include(":bedrock")
+include(":blockdata")
 include(":geyser")
