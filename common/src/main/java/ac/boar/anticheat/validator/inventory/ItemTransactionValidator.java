@@ -390,12 +390,9 @@ public final class ItemTransactionValidator {
                             // ScaffoldingBlockItem::_useOn (0x109936f38) grows the column up for a click on scaffolding, or on the top or bottom of a spot with scaffolding behind it (face ^ 1 is the opposite face).
                             // The client then places nothing; the server places the block and sends it.
                             // The clicked block can be one the server just placed and Boar does not have yet, so Boar must not refuse the click as a click on the air.
+                            // Any other click places as a block item does, also a side click on scaffolding with scaffolding behind it.
                             final boolean scaffoldingBehind = player.compensatedWorld.getBlockState(BlockUtil.getBlockPosition(position, blockFace ^ 1), 0).is(Blocks.SCAFFOLDING);
                             if (scaffoldingBehind ? blockFace <= 1 : boarState.is(Blocks.SCAFFOLDING)) {
-                                return true;
-                            }
-                            // Any other click places as a block item does, also a side click on scaffolding with scaffolding behind it. A spot that holds scaffolding takes no block.
-                            if (player.compensatedWorld.getBlockState(newBlockPos, 0).is(Blocks.SCAFFOLDING)) {
                                 return true;
                             }
                         }
