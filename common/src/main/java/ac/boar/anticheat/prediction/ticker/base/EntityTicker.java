@@ -302,6 +302,7 @@ public class EntityTicker {
         if (player.abilities.abilities.contains(Ability.NO_CLIP)) {
             player.getMovementTrace().log("move: noclip, no collision applied");
             player.setPos(player.stateVector.position.add(vec3));
+            player.boxFromPosition = false;
             return null;
         }
 
@@ -315,6 +316,9 @@ public class EntityTicker {
 
         Vec3 oldVec3 = vec3.clone();
         boolean wasOnGround = player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
+        // After its own moves the client's box stands on the floor, but Boar's position taken from the eyes it sends can sit up to one float step of the eyes' Y inside it (0.000015 at Y 256), so a move that asks for no Y and only lifts the box out of that step is no vertical collision.
+        // After a server position the client's box is rounded the same way (boxFromPosition), so there the lift is a vertical collision.
+        final float eyesUlp = player.boxFromPosition ? 0 : Math.ulp(Math.abs(player.stateVector.position.y) + player.getPlayerYOffset());
         final Collider.MoveResult moveResult = Collider.collideMove(
                 player,
                 Collider.maybeBackOffFromEdge(player, vec3),
@@ -333,7 +337,10 @@ public class EntityTicker {
         boolean collidedZ = Math.abs(vec3.z - vec32.z) >= COLLISION_EPSILON;
         player.setHorizontalCollision(collidedX, collidedZ);
         // FinalizeMoveSystemImpl::tickFinalizeMoveSystem
-        player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, Math.abs(vec3.y - vec32.y) > FLT_EPSILON);
+        final float lift = vec32.y - vec3.y;
+        final boolean eyesRoundingLift = vec3.y == 0 && lift > 0 && lift <= eyesUlp;
+        player.boxFromPosition = false;
+        player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, Math.abs(vec3.y - vec32.y) > FLT_EPSILON && !eyesRoundingLift);
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && vec3.y < 0.0F) || (wasOnGround && !player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && Math.abs(vec3.y) <= COLLISION_EPSILON));
 
         // Vanilla zeroes the velocity on each axis that the sneak edge guard reduced to zero

@@ -110,6 +110,7 @@ public class VehiclePackets {
         // While riding, setPos does not move the box (PlayerData.setPos), so it is still where the ride started. Move it to the position,
         // and drop the cached block at the old position, like setPos does. A dismount teleport below moves both again.
         player.setBoundingBox(player.stateVector.position);
+        player.boxFromPosition = true;
         player.inBlockState = null;
 
         // A teleport accepted while riding only counts if it is the one the server sent right before the dismount.

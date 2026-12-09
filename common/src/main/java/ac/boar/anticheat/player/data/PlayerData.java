@@ -113,6 +113,9 @@ public class PlayerData {
     public final StateVectorComponent stateVector = this.entityContext.addComponent(StateVectorComponent.TYPE, new StateVectorComponent());
     // Keep accepted packet origin Y separately since the feet conversion can lose float precision - yes, I tested that out
     public float nativeOriginY;
+    // The client's box was last set from a position, not by a move.
+    // ActorSetPosSystemImpl::_tickActorUpdatePositionAndAABBSystem2 (10505c6f4) then puts its bottom at the position's Y less the height offset, as Boar does.
+    public boolean boxFromPosition;
 
     // Sprinting, sneaking, swimming and other status.
     public final ActorDataFlagComponent actorDataFlag = this.entityContext.addComponent(ActorDataFlagComponent.TYPE, new ActorDataFlagComponent());

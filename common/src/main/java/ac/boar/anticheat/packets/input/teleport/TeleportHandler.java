@@ -75,6 +75,11 @@ public class TeleportHandler {
     protected void processExempted(BoarPlayer player) {
         player.setPos(player.claim.position().clone());
         player.nativeOriginY = player.claim.nativeOriginY();
+        // The client moved by itself, so its box no longer comes from a server position.
+        // A frozen (NO_AI) client takes this path before the immobile one, but it does not move.
+        if (!player.isImmobile()) {
+            player.boxFromPosition = false;
+        }
 
         // Clear velocity out manually since we haven't handled em.
         player.certainVelocity = null;

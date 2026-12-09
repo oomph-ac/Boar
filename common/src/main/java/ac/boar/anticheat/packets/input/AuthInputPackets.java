@@ -342,6 +342,12 @@ public class AuthInputPackets extends TeleportHandler {
                     + " inLoadingScreen=" + player.inLoadingScreen
                     + " sinceLoadingScreen=" + player.sinceLoadingScreen + ")");
             processExempted(player);
+        } else if (player.isImmobile()) {
+            // From the first input after the NO_AI flag, the client's MobTravelImmobileFilterSystem removes the player's travel and ImmobileSystem::doImmobileSystem (104a529ec) zeroes its velocity, a knockback included.
+            player.getMovementTrace().log("path: immobile (NO_AI), no movement expected");
+            // SetPreviousPositionSystem still runs.
+            player.stateVector.prevPosition = player.stateVector.position.clone();
+            processImmobile(player);
         } else {
             player.getMovementTrace().log("path: prediction");
             tick.start = MovementSnapshotComponent.extract(player);
@@ -444,6 +450,7 @@ public class AuthInputPackets extends TeleportHandler {
     private static void leaveRide(final BoarPlayer player, final PlayerAuthInputPacket packet, final ExitStart start) {
         player.vehicleData = null;
         player.setPos(start.feet());
+        player.boxFromPosition = true;
         // Store both floats the client uses. Undoing the feet subtraction can lose a bit of precision.
         player.nativeOriginY = start.actorY();
         player.stateVector.velocity = Vec3.ZERO.clone();

@@ -77,6 +77,7 @@ public final class StaticSeatData {
         final Vector3f origin = seatOrigin(player);
         player.setPos(new Vec3(origin.getX(), origin.getY() - player.getYOffset(), origin.getZ()));
         player.nativeOriginY = origin.getY();
+        player.boxFromPosition = true;
         player.clearMovementForImmobileInput();
         player.lastTickFinalVelocity = Vec3.ZERO.clone();
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, this.mountGround);

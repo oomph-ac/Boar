@@ -16,6 +16,7 @@ import java.util.Map;
 // The fields of the player that the tick writes and that no component holds yet, as part of a MovementSnapshotComponent.
 public final class PlayerFieldSnapshot {
     private final float nativeOriginY;
+    private final boolean boxFromPosition;
 
     private final Vec3 lastTickFinalVelocity;
     private final Vector certainVelocity, bestPossibility;
@@ -40,6 +41,7 @@ public final class PlayerFieldSnapshot {
 
     PlayerFieldSnapshot(final BoarPlayer player) {
         this.nativeOriginY = player.nativeOriginY;
+        this.boxFromPosition = player.boxFromPosition;
 
         this.lastTickFinalVelocity = player.lastTickFinalVelocity.clone();
         this.certainVelocity = player.certainVelocity;
@@ -71,6 +73,7 @@ public final class PlayerFieldSnapshot {
     // Copies the vectors and the map again on every call, so the same snapshot can be put back more than once.
     void unpack(final BoarPlayer player) {
         player.nativeOriginY = this.nativeOriginY;
+        player.boxFromPosition = this.boxFromPosition;
 
         player.lastTickFinalVelocity = this.lastTickFinalVelocity.clone();
         player.certainVelocity = this.certainVelocity;
