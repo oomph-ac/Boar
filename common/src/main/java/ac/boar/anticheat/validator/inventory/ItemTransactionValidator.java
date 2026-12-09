@@ -18,6 +18,7 @@ import ac.boar.anticheat.util.block.BlockUtil;
 import ac.boar.anticheat.util.math.Axis;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Direction;
+import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.validator.inventory.click.ItemRequestProcessor;
 import ac.boar.mappings.block.Block;
 import ac.boar.mappings.block.BlockMappings;
@@ -211,7 +212,9 @@ public final class ItemTransactionValidator {
                     return fail("ITEM_USE: held item mismatch, heldSlot=" + inventory.heldItemSlot + ", predicted=" + describe(SD1) + ", claimed=" + describe(packet.getItemInHand()));
                 }
 
-                float distance = player.stateVector.position.toVector3f().distanceSquared(position.getX(), position.getY(), position.getZ());
+                // ItemUseInventoryTransaction::handle (0x109819d6c) measures from the player's position, which is the feet plus the Y offset, to the clicked block's corner.
+                final Vec3 playerPosition = player.stateVector.position.up(player.getYOffset());
+                float distance = playerPosition.toVector3f().distanceSquared(position.getX(), position.getY(), position.getZ());
                 boolean isValidPos = MathUtil.isValid(position);
                 // ItemUseInventoryTransaction::handle checks no reach for a click on the air or a spear jab, which name no block. GameMode::baseUseItemAsAttack sends the jab as action 3 at 0, 0, 0.
                 final boolean jab = packet.getActionType() == 3 && Vector3i.ZERO.equals(packet.getBlockPosition());
@@ -219,9 +222,9 @@ public final class ItemTransactionValidator {
                     if (isValidPos) {
                         BlockUtil.restoreCorrectBlock(player, BlockUtil.getBlockPosition(position, packet.getBlockFace()));
                         BlockUtil.restoreCorrectBlock(player, position);
-                        placementDebug("denied clicked=" + position + " face=" + packet.getBlockFace() + " reason=too far from " + player.stateVector.position + ", resynced");
+                        placementDebug("denied clicked=" + position + " face=" + packet.getBlockFace() + " reason=too far from " + playerPosition + ", resynced");
                     }
-                    return fail("ITEM_USE: invalid block position " + position + ", distanceSq=" + distance + ", playerPos=" + player.stateVector.position);
+                    return fail("ITEM_USE: invalid block position " + position + ", distanceSq=" + distance + ", pos=" + playerPosition);
                 }
 
                 // The rest is going to validate by Geyser.
