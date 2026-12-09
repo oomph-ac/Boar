@@ -27,12 +27,3 @@ tasks.register<JavaExec>("generateBedrockBlockUnion") {
 tasks.named("processResources") {
     mustRunAfter(":blockdata:generateBedrockBlocks")
 }
-
-// The comments of this code came from boarium, which does not check them as javadoc. The checks that indra turns on come before these arguments, which turn them off again.
-tasks.withType<JavaCompile>().configureEach {
-    options.compilerArgumentProviders.add(CommandLineArgumentProvider { listOf("-Xdoclint:-accessibility,-html,-reference,-syntax") })
-}
-
-tasks.withType<Javadoc>().configureEach {
-    (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:none", "-quiet")
-}

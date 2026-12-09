@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A custom block permutation's condition, in the small part of Molang that Boar reads: q.block_state('name') or query.block_state('name'), ==, !=, !, &&, ||, parentheses,
+ * A custom block permutation's condition, in the small part of Molang that Boar reads: q.block_state('name') or query.block_state('name'), ==, !=, !, {@code &&}, ||, parentheses,
  * and number, 'string', true and false literals. Anything else, such as another query, math, or a comparison of a string with a number, is unknown to Boar.
  * q.block_property is the older name of q.block_state: the client registers both with the same function (ExpressionNode::_initializeMolangQueries).
  * The client applies a permutation when the condition's value, cut to an integer, is not 0 (BlockDefinitionGroup::initializeBlockFromDefinition).
