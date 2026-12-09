@@ -262,7 +262,11 @@ public class PlayerData {
         this.bestPossibility = Vector.NONE;
     }
 
+    // As SprintTriggerSystem::setSprinting 104c78de8, nothing changes while the flag already has the value, also when the sprint speed does not match it.
     public final void setSprinting(boolean sprinting) {
+        if (this.actorDataFlag.has(EntityFlag.SPRINTING) == sprinting) {
+            return;
+        }
         this.actorDataFlag.set(EntityFlag.SPRINTING, sprinting);
         final AttributeInstance lv = this.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
         if (lv == null) {

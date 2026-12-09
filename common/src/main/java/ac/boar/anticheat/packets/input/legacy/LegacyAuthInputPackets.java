@@ -229,7 +229,8 @@ public class LegacyAuthInputPackets {
             // The client keeps the swim and the sprint flag while the input vector's length is at least 0.7071 long, in any direction
             // as-per SwimTriggerSystem::doTick
             if (player.input.moveVector().z <= 0 && player.actorDataFlag.has(EntityFlag.SPRINTING) && !player.actorDataFlag.has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
-                player.actorDataFlag.set(EntityFlag.SPRINTING, false);
+                // As in the client's own stop (SprintTriggerSystem::setSprinting 104c78de8), the sprint speed goes with the flag.
+                player.setSprinting(false);
                 if (!player.disableMitigations()) { // tell the server that the player "wants" to stop sprinting.
                     packet.getInputData().add(PlayerAuthInputData.STOP_SPRINTING);
                 }
