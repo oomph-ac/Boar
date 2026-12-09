@@ -1,5 +1,8 @@
 package ac.oomph.boarium.boar.blocks;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.cloudburstmc.nbt.NbtMap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -10,14 +13,19 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
@@ -65,6 +73,51 @@ class BedrockBlockTableTest {
         assertEquals("1.26.33.1", table.sourceVersion());
         assertEquals(18168865, table.blockVersion());
         assertSame(BedrockBlockTable.get(), BedrockBlockTable.get());
+    }
+
+    // A protocol's table has the tags of its version: oak leaves get minecraft:leaves, and the straw bed minecraft:is_hoe_item_destructible, in 1.26.50.
+    @Test
+    void tags() {
+        assertEquals(List.of("minecraft:is_pickaxe_item_destructible", "minecraft:stone"), table.tags(table.firstIndex("minecraft:stone")));
+        assertEquals(List.of("minecraft:is_pickaxe_item_destructible", "minecraft:diamond_tier_destructible", "minecraft:diamond_pick_diggable"), table.tags(table.firstIndex("minecraft:obsidian")));
+        assertEquals(List.of(), table.tags(table.firstIndex("minecraft:air")));
+        assertEquals(List.of("minecraft:is_hoe_item_destructible"), table.tags(table.firstIndex("minecraft:oak_leaves")));
+        assertEquals(List.of("minecraft:leaves", "minecraft:is_hoe_item_destructible"), tags(2193, "minecraft:oak_leaves"));
+        assertEquals(List.of(), tags(2168, "minecraft:straw_bed"));
+        assertEquals(List.of("minecraft:is_hoe_item_destructible"), tags(2193, "minecraft:straw_bed"));
+
+        BedrockBlockTable shared = BedrockBlockUnion.get().table();
+        assertThrows(IllegalStateException.class, () -> shared.tags(shared.firstIndex("minecraft:oak_leaves")));
+    }
+
+    // Every block's tags in each protocol's table are those of its version's block types.
+    @Test
+    void tagsAreTheBlockTypes() throws IOException {
+        for (Map.Entry<Integer, String> version : BedrockBlockTable.VERSIONS.entrySet()) {
+            BedrockBlockTable table = BedrockBlockTable.forProtocol(version.getKey());
+            Path path = Path.of("../blockdata/data/bedrock/1." + version.getValue().replace('_', '.') + "/block_types.json.gz");
+            JsonObject types;
+            try (Reader in = new InputStreamReader(new GZIPInputStream(Files.newInputStream(path)), StandardCharsets.UTF_8)) {
+                types = new JsonParser().parse(in).getAsJsonObject();
+            }
+            int blocks = 0;
+            for (int i = 0; i < table.paletteSize(); i += table.stateCount(table.name(i))) {
+                // A block type with no tags has no tags list.
+                JsonElement listed = types.getAsJsonObject(table.name(i)).get("tags");
+                List<String> expected = new ArrayList<>();
+                if (listed != null) {
+                    listed.getAsJsonArray().forEach(tag -> expected.add(tag.getAsString()));
+                }
+                assertEquals(expected, table.tags(i), version.getValue() + " " + table.name(i));
+                blocks++;
+            }
+            assertEquals(types.entrySet().size(), blocks, version.getValue());
+        }
+    }
+
+    private static List<String> tags(int protocol, String name) {
+        BedrockBlockTable table = BedrockBlockTable.forProtocol(protocol);
+        return table.tags(table.firstIndex(name));
     }
 
     @Test
@@ -265,29 +318,56 @@ class BedrockBlockTableTest {
         BedrockBlockTable loaded = BedrockBlockTable.load(new ByteArrayInputStream(gzip(data)));
 
         byte[] newerFormat = data.clone();
-        newerFormat[7] = 3;
+        newerFormat[7] = 4;
         IOException format = assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(newerFormat))));
-        assertTrue(format.getMessage().contains("format 3"), format.getMessage());
+        assertTrue(format.getMessage().contains("format 4"), format.getMessage());
 
-        // The table ends with the default states (a count, then a u16 per block name), after the last entry's shape, flags, hardness and friction.
+        // The table ends with the default states (a count, then a u16 per block name) and the tags (a count, then per block name a u8 count and a u16 per tag), after the last entry's shape, flags, hardness and friction.
         int blocks = 0;
+        int tags = 4;
         for (int i = 0; i < loaded.paletteSize(); i += loaded.stateCount(loaded.name(i))) {
             blocks++;
+            tags += 1 + 2 * loaded.tags(i).size();
         }
         int defaults = 4 + 2 * blocks;
         byte[] unknownFlag = data.clone();
-        unknownFlag[data.length - defaults - 9] = 4;
+        unknownFlag[data.length - tags - defaults - 9] = 4;
         assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(unknownFlag))));
 
         // The last block's default set to palette entry 0, which is another block's
         byte[] foreignDefault = data.clone();
-        foreignDefault[data.length - 2] = 0;
-        foreignDefault[data.length - 1] = 0;
+        foreignDefault[data.length - tags - 2] = 0;
+        foreignDefault[data.length - tags - 1] = 0;
         assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(foreignDefault))));
 
         byte[] missingDefault = data.clone();
-        missingDefault[data.length - defaults + 3]--;
+        missingDefault[data.length - tags - defaults + 3]--;
         assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(missingDefault))));
+
+        byte[] missingTags = data.clone();
+        missingTags[data.length - tags + 3]--;
+        assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(missingTags))));
+
+        // A protocol's table must have the tags of every block, and the shared table, which ends with a tag count of 0, must have none.
+        byte[] noTags = Arrays.copyOf(data, data.length - tags + 4);
+        Arrays.fill(noTags, noTags.length - 4, noTags.length, (byte) 0);
+        assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(noTags))));
+        byte[] shared;
+        try (InputStream in = new GZIPInputStream(BedrockBlockTable.class.getResourceAsStream(BedrockBlockUnion.RESOURCE))) {
+            shared = in.readAllBytes();
+        }
+        BedrockBlockTable.load(new ByteArrayInputStream(gzip(shared)));
+        BedrockBlockTable union = BedrockBlockUnion.get().table();
+        int sharedBlocks = 0;
+        for (int i = 0; i < union.paletteSize(); i += union.stateCount(union.name(i))) {
+            sharedBlocks++;
+        }
+        byte[] sharedTags = Arrays.copyOf(shared, shared.length + sharedBlocks);
+        sharedTags[shared.length - 4] = (byte) (sharedBlocks >>> 24);
+        sharedTags[shared.length - 3] = (byte) (sharedBlocks >>> 16);
+        sharedTags[shared.length - 2] = (byte) (sharedBlocks >>> 8);
+        sharedTags[shared.length - 1] = (byte) sharedBlocks;
+        assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(sharedTags))));
 
         assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(Arrays.copyOf(data, data.length + 1)))));
         assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(Arrays.copyOf(data, data.length - 1)))));

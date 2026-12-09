@@ -26,7 +26,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Writes the Bedrock block tables of the bedrock module, one from each folder of Bedrock data in blockdata/data/bedrock (see each folder's README): the block palette, the dump of every block state from Bedrock Dedicated Server, and each block's default state.
+ * Writes the Bedrock block tables of the bedrock module, one from each folder of Bedrock data in blockdata/data/bedrock (see each folder's README): the block palette, the dump of every block state from Bedrock Dedicated Server, and each block's default state and tags.
  * They are joined by network hash, the FNV-1a 32 hash of a palette entry's name and states, which the dump lists as blockStateHash and the block types as defaultBlockStateHash.
  *
  * The table is gzip over big-endian DataOutputStream data, in this order:
@@ -34,12 +34,13 @@ import java.util.zip.GZIPOutputStream;
  * strings (count, UTF each);
  * shapes (count; per shape: box count u8, then minX, minY, minZ, maxX, maxY, maxZ as floats per box), in order of first use by palette index, each with the dump's boxes in the dump's order;
  * palette entries in runtime ID order (count; per entry: name, network hash, state count u8, then per state: key, NBT tag type u8 (1 byte, 3 int, 8 string), value; then shape u16, flags u8, hardness and friction as floats);
- * default states (count; per block name, in palette order: the palette index of its default state, u16).
- * A name, key or string value is a u16 string index.
+ * default states (count; per block name, in palette order: the palette index of its default state, u16);
+ * block tags (count; per block name, in palette order: tag count u8, then each tag).
+ * A name, key, string value or tag is a u16 string index.
  */
 public final class BedrockBlockGenerator {
     private static final int MAGIC = 0x424E4254;
-    private static final int FORMAT = 2;
+    private static final int FORMAT = 3;
 
     private static final int CAN_CONTAIN_LIQUID_SOURCE = 1;
     private static final int SOLID = 2;
@@ -94,7 +95,7 @@ public final class BedrockBlockGenerator {
     private byte[] build(Path palettePath, Path dumpPath, Path typesPath) throws IOException {
         List<NbtMap> palette = readPalette(palettePath);
         List<DumpState> dump = readDump(dumpPath);
-        Map<String, Integer> defaultHashes = readDefaults(typesPath);
+        Map<String, BlockType> types = readTypes(typesPath);
         require(dump.size() == palette.size(), "The dump has " + dump.size() + " states, the palette " + palette.size());
         require(palette.size() <= 0xFFFF, "Palette has " + palette.size() + " entries, more than a u16 holds");
 
@@ -127,18 +128,21 @@ public final class BedrockBlockGenerator {
         }
 
         List<Integer> defaults = new ArrayList<>();
+        List<List<String>> tags = new ArrayList<>();
         for (int i = 0; i < palette.size(); i++) {
             String name = palette.get(i).getString("name");
             if (i > 0 && name.equals(palette.get(i - 1).getString("name"))) {
                 continue;
             }
-            Integer hash = defaultHashes.get(name);
-            require(hash != null, "The block types have no default state for " + name);
-            Integer index = byHash.get(hash);
+            BlockType type = types.get(name);
+            require(type != null, "The block types have no default state for " + name);
+            Integer index = byHash.get(type.defaultHash());
             require(index != null && palette.get(index).getString("name").equals(name), "The default state of " + name + " is not one of its palette entries");
+            require(type.tags().size() <= 0xFF, name + " has more than 255 tags");
             defaults.add(index);
+            tags.add(type.tags());
         }
-        require(defaults.size() == defaultHashes.size(), "The block types list " + defaultHashes.size() + " blocks, the palette " + defaults.size());
+        require(defaults.size() == types.size(), "The block types list " + types.size() + " blocks, the palette " + defaults.size());
 
         Map<List<Float>, Integer> shapeIds = new HashMap<>();
         List<float[]> shapes = new ArrayList<>();
@@ -206,6 +210,14 @@ public final class BedrockBlockGenerator {
         for (int index : defaults) {
             data.writeShort(index);
         }
+
+        data.writeInt(tags.size());
+        for (List<String> blockTags : tags) {
+            data.writeByte(blockTags.size());
+            for (String tag : blockTags) {
+                data.writeShort(string(tag));
+            }
+        }
         data.flush();
 
         require(strings.size() <= 0xFFFF, "More than 65535 strings");
@@ -236,30 +248,45 @@ public final class BedrockBlockGenerator {
         }
     }
 
-    // The network hash of each block's default state, by name
-    private static Map<String, Integer> readDefaults(Path path) throws IOException {
-        Map<String, Integer> defaults = new HashMap<>();
+    private record BlockType(int defaultHash, List<String> tags) {
+    }
+
+    // The network hash of each block's default state, and its tags, by name
+    private static Map<String, BlockType> readTypes(Path path) throws IOException {
+        Map<String, BlockType> types = new HashMap<>();
         try (JsonReader json = new JsonReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(path)), StandardCharsets.UTF_8))) {
             json.beginObject();
             while (json.hasNext()) {
                 String name = json.nextName();
                 Long hash = null;
+                List<String> tags = null;
                 json.beginObject();
                 while (json.hasNext()) {
-                    if (json.nextName().equals("defaultBlockStateHash")) {
-                        hash = json.nextLong();
-                    } else {
-                        json.skipValue();
+                    switch (json.nextName()) {
+                        case "defaultBlockStateHash" -> hash = json.nextLong();
+                        case "tags" -> tags = readStrings(json);
+                        default -> json.skipValue();
                     }
                 }
                 json.endObject();
                 require(hash != null && hash >= 0 && hash <= 0xFFFFFFFFL, "Block type " + name + " has no 32-bit defaultBlockStateHash");
-                require(defaults.put(name, (int) (long) hash) == null, "Block type " + name + " is listed twice");
+                // A block type with no tags has no tags list.
+                require(types.put(name, new BlockType((int) (long) hash, tags == null ? List.of() : tags)) == null, "Block type " + name + " is listed twice");
             }
             json.endObject();
             require(json.peek() == JsonToken.END_DOCUMENT, path + " has data after its object");
         }
-        return defaults;
+        return types;
+    }
+
+    private static List<String> readStrings(JsonReader json) throws IOException {
+        List<String> values = new ArrayList<>();
+        json.beginArray();
+        while (json.hasNext()) {
+            values.add(json.nextString());
+        }
+        json.endArray();
+        return List.copyOf(values);
     }
 
     private List<DumpState> readDump(Path path) throws IOException {

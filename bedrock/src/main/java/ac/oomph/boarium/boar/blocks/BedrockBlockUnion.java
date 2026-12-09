@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 
 /**
  * One block table with every block state of every protocol's table, so a block state has one shared ID (its index in {@link #table()}) on every client version, and the mapping between shared IDs and each table's own palette indexes.
- * Entries with the same name are next to each other. Each name's default state is the one of the newest table that has the name.
+ * Entries with the same name are next to each other. Each name's default state is the one of the newest table that has the name. It has no tags, which change between versions.
  * The table is a resource that {@link #main} writes from the protocols' tables, so that a server loads only the tables of the versions its clients use.
  */
 public final class BedrockBlockUnion {
@@ -120,7 +120,7 @@ public final class BedrockBlockUnion {
         }
         String sourceVersions = newestFirst.reversed().stream().map(BedrockBlockTable::sourceVersion).collect(Collectors.joining(", "));
         // The tables have different block versions and protocols, so the union has neither.
-        return new BedrockBlockTable(-1, sourceVersions, -1, shapes, names, states, hashes, stateShape, flags, hardness, friction, defaults);
+        return new BedrockBlockTable(-1, sourceVersions, -1, shapes, names, states, hashes, stateShape, flags, hardness, friction, defaults, null);
     }
 
     // Throws when the shared table lacks a state of own, which means RESOURCE is older than own.

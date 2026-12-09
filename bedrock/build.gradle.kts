@@ -10,7 +10,7 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.launcher)
     testRuntimeOnly(libs.guava)
-    testRuntimeOnly(libs.gson)
+    testImplementation(libs.gson)
 }
 
 tasks.test {

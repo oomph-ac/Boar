@@ -9,8 +9,15 @@ dependencies {
 
     compileOnly(libs.gson)
     testImplementation(libs.gson)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
 
     implementation(libs.fastutil)
 
     implementation(libs.jackson.yaml)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }

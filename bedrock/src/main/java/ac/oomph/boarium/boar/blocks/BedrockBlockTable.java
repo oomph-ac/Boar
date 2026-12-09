@@ -22,7 +22,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * The Bedrock block palette with each state's collision boxes and block properties from Bedrock Dedicated Server, for the state alone with no world around it, and each block's default state, read from the table the blockdata module generates from Bedrock data.
+ * The Bedrock block palette with each state's collision boxes and block properties from Bedrock Dedicated Server, for the state alone with no world around it, each block's default state, and in a protocol's table each block's tags, read from the table the blockdata module generates from Bedrock data.
  * Entries with the same name are next to each other.
  * In a protocol's table, a palette index is the runtime ID its clients use when the server adds no custom blocks and StartGame does not ask for hashed IDs; with hashed IDs, the client uses the network hash instead.
  */
@@ -32,7 +32,7 @@ public final class BedrockBlockTable {
     static final Map<Integer, String> VERSIONS = Map.of(924, "26_0", 944, "26_10", 975, "26_20", 1001, "26_30", 2168, "26_40", 2169, "26_40", 2193, "26_50", 2225, "26_60");
     private static final Map<String, BedrockBlockTable> LOADED = new ConcurrentHashMap<>();
     private static final int MAGIC = 0x424E4254;
-    private static final int FORMAT = 2;
+    private static final int FORMAT = 3;
 
     public static final int CAN_CONTAIN_LIQUID_SOURCE = 1;
     public static final int SOLID = 2;
@@ -61,6 +61,7 @@ public final class BedrockBlockTable {
     private final Map<String, Integer> firstByName;
     private final Map<String, Integer> countByName;
     private final Map<String, Integer> defaultByName;
+    private final Map<String, List<String>> tagsByName;
 
     private static BedrockBlockTable read(DataInputStream in) throws IOException {
         int magic = in.readInt();
@@ -139,15 +140,28 @@ public final class BedrockBlockTable {
             defaults[b] = in.readUnsignedShort();
         }
 
+        // One tag list per name, in palette order, or none in the shared table
+        int tagLists = count(in, 0xFFFF, "tag lists");
+        if (tagLists != (protocol == -1 ? 0 : blocks)) {
+            throw new IOException("Bedrock block table lists tags for " + tagLists + " blocks, and its palette has " + blocks);
+        }
+        String[][] tags = protocol == -1 ? null : new String[blocks][];
+        for (int b = 0; b < tagLists; b++) {
+            tags[b] = new String[in.readUnsignedByte()];
+            for (int t = 0; t < tags[b].length; t++) {
+                tags[b][t] = string(in, strings);
+            }
+        }
+
         // Reading to the end makes GZIPInputStream check its CRC, so a corrupt table fails here instead of loading with wrong answers.
         if (in.read() != -1) {
             throw new IOException("Bedrock block table has data after its end");
         }
-        return new BedrockBlockTable(protocol, sourceVersion, blockVersion, shapes, names, states, hashes, stateShape, flags, hardness, friction, defaults);
+        return new BedrockBlockTable(protocol, sourceVersion, blockVersion, shapes, names, states, hashes, stateShape, flags, hardness, friction, defaults, tags);
     }
 
-    // Takes the arrays without copying them. defaults has the palette index of each name's default state, in palette order.
-    BedrockBlockTable(int protocol, String sourceVersion, int blockVersion, float[][] shapes, String[] names, NbtMap[] states, int[] hashes, char[] stateShape, byte[] flags, float[] hardness, float[] friction, int[] defaults) {
+    // Takes the arrays without copying them. defaults has the palette index of each name's default state, and tags the tags of each name, in palette order; the shared table has no tags.
+    BedrockBlockTable(int protocol, String sourceVersion, int blockVersion, float[][] shapes, String[] names, NbtMap[] states, int[] hashes, char[] stateShape, byte[] flags, float[] hardness, float[] friction, int[] defaults, String[][] tags) {
         this.protocol = protocol;
         this.sourceVersion = sourceVersion;
         this.blockVersion = blockVersion;
@@ -179,11 +193,18 @@ public final class BedrockBlockTable {
             countByName.merge(names[i], 1, Integer::sum);
         }
 
-        if (defaults.length != firstByName.size()) {
-            throw new IllegalArgumentException("Bedrock block table lists default states for a different number of blocks than its palette has");
+        if ((tags == null) != (protocol == -1)) {
+            throw new IllegalArgumentException("A protocol's block table must have tags, and the shared table must not");
+        }
+        if (defaults.length != firstByName.size() || tags != null && tags.length != firstByName.size()) {
+            throw new IllegalArgumentException("Bedrock block table lists default states or tags for a different number of blocks than its palette has");
         }
         defaultByName = new HashMap<>();
+        tagsByName = tags == null ? null : new HashMap<>();
         for (int i = 0, b = 0; i < size; i += countByName.get(names[i]), b++) {
+            if (tags != null) {
+                tagsByName.put(names[i], List.of(tags[b]));
+            }
             int index = defaults[b];
             if (index < i || index >= i + countByName.get(names[i])) {
                 throw new IllegalArgumentException("The default state of " + names[i] + " is palette entry " + index + ", which is not one of its entries");
@@ -323,6 +344,14 @@ public final class BedrockBlockTable {
         for (int i = 0; i < this.names.length; i += this.countByName.get(this.names[i])) {
             body.writeShort(this.defaultByName.get(this.names[i]));
         }
+        body.writeInt(this.tagsByName == null ? 0 : this.firstByName.size());
+        for (int i = 0; this.tagsByName != null && i < this.names.length; i += this.countByName.get(this.names[i])) {
+            List<String> tags = this.tagsByName.get(this.names[i]);
+            body.writeByte(tags.size());
+            for (String tag : tags) {
+                body.writeShort(index(strings, tag));
+            }
+        }
 
         DataOutputStream data = new DataOutputStream(new GZIPOutputStream(out));
         data.writeInt(MAGIC);
@@ -429,5 +458,13 @@ public final class BedrockBlockTable {
 
     public float friction(int index) {
         return friction[index];
+    }
+
+    // The tags of the block of a palette entry, such as "minecraft:is_pickaxe_item_destructible" and "minecraft:stone_tier_destructible". Only a protocol's table has them.
+    public List<String> tags(int index) {
+        if (tagsByName == null) {
+            throw new IllegalStateException("The shared block table has no tags: read them from the table of the player's protocol");
+        }
+        return tagsByName.get(names[index]);
     }
 }
