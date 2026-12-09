@@ -271,7 +271,7 @@ public final class LatencyUtil {
                 this.acknowledgments = null;
             }
             if (snapshot != null) {
-                final VehicleData rideAtListStart = player.vehicleData;
+                final VehicleData rideAtListStart = player.getVehicleData();
                 final EntityCache boatAtListStart = boatWithPlayerFirstPassenger(player, rideAtListStart);
                 boolean rideClearedInList = false;
                 final LatencyUtil latency = player.getLatencyUtil();
@@ -302,7 +302,7 @@ public final class LatencyUtil {
                         if (player.takeVoided(ack)) {
                             continue;
                         }
-                        final VehicleData rideBeforeAck = player.vehicleData;
+                        final VehicleData rideBeforeAck = player.getVehicleData();
                         Acknowledgment dispatched = ack;
                         // Act as if the client handled these acks back to back, but only inside this list. Never carry that over to another list.
                         if (rideClearedInList && ack instanceof EntityInterpolateAck movement
@@ -320,7 +320,7 @@ public final class LatencyUtil {
                             player.fault("acknowledgment " + ack.getClass().getSimpleName(), null, t, Fault.Action.STATE_LOST, true);
                         }
                         if (boatAtListStart != null && ack instanceof VehicleClearAck && rideBeforeAck == rideAtListStart
-                                && player.vehicleData != rideAtListStart) {
+                                && player.getVehicleData() != rideAtListStart) {
                             rideClearedInList = true;
                         }
                     }

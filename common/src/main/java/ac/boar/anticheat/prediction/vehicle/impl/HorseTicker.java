@@ -151,7 +151,7 @@ public class HorseTicker extends VehicleTicker {
             this.player.stateVector.velocity = this.player.stateVector.velocity.add(push);
             this.player.getMovementTrace().log("horse: liquid push " + push);
         }
-        this.travelYaw = HorseJumpPhysics.turn(this.vehicle.yaw, this.player.actorRotation.yaw);
+        this.travelYaw = HorseJumpPhysics.turn(this.vehicle.actorRotation.yaw, this.player.actorRotation.yaw);
         this.travelPitch = MathUtil.wrapYaw(this.player.actorRotation.pitch * 0.5F);
         final HorseGround.State mountGround = cache.getHorseGround().state();
         if (mountAlternatives && mountGround != HorseGround.State.TRUE) {
@@ -170,7 +170,7 @@ public class HorseTicker extends VehicleTicker {
         final boolean controls = !this.vehicle.pendingLeave && this.vehicle.matchesMountedEntity(cache) && cache.isControlledBy(this.player.uniqueEntityId)
                 && HorseJumpPhysics.hasControlFlag(cache) && cache.hasFlag(EntityFlag.CAN_POWER_JUMP)
                 && cache.getAttributes().containsKey("minecraft:horse.jump_strength");
-        final boolean unknownRelease = unknownJump && release && this.vehicle.onGround && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
+        final boolean unknownRelease = unknownJump && release && this.vehicle.isOnGround() && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
         final boolean knownLaunch = !unknownJump && this.vehicle.horsePendingScale > 0 && cache.getHorseGround().state() == HorseGround.State.TRUE
                 && !this.vehicle.horseJumping;
         if (controls && (unknownRelease || knownLaunch && this.noAiMode != NoAiMode.IMMOBILE)) {
@@ -237,11 +237,11 @@ public class HorseTicker extends VehicleTicker {
         this.player.setPos(new Vec3(start.x + (target.x - start.x) * reciprocal, start.y + (target.y - start.y) * reciprocal,
                 start.z + (target.z - start.z) * reciprocal));
         this.player.stateVector.velocity = Vec3.ZERO.clone();
-        this.vehicle.yaw = MathUtil.wrapYaw(this.vehicle.yaw + MathUtil.wrapYaw(move.yaw() - this.vehicle.yaw) * reciprocal);
-        this.vehicle.onGround = move.onGround();
+        this.vehicle.actorRotation.yaw = MathUtil.wrapYaw(this.vehicle.actorRotation.yaw + MathUtil.wrapYaw(move.yaw() - this.vehicle.actorRotation.yaw) * reciprocal);
+        this.vehicle.setOnGround(move.onGround());
         this.vehicle.horseGroundFromTravel = false;
         this.player.getMovementTrace().log("horse forced move: consumed target=" + target + " position=" + this.player.stateVector.position
-                + " yaw=" + this.vehicle.yaw + " onGround=" + this.vehicle.onGround);
+                + " yaw=" + this.vehicle.actorRotation.yaw + " onGround=" + this.vehicle.isOnGround());
     }
 
     private void selectJump(final EntityCache cache, final Box box, final float strength, final float factor, final boolean uncertainMaterial,
@@ -303,9 +303,9 @@ public class HorseTicker extends VehicleTicker {
     private void notSimulated(final EntityCache cache) {
         this.player.getMovementTrace().log("horse: not simulated, no minecraft:movement, held still");
         this.player.stateVector.velocity = Vec3.ZERO.clone();
-        this.vehicle.yaw = this.vehicle.vehicleRotation.getY();
-        this.vehicle.pitch = this.vehicle.vehicleRotation.getX();
-        this.vehicle.onGround = this.isOnGround(cache);
+        this.vehicle.actorRotation.yaw = this.vehicle.vehicleRotation.getY();
+        this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
+        this.vehicle.setOnGround(this.isOnGround(cache));
     }
 
     // The client starts from the horse it shows, then moves one tick. We use the client position only if mountNear accepts it.
@@ -320,8 +320,8 @@ public class HorseTicker extends VehicleTicker {
         this.player.stateVector.velocity = near ? firstMove : Vec3.ZERO.clone();
 
         // The horse may already turn on the mount tick, so the tracked yaw can be far off. The rider steers it anyway.
-        this.vehicle.yaw = this.vehicle.vehicleRotation.getY();
-        this.vehicle.pitch = this.vehicle.vehicleRotation.getX();
+        this.vehicle.actorRotation.yaw = this.vehicle.vehicleRotation.getY();
+        this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
         this.vehicle.horseMountStart = null;
         if (near && this.vehicle.motionOverride == null) {
             final Vec3 claim = this.player.claim.delta();
@@ -332,7 +332,7 @@ public class HorseTicker extends VehicleTicker {
                 // Measured on the mount tick with full forward input (motion 0, 1): the start velocity is the air acceleration
                 // (speed * 0.1) times the mob drag 0.98, turned to the yaw, times 0.91. y is -0.0784.
                 final float input = 0.98F * (cache.getAttribute("minecraft:movement", 0) * AIR_SPEED_SCALE);
-                final float angle = this.vehicle.yaw * MathUtil.DEGREE_TO_RAD;
+                final float angle = this.vehicle.actorRotation.yaw * MathUtil.DEGREE_TO_RAD;
                 final float sin = (float) Math.sin(angle), cos = (float) Math.cos(angle);
                 final Vec3 airSeed = new Vec3((0F - sin * input) * FRICTION_SCALE, -0.0784F, (cos * input + 0F) * FRICTION_SCALE);
                 if (claim.x == airSeed.x && claim.y == airSeed.y && claim.z == airSeed.z) {
@@ -344,9 +344,9 @@ public class HorseTicker extends VehicleTicker {
                 this.vehicle.horseMountStart = seed.clone();
             }
         }
-        this.vehicle.onGround = this.isOnGround(cache);
+        this.vehicle.setOnGround(this.isOnGround(cache));
         this.player.getMovementTrace().log("horse: mount tick, tracked=" + tracked + " client=" + this.player.claim.position() + " near=" + near
-                + " yaw=" + this.vehicle.yaw + " onGround=" + this.vehicle.onGround);
+                + " yaw=" + this.vehicle.actorRotation.yaw + " onGround=" + this.vehicle.isOnGround());
     }
 
     // The velocity a mount tick starts from.
@@ -420,7 +420,7 @@ public class HorseTicker extends VehicleTicker {
     }
 
     private NoAiMode noAiMode(final EntityCache cache) {
-        final boolean provenGround = this.vehicle.onGround
+        final boolean provenGround = this.vehicle.isOnGround()
                 && (this.vehicle.horseGroundFromTravel || cache.getHorseGround().state() == HorseGround.State.TRUE || this.mountTrial != null);
         if (!cache.hasFlag(EntityFlag.NO_AI) || !provenGround) {
             return NoAiMode.NORMAL;
@@ -462,7 +462,7 @@ public class HorseTicker extends VehicleTicker {
 
     private Simulation predictTravelWithoutLaunch(final EntityCache cache, final Vec3 velocity, final Box box) {
         final boolean jumpKnown = this.vehicle.horseJumpKnown && !this.invalidateJumpOnTravel;
-        if (!this.vehicle.onGround || !cache.hasFlag(EntityFlag.WASD_CONTROLLED)
+        if (!this.vehicle.isOnGround() || !cache.hasFlag(EntityFlag.WASD_CONTROLLED)
                 || Boolean.FALSE.equals(this.vehicle.horseStanding) || Boolean.TRUE.equals(this.vehicle.horseStandSliding)
                 || jumpKnown && this.vehicle.horsePendingScale != 0) {
             return predictSimulation(cache, velocity, box);
@@ -485,7 +485,7 @@ public class HorseTicker extends VehicleTicker {
     }
 
     private Simulation predictSimulation(final EntityCache cache, final Vec3 initialVelocity, final Box box, final boolean zeroInput) {
-        return predictSimulation(cache, initialVelocity, box, zeroInput, this.vehicle.onGround);
+        return predictSimulation(cache, initialVelocity, box, zeroInput, this.vehicle.isOnGround());
     }
 
     // The horse turns to travelYaw this tick (set in travelTick before any trial).
@@ -609,8 +609,8 @@ public class HorseTicker extends VehicleTicker {
     }
 
     private void applySimulation(final EntityCache cache, final Simulation simulation) {
-        this.vehicle.yaw = this.travelYaw;
-        this.vehicle.pitch = this.travelPitch;
+        this.vehicle.actorRotation.yaw = this.travelYaw;
+        this.vehicle.actorRotation.pitch = this.travelPitch;
         this.vehicle.horseGroundFromTravel = true;
         final Vec3 movement = simulation.movement();
         final Collider.MoveResult result = simulation.collision();
@@ -631,8 +631,8 @@ public class HorseTicker extends VehicleTicker {
         }
         final boolean wasOnGround = simulation.onGround();
         final float differenceY = Math.abs(moved.y - movement.y);
-        this.vehicle.onGround = moved.y != movement.y && movement.y < 0 || wasOnGround && differenceY <= GenericMath.FLT_EPSILON && movement.y == 0;
-        if (this.mountTrial == null && !wasOnGround && this.vehicle.onGround) {
+        this.vehicle.setOnGround(moved.y != movement.y && movement.y < 0 || wasOnGround && differenceY <= GenericMath.FLT_EPSILON && movement.y == 0);
+        if (this.mountTrial == null && !wasOnGround && this.vehicle.isOnGround()) {
             this.vehicle.horseStanding = false;
         }
         boolean landed = cache.getHorseGround().travel(result.requestedMovement().y, moved.y, simulation.collisionKnown());
@@ -658,12 +658,12 @@ public class HorseTicker extends VehicleTicker {
             vx = Math.abs(vx) <= GenericMath.FLT_EPSILON ? 0 : vx * friction;
             vz = Math.abs(vz) <= GenericMath.FLT_EPSILON ? 0 : vz * friction;
         }
-        this.vehicle.box = result.finalBox();
+        this.vehicle.setBox(result.finalBox());
         if (this.inWater && this.player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
             // ClimbOutOfLiquid (0x105b3cd8c): after drag and gravity, a horizontal collision in water sets vy = 0.3 (CLIMB_OUT_VELOCITY) if the box
             // moved by (vx, start y - end y + 0.6 + vy, vz) holds no liquid and hits no block. Same test as the player's edge hop. Lava is not modeled.
-            final float lift = (startY - VehicleData.boxPosition(this.vehicle.box).y) + CLIMB_OUT_LIFT + vy;
-            final Box climb = this.vehicle.box.offset(vx, lift, vz);
+            final float lift = (startY - VehicleData.boxPosition(this.vehicle.box()).y) + CLIMB_OUT_LIFT + vy;
+            final Box climb = this.vehicle.box().offset(vx, lift, vz);
             if (this.player.compensatedWorld.noCollision(climb) && !this.player.containsFluid(climb)) {
                 vy = CLIMB_OUT_VELOCITY;
                 this.player.getMovementTrace().log("horse: climb out of liquid, y velocity set to " + CLIMB_OUT_VELOCITY);
@@ -675,11 +675,11 @@ public class HorseTicker extends VehicleTicker {
         vz = inside.z;
 
         this.player.stateVector.velocity = new Vec3(vx, vy, vz);
-        this.player.setPos(VehicleData.boxPosition(this.vehicle.box));
+        this.player.setPos(VehicleData.boxPosition(this.vehicle.box()));
 
         this.player.getMovementTrace().log("horse: speed=" + simulation.speed() + " acceleration=" + simulation.acceleration() + " friction=" + friction
-                + " inWater=" + this.inWater + " stepHeight=" + simulation.stepHeight() + " yaw=" + this.vehicle.yaw
-                + " clientYaw=" + this.vehicle.vehicleRotation.getY() + " pitch=" + this.vehicle.pitch + " movement=" + movement + " moved=" + moved);
+                + " inWater=" + this.inWater + " stepHeight=" + simulation.stepHeight() + " yaw=" + this.vehicle.actorRotation.yaw
+                + " clientYaw=" + this.vehicle.vehicleRotation.getY() + " pitch=" + this.vehicle.actorRotation.pitch + " movement=" + movement + " moved=" + moved);
         this.player.getMovementTrace().log("horse stand: standing=" + this.vehicle.horseStanding + " sliding=" + this.vehicle.horseStandSliding
                 + " zeroInput=" + simulation.zeroInput());
     }
@@ -697,7 +697,7 @@ public class HorseTicker extends VehicleTicker {
      * Not done: the Weaving effect on the horse, lily pads (boats only), the sweet berry gate.
      */
     private Vec3 insideBlocks(float vx, float vy, float vz) {
-        final Box box = this.vehicle.box;
+        final Box box = this.vehicle.box();
         final int minX = GenericMath.floor(box.minX + 0.001F), minY = GenericMath.floor(box.minY + 0.001F), minZ = GenericMath.floor(box.minZ + 0.001F);
         final int maxX = GenericMath.floor(box.maxX - 0.001F), maxY = GenericMath.floor(box.maxY - 0.001F), maxZ = GenericMath.floor(box.maxZ - 0.001F);
         int honey = 0;

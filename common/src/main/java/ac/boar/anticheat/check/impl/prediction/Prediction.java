@@ -107,7 +107,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
 
     private boolean canCheckUnloadedChunks() {
         return player.disableMitigations()
-                && player.vehicleData == null
+                && player.getVehicleData() == null
                 && !player.dead
                 && !player.getTeleportUtil().correctedWithin(1)
                 && this.canFlagOutsideChunks();

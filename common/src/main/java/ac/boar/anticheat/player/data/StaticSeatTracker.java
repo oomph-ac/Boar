@@ -199,10 +199,10 @@ public final class StaticSeatTracker {
                     return;
                 }
                 actor.linked = true;
-                if (player.vehicleData != null) {
+                if (player.getVehicleData() != null) {
                     player.horseJumpInput.invalidate();
                 }
-                player.vehicleData = null;
+                player.setVehicleData(null);
                 player.staticSeat = new StaticSeatData(actor, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
             }
             case UNLINK -> {

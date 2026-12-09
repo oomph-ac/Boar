@@ -28,8 +28,8 @@ public abstract class VehicleTicker {
     protected final void holdWithoutVehicle(final String reason) {
         this.vehicle.needsVehicleRestart = true;
         this.vehicle.yawVelocity = 0;
-        this.vehicle.onGround = false;
-        this.vehicle.box = null;
+        this.vehicle.setOnGround(false);
+        this.vehicle.setBox(null);
         this.player.stateVector.velocity = Vec3.ZERO.clone();
         this.player.setHorizontalCollision(false, false);
         this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);

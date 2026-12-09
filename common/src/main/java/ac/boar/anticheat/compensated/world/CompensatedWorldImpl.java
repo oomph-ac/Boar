@@ -197,7 +197,7 @@ public class CompensatedWorldImpl extends CompensatedWorld {
     private List<SolidEntity> solidEntities(final Box query) {
         final List<SolidEntity> entities = new ArrayList<>();
         // The vehicle the player rides, and anything riding it, never block the player.
-        final VehicleData vehicle = this.getPlayer().vehicleData;
+        final VehicleData vehicle = this.getPlayer().getVehicleData();
         final EntityCache ridden = vehicle == null ? null : this.getEntity(vehicle.vehicleRuntimeId);
         try {
             for (final EntityCache cache : this.getEntities().values()) {
@@ -231,7 +231,7 @@ public class CompensatedWorldImpl extends CompensatedWorld {
 
     /** Boat shape for a player on foot. Uses the same boats and saved shape as the solid-entity query, but has no fallback (returns null instead). */
     public Box trustedBoatCollisionBox(final EntityCache cache) {
-        if (this.getPlayer().vehicleData != null || cache == null || this.getEntity(cache.getRuntimeId()) != cache
+        if (this.getPlayer().getVehicleData() != null || cache == null || this.getEntity(cache.getRuntimeId()) != cache
                 || cache.getVehicleType() != VehicleType.BOAT || !this.collides(null, cache)) {
             return null;
         }

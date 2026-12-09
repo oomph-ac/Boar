@@ -116,8 +116,8 @@ public class TeleportUtil {
         }
 
         // While riding, our position is the vehicle position. So only save the teleport. It is applied later if it is the dismount teleport.
-        if (this.player.vehicleData != null) {
-            this.player.vehicleData.invalidateMatchedClaim(this.player.tick + 1);
+        if (this.player.getVehicleData() != null) {
+            this.player.getVehicleData().invalidateMatchedClaim(this.player.tick + 1);
             this.acceptedTeleport = data;
             return;
         }
@@ -127,7 +127,7 @@ public class TeleportUtil {
 
     public void apply(TeleportData data) {
         // No ride here, so no matched claim to clear. accept calls this only when there is no ride.
-        // The other callers end the ride (player.vehicleData = null) first: the LEFT path in AuthInputPackets and VehiclePackets.endRide.
+        // The other callers end the ride (setVehicleData(null)) first: the LEFT path in AuthInputPackets and VehiclePackets.endRide.
         this.acceptedTeleport = data;
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, data.isOnGround());
         if (data.getSource() == TeleportData.Source.MOVE_PLAYER_NORMAL) {
@@ -273,12 +273,12 @@ public class TeleportUtil {
         }
 
         final CorrectPlayerMovePredictionPacket correction = new CorrectPlayerMovePredictionPacket();
-        final boolean vehicleCorrection = this.player.vehicleData != null && this.player.vehicleData.clientSimulatesRide;
-        final var boatActor = vehicleCorrection && this.player.vehicleData.awaitingBoatFormatInput ? this.player.vehicleData.boatActorState : null;
+        final boolean vehicleCorrection = this.player.getVehicleData() != null && this.player.getVehicleData().clientSimulatesRide;
+        final var boatActor = vehicleCorrection && this.player.getVehicleData().awaitingBoatFormatInput ? this.player.getVehicleData().boatActorState : null;
         final Vec3 position = boatActor != null ? boatActor.position() : this.player.stateVector.position;
         final float yOffset = vehicleCorrection ? this.player.getYOffset() : this.player.getYOffset() + 0.001f;
         correction.setPosition(position.add(0, yOffset, 0).toVector3f());
-        correction.setOnGround(vehicleCorrection ? this.player.vehicleData.onGround : this.player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
+        correction.setOnGround(vehicleCorrection ? this.player.getVehicleData().isOnGround() : this.player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         correction.setTick(player.simulationFrame);
         correction.setDelta((boatActor != null ? boatActor.velocity() : this.player.stateVector.velocity).toVector3f());
         // A vehicle correction only works for a vehicle the client simulates. Other riders get a player correction: the client ignores a vehicle one.
@@ -290,24 +290,24 @@ public class TeleportUtil {
             correction.setVehicleRotation(Vector2f.from(boatActor.pitch(), boatActor.yaw()));
             correction.setVehicleAngularVelocity(boatActor.angularVelocity());
         } else {
-            correction.setVehicleRotation(Vector2f.from(this.player.vehicleData.pitch, this.player.vehicleData.yaw));
-            correction.setVehicleAngularVelocity(this.player.vehicleData.yawVelocity);
+            correction.setVehicleRotation(Vector2f.from(this.player.getVehicleData().actorRotation.pitch, this.player.getVehicleData().actorRotation.yaw));
+            correction.setVehicleAngularVelocity(this.player.getVehicleData().yawVelocity);
         }
         correction.setPredictionType(vehicleCorrection ? PredictionType.VEHICLE : PredictionType.PLAYER);
 
         this.addPendingCorrection();
-        if (this.player.vehicleData != null) {
-            this.player.vehicleData.boatTakeover = null;
+        if (this.player.getVehicleData() != null) {
+            this.player.getVehicleData().boatTakeover = null;
         }
         this.correctionCooldown = true;
         this.player.sendLatencyStack(new MovementCorrectionAck());
         this.syncBlocks();
         this.syncMetadata();
         this.syncMovementSpeed();
-        if (this.player.vehicleData != null && this.player.vehicleData.type == VehicleType.HORSE) {
-            this.player.vehicleData.invalidateHorseJump();
-            this.player.vehicleData.invalidateHorseStand();
-            var horse = this.player.compensatedWorld.getEntity(this.player.vehicleData.vehicleRuntimeId);
+        if (this.player.getVehicleData() != null && this.player.getVehicleData().type == VehicleType.HORSE) {
+            this.player.getVehicleData().invalidateHorseJump();
+            this.player.getVehicleData().invalidateHorseStand();
+            var horse = this.player.compensatedWorld.getEntity(this.player.getVehicleData().vehicleRuntimeId);
             if (horse != null) {
                 horse.getHorseGround().markUnknown();
             }
@@ -354,7 +354,7 @@ public class TeleportUtil {
     // The client replays with these, so they must match what we predicted with.
     private void syncMetadata() {
         final EnumMap<EntityFlag, Boolean> lastFlags = player.lastServerFlags;
-        if (lastFlags == null || player.vehicleData != null) {
+        if (lastFlags == null || player.getVehicleData() != null) {
             return;
         }
 
@@ -373,7 +373,7 @@ public class TeleportUtil {
     }
 
     private void syncMovementSpeed() {
-        if (player.vehicleData != null) {
+        if (player.getVehicleData() != null) {
             return;
         }
         final AttributeInstance movement = player.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());

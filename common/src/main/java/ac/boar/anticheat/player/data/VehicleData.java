@@ -4,6 +4,11 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.check.impl.prediction.Prediction;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.EntityDimensions;
+import ac.boar.anticheat.entity.EntityContext;
+import ac.boar.anticheat.entity.EntityRegistry;
+import ac.boar.anticheat.entity.component.AABBShapeComponent;
+import ac.boar.anticheat.entity.component.ActorRotationComponent;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.teleport.data.TeleportData;
@@ -30,6 +35,16 @@ public class VehicleData {
     // only for that ride's actor (isMountedEntity). Those ride fields are written once (VehiclePackets.applyVehicleSet makes a new
     // VehicleData per ride, and attachLateVehicle only fills a null mountedEntity), so a copy would always equal them.
     private record TickPosition(long tick, long frame, float x, float y, float z) {}
+
+    // The ridden vehicle as its own entity in the player's EntityRegistry, as the client keeps the vehicle as an actor.
+    public final EntityContext entity;
+    public final ActorRotationComponent actorRotation;
+    private final AABBShapeComponent aabbShape = new AABBShapeComponent();
+
+    public VehicleData(final EntityRegistry registry) {
+        this.entity = registry.createEntity();
+        this.actorRotation = this.entity.addComponent(ActorRotationComponent.TYPE, new ActorRotationComponent());
+    }
 
     public long vehicleRuntimeId;
     public long vehicleUniqueId;
@@ -142,14 +157,14 @@ public class VehicleData {
     }
 
     public void markHorsePhysicsOutcome(final BoarPlayer player, final EntityCache entity) {
-        if (player.vehicleData != this || player.tick <= this.matchedClaimBlockedUntilTick || !isLiveMount(player, entity) || this.ticks <= 0
+        if (player.getVehicleData() != this || player.tick <= this.matchedClaimBlockedUntilTick || !isLiveMount(player, entity) || this.ticks <= 0
                 || this.needsVehicleRestart || !MathUtil.finite(player.stateVector.position) || !MathUtil.finite(player.stateVector.velocity)) {
             return;
         }
         this.horsePhysicsOutcome = new TickPosition(player.tick, player.simulationFrame, player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
     }
 
-    // Called only by LegacyAuthInputPackets.doPostPrediction, on player.vehicleData. updateFromInput already read this packet's vehicle flag and
+    // Called only by LegacyAuthInputPackets.doPostPrediction, on player.getVehicleData(). updateFromInput already read this packet's vehicle flag and
     // predicted vehicle into this ride. A ride made later in the same input has inputClaimsClientPrediction false, so it gets no claim.
     public void acceptMatchedClaim(final BoarPlayer player, final PlayerAuthInputPacket packet, final float rawOffset, final boolean ordinaryAcceptance) {
         final TickPosition outcome = this.horsePhysicsOutcome;
@@ -226,7 +241,7 @@ public class VehicleData {
                 : "camel frozen exit pose=no reason=" + reason);
     }
 
-    // Reached only from ServerEntityPackets.authorizeFollowerDeath, after isFollowerDeathExitMount passed for this ride (player.vehicleData) and entity.
+    // Reached only from ServerEntityPackets.authorizeFollowerDeath, after isFollowerDeathExitMount passed for this ride (player.getVehicleData()) and entity.
     private String freezeStationaryCamelExitCandidate(final BoarPlayer player, final EntityCache entity) {
         if (player.tick <= this.matchedClaimBlockedUntilTick) {
             return "matched-claim-blocked";
@@ -283,7 +298,7 @@ public class VehicleData {
         return null;
     }
 
-    // The only caller (AuthInputPackets.followerDeathExitStart) calls this on player.vehicleData, after canEndFollowerDeath passed for entity.
+    // The only caller (AuthInputPackets.followerDeathExitStart) calls this on player.getVehicleData(), after canEndFollowerDeath passed for entity.
     // A frozen pose is only made for this ride's camel, and mountedEntity never changes once set.
     public StationaryCamelExit guardedStationaryCamelExit(final BoarPlayer player, final EntityCache entity) {
         final FrozenCamelExitPose frozen = this.frozenCamelExitPose;
@@ -414,10 +429,7 @@ public class VehicleData {
     public Vector2f vehicleRotation = Vector2f.ZERO;
 
     public Vec3 position = Vec3.ZERO, prevPosition = Vec3.ZERO;
-    // The client keeps the box edges as the vehicle state and gets the position back from them, so we do the same.
-    public Box box;
     private EntityDimensions boxDimensions;
-    public boolean onGround;
 
     public InputInteractionModel interactionModel = InputInteractionModel.TOUCH;
     public Vector2f motion = Vector2f.ZERO;
@@ -504,9 +516,7 @@ public class VehicleData {
     }
 
     // Boat state, see BoatPaddleInputSystem and BoatMoveControlSystem on the client.
-    public float yaw, yawVelocity;
-    // The vehicle pitch we send in a correction.
-    public float pitch;
+    public float yawVelocity;
     public final Paddle firstPaddle = new Paddle(), secondPaddle = new Paddle();
     public int paddleTick;
     // Block slowdown for the vehicle's next move (client BlockMovementSlowdownMultiplierComponent). null = none. Only BoatTicker and HorseTicker
@@ -523,18 +533,43 @@ public class VehicleData {
         public float speed;
     }
 
+    // The client keeps the box edges as the vehicle state and gets the position back from them, so we do the same.
+    // Null while Boar has no box for the vehicle, when the vehicle has no AABBShapeComponent.
+    public Box box() {
+        return this.entity.hasComponent(AABBShapeComponent.TYPE) ? this.aabbShape.boundingBox : null;
+    }
+
+    public void setBox(final Box box) {
+        if (box == null) {
+            this.entity.removeComponent(AABBShapeComponent.TYPE);
+            return;
+        }
+        if (!this.entity.hasComponent(AABBShapeComponent.TYPE)) {
+            this.entity.addComponent(AABBShapeComponent.TYPE, this.aabbShape);
+        }
+        this.aabbShape.boundingBox = box;
+    }
+
+    public boolean isOnGround() {
+        return this.entity.hasComponent(OnGroundFlagComponent.TYPE);
+    }
+
+    public void setOnGround(final boolean onGround) {
+        this.entity.addOrRemoveComponent(OnGroundFlagComponent.TYPE, onGround);
+    }
+
     public void setActorBox(final Box box, final EntityDimensions dimensions) {
-        this.box = box;
+        this.setBox(box);
         this.boxDimensions = dimensions;
     }
 
     // The box at the given position. It stays the same box while the position is the one we got from it and the size did not change.
     public Box boxAt(final Vec3 position, final EntityDimensions dimensions) {
-        if (this.box == null || !dimensions.equals(this.boxDimensions) || boxPosition(this.box).distanceTo(position) != 0) {
-            this.box = dimensions.getBoxAt(position.x, position.y, position.z);
-            this.boxDimensions = dimensions;
+        final Box box = this.box();
+        if (box == null || !dimensions.equals(this.boxDimensions) || boxPosition(box).distanceTo(position) != 0) {
+            this.setActorBox(dimensions.getBoxAt(position.x, position.y, position.z), dimensions);
         }
-        return this.box;
+        return this.box();
     }
 
     public static Vec3 boxPosition(final Box box) {

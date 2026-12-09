@@ -157,7 +157,7 @@ public final class MovementTrace {
             this.insideUnloadedChunk = player.insideUnloadedChunk;
             this.inLoadingScreen = player.inLoadingScreen;
             this.dead = player.dead;
-            this.riding = player.vehicleData != null;
+            this.riding = player.getVehicleData() != null;
         }
 
         @Override

@@ -35,9 +35,9 @@ public final class HorseJumpInput {
         if (this.lastFrame != Long.MIN_VALUE && frame != this.lastFrame + 1) {
             invalidate();
             player.acceptedInputEpoch++;
-            if (player.vehicleData != null) {
-                player.vehicleData.invalidateHorseJump();
-                player.vehicleData.invalidateHorseStand();
+            if (player.getVehicleData() != null) {
+                player.getVehicleData().invalidateHorseJump();
+                player.getVehicleData().invalidateHorseStand();
             }
             for (EntityCache actor : player.compensatedWorld.getEntities().values()) {
                 actor.getHorseJumpEffect().invalidateClock();
@@ -51,7 +51,7 @@ public final class HorseJumpInput {
         for (EntityCache actor : player.compensatedWorld.getEntities().values()) {
             actor.getHorseGround().inputBoundary();
         }
-        final VehicleData vehicle = player.vehicleData;
+        final VehicleData vehicle = player.getVehicleData();
         final EntityCache cache = vehicle == null ? null : player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
         final boolean controlling = vehicle != null && !vehicle.pendingLeave && vehicle.type == VehicleType.HORSE && vehicle.matchesMountedEntity(cache)
                 && cache.isControlledBy(player.uniqueEntityId) && VehicleTicker.clientSimulates(player, vehicle);

@@ -57,7 +57,7 @@ public class ServerEntityPackets {
         }
         // Removing the ridden actor ends the ride, the same as a REMOVE link in VehiclePackets.
         // A dismount teleport, if any, was sent during this ride, before the removal.
-        final VehicleData vehicle = player.vehicleData;
+        final VehicleData vehicle = player.getVehicleData();
         final TeleportData lastTeleport = vehicle != null && vehicle.vehicleUniqueId == packet.getUniqueEntityId()
                 ? player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick)
                 : null;
@@ -338,7 +338,7 @@ public class ServerEntityPackets {
     }
 
     static void authorizeHorseDeath(final BoarPlayer player, final EntityCache entity, final String source) {
-        final VehicleData vehicle = player.vehicleData;
+        final VehicleData vehicle = player.getVehicleData();
         if (vehicle == null || !vehicle.isHorseDeathExitMount(player, entity)) {
             return;
         }
@@ -352,7 +352,7 @@ public class ServerEntityPackets {
     }
 
     static void authorizeFollowerDeath(final BoarPlayer player, final EntityCache entity, final String source) {
-        final VehicleData vehicle = player.vehicleData;
+        final VehicleData vehicle = player.getVehicleData();
         if (vehicle == null || !vehicle.isFollowerDeathExitMount(player, entity)) {
             return;
         }
@@ -387,7 +387,7 @@ public class ServerEntityPackets {
     // simulation like a new mount.
     // The only caller (applyAddEntity) passes the non-null actor that promoteEntity just made visible under its own runtime ID.
     private static void attachLateVehicle(final BoarPlayer player, final EntityCache entity) {
-        final VehicleData ride = player.vehicleData;
+        final VehicleData ride = player.getVehicleData();
         if (ride == null || ride.mountedEntity != null || entity.getRuntimeId() != ride.vehicleRuntimeId || entity.getUniqueId() != ride.vehicleUniqueId) {
             return;
         }
@@ -404,7 +404,7 @@ public class ServerEntityPackets {
     }
 
     public static void applyEntityRemove(final BoarPlayer player, final EntityRemoveAck ack) {
-        final VehicleData vehicle = player.vehicleData;
+        final VehicleData vehicle = player.getVehicleData();
         if (ack.entity() != null && vehicle != null && vehicle.vehicleUniqueId == ack.uniqueEntityId()
                 && player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId) == ack.entity()) {
             player.horseJumpInput.invalidate();
@@ -472,7 +472,7 @@ public class ServerEntityPackets {
     public static void applyEntityInterpolate(final BoarPlayer player, final EntityInterpolateAck ack) {
         final EntityCache entity = player.compensatedWorld.getEntity(ack.entity().getRuntimeId());
         if (entity != null && (ack.boat() == null || ack.boat() == entity)) {
-            final VehicleData vehicle = player.vehicleData;
+            final VehicleData vehicle = player.getVehicleData();
             if (ack.teleport() && vehicle != null && vehicle.mountedEntity == entity) {
                 vehicle.boatTakeover = null;
             }
@@ -550,7 +550,7 @@ public class ServerEntityPackets {
             return;
         }
 
-        final VehicleData vehicle = player.vehicleData;
+        final VehicleData vehicle = player.getVehicleData();
         if (ordinaryMoveOfPlayerBoat(player, vehicle, cache, ack.ordinaryActorMove(), ack.boat(), ack.afterRideClearedInList())) {
             return;
         }

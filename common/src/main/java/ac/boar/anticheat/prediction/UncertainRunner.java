@@ -35,7 +35,7 @@ public class UncertainRunner {
 
     /** A possible start position only. The caller must run the normal boat tick from it and check the result. */
     public BoatTakeoverStart boatTakeoverStart(final EntityCache entity) {
-        final var ride = this.player.vehicleData;
+        final var ride = this.player.getVehicleData();
         if (ride.boatTakeover == null || !ride.boatTakeover.tryUse(this.player)) {
             return null;
         }
@@ -48,7 +48,7 @@ public class UncertainRunner {
                     + " serverMotionActive=" + ride.serverMotionActive + " motionAckTick=" + entity.getAcknowledgedMotionTick());
             return null;
         }
-        return new BoatTakeoverStart(transition, this.player.stateVector.position.clone(), ride.box.clone());
+        return new BoatTakeoverStart(transition, this.player.stateVector.position.clone(), ride.box().clone());
     }
 
     /** Keep the checks in this order. The first one that fails is the reason we return. Others may fail too. */
@@ -139,7 +139,7 @@ public class UncertainRunner {
         if (!MathUtil.finite(this.player.claim.delta())) {
             return "nonfinite-claim-velocity";
         }
-        if (ride.box == null) {
+        if (ride.box() == null) {
             return "missing-box";
         }
         if (entity.getDepenetration().flags() != 0) {
@@ -247,7 +247,7 @@ public class UncertainRunner {
      * In-game testing showed turning takeovers got a correction a few ticks later without this, and none with it.
      */
     public float boatTakeoverYawShift(final BoatTakeoverStart start, final float predictedYaw) {
-        final float shift = MathUtil.wrapDegrees(this.player.vehicleData.vehicleRotation.getY() - predictedYaw);
+        final float shift = MathUtil.wrapDegrees(this.player.getVehicleData().vehicleRotation.getY() - predictedYaw);
         if (!Float.isFinite(shift) || Math.abs(shift) <= TAKEOVER_YAW_SLACK) {
             return 0;
         }
@@ -268,7 +268,7 @@ public class UncertainRunner {
     public boolean acceptBoatTakeover(final float yawShift) {
         final float offset = this.player.stateVector.position.distanceTo(this.player.claim.position());
         final float velocityError = this.player.stateVector.velocity.distanceTo(this.player.claim.delta());
-        final float yawError = Math.abs(MathUtil.wrapDegrees(this.player.vehicleData.vehicleRotation.getY() - this.player.vehicleData.yaw));
+        final float yawError = Math.abs(MathUtil.wrapDegrees(this.player.getVehicleData().vehicleRotation.getY() - this.player.getVehicleData().actorRotation.yaw));
         // Normal physics from the new start must reach the claimed position. Never copy the claim here.
         // The normal post path then handles the sent move from this same start. A turned start must also end at the claimed yaw.
         final boolean accepted = Float.isFinite(offset) && MathUtil.finite(this.player.stateVector.velocity) && offset < this.player.getPosAcceptanceLimit()

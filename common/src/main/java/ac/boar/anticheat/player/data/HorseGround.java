@@ -81,7 +81,7 @@ public final class HorseGround {
 
     public void markUnknown() {
         this.state = State.UNKNOWN;
-        var ride = this.owner.getPlayer().vehicleData;
+        var ride = this.owner.getPlayer().getVehicleData();
         if (ride != null && ride.type == VehicleType.HORSE && ride.matchesMountedEntity(this.owner) && ride.vehicleRuntimeId == this.owner.getRuntimeId()) {
             ride.invalidateHorseJump();
         }

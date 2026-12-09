@@ -15,7 +15,7 @@ public class VehiclePredictionRunner {
     private final BoarPlayer player;
 
     public void run() {
-        final VehicleData vehicle = this.player.vehicleData;
+        final VehicleData vehicle = this.player.getVehicleData();
         // A sliding clear is proposed for one input only (VehicleData.pendingSlidingClear). Start this input without one.
         vehicle.pendingSlidingClear = false;
         final boolean awaitingBoatInput = vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.type == VehicleType.BOAT;
@@ -37,9 +37,9 @@ public class VehiclePredictionRunner {
                 vehicle.needsVehicleRestart = false;
                 vehicle.ticks = 0;
                 vehicle.stillTicks = 0;
-                vehicle.box = null;
+                vehicle.setBox(null);
                 vehicle.yawVelocity = 0;
-                vehicle.onGround = false;
+                vehicle.setOnGround(false);
                 vehicle.horseJumping = false;
                 vehicle.horseGroundFromTravel = false;
                 vehicle.invalidateHorseJump();
@@ -63,7 +63,7 @@ public class VehiclePredictionRunner {
             return;
         }
         final Vec3 actorStart = awaitingBoatInput && vehicle.boatActorState != null ? this.player.stateVector.position.clone() : null;
-        final float actorStartYaw = vehicle.yaw;
+        final float actorStartYaw = vehicle.actorRotation.yaw;
         final VehicleTicker ticker = VehicleTicker.forVehicle(this.player, vehicle);
 
         if (vehicle.type == VehicleType.HORSE && !(ticker instanceof HorseTicker)) {
@@ -90,8 +90,8 @@ public class VehiclePredictionRunner {
             cache.setBoatVelocity(this.player.stateVector.velocity.clone());
         }
         if (awaitingBoatInput) {
-            vehicle.boatActorState = new VehicleData.BoatActorState(this.player.stateVector.position.clone(), this.player.stateVector.velocity.clone(), vehicle.box,
-                    vehicle.pitch, vehicle.yaw, vehicle.yawVelocity, vehicle.onGround);
+            vehicle.boatActorState = new VehicleData.BoatActorState(this.player.stateVector.position.clone(), this.player.stateVector.velocity.clone(), vehicle.box(),
+                    vehicle.actorRotation.pitch, vehicle.actorRotation.yaw, vehicle.yawVelocity, vehicle.isOnGround());
             vehicle.riderCoordinates = !vehicle.inputClaimsClientPrediction;
             if (vehicle.riderCoordinates) {
                 // On the first control tick, the render pose (before interpolation) and the physics pose (after interpolation) differ.
@@ -100,7 +100,7 @@ public class VehiclePredictionRunner {
                 if (render != null) {
                     this.projectRider(render.position(), render.yaw());
                 } else {
-                    this.projectRider(actorStart == null ? this.player.stateVector.position : actorStart, actorStart == null ? vehicle.yaw : actorStartYaw);
+                    this.projectRider(actorStart == null ? this.player.stateVector.position : actorStart, actorStart == null ? vehicle.actorRotation.yaw : actorStartYaw);
                 }
             }
             if (invalidInput) {
@@ -131,7 +131,7 @@ public class VehiclePredictionRunner {
     }
 
     private void runDriverSwitchTick(final EntityCache cache) {
-        final VehicleData vehicle = this.player.vehicleData;
+        final VehicleData vehicle = this.player.getVehicleData();
         var switchState = cache.getDriverSwitchState();
         if (switchState == null || switchState.inputTick() != this.player.tick) {
             this.player.tickDriverSwitch(cache);
@@ -142,10 +142,10 @@ public class VehiclePredictionRunner {
         final var current = cache.getCurrent();
         final var box = current.getPos().distanceTo(position) == 0 ? current.getBoundingBox() : cache.getDimensions().getBoxAt(position);
         vehicle.setActorBox(box, cache.getDimensions());
-        vehicle.pitch = actor.pitch();
-        vehicle.yaw = actor.yaw();
+        vehicle.actorRotation.pitch = actor.pitch();
+        vehicle.actorRotation.yaw = actor.yaw();
         vehicle.yawVelocity = cache.getBoatAngularVelocity();
-        vehicle.onGround = actor.onGround();
+        vehicle.setOnGround(actor.onGround());
         vehicle.moveTo(position.clone());
         vehicle.boatActorState = new VehicleData.BoatActorState(position, switchState.velocity().clone(), box, actor.pitch(), actor.yaw(), vehicle.yawVelocity,
                 actor.onGround());
@@ -164,12 +164,12 @@ public class VehiclePredictionRunner {
     private void restoreActor(final VehicleData.BoatActorState actor) {
         this.player.setPos(actor.position().clone());
         this.player.stateVector.velocity = actor.velocity().clone();
-        final VehicleData vehicle = this.player.vehicleData;
-        vehicle.box = actor.box();
-        vehicle.pitch = actor.pitch();
-        vehicle.yaw = actor.yaw();
+        final VehicleData vehicle = this.player.getVehicleData();
+        vehicle.setBox(actor.box());
+        vehicle.actorRotation.pitch = actor.pitch();
+        vehicle.actorRotation.yaw = actor.yaw();
         vehicle.yawVelocity = actor.angularVelocity();
-        vehicle.onGround = actor.onGround();
+        vehicle.setOnGround(actor.onGround());
     }
 
     private void projectRider(final Vec3 actorPosition, final float actorYaw) {
@@ -178,6 +178,6 @@ public class VehiclePredictionRunner {
         this.player.setPos(seat.down(this.player.getYOffset()));
         this.player.stateVector.velocity = Vec3.ZERO.clone();
         this.player.getMovementTrace().log("boat: rider-format validation seat=" + this.player.stateVector.position
-                + ", retained actor=" + this.player.vehicleData.boatActorState.position());
+                + ", retained actor=" + this.player.getVehicleData().boatActorState.position());
     }
 }

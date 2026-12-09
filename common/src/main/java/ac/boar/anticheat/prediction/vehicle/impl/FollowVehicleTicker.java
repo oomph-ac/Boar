@@ -50,7 +50,7 @@ public class FollowVehicleTicker extends VehicleTicker {
         final Vec3 seat = MathUtil.seatPosition(actor, yaw, this.player.seatOffset);
         this.player.setPos(seat.down(this.player.getYOffset()));
         this.player.nativeOriginY = seat.y;
-        this.vehicle.yaw = yaw;
+        this.vehicle.actorRotation.yaw = yaw;
         this.player.getMovementTrace().log("follow: server-driven seat=" + this.player.stateVector.position + " client=" + this.player.claim.position());
     }
 

@@ -101,7 +101,7 @@ public final class EntityCache {
 
     // Boat physics uses the rider in the steering seat. Packet checks use the first passenger instead.
     public boolean isLocallySimulatedBoat() {
-        final var vehicle = this.player.vehicleData;
+        final var vehicle = this.player.getVehicleData();
         return this.getVehicleType() == VehicleType.BOAT && vehicle != null && vehicle.isMountedEntity(this) && this.isControlledBy(this.player.uniqueEntityId);
     }
 
@@ -157,7 +157,7 @@ public final class EntityCache {
     // Call this before FollowerHistory.resetForLocalControl removes the history's active target. New queued moves are not picked here.
     public void captureBoatControlStartPose(final FollowerHistory history) {
         this.ensureBoatControlTick();
-        final var ride = this.player.vehicleData;
+        final var ride = this.player.getVehicleData();
         if (ride != null && ride.boatTakeover != null) {
             ride.boatTakeover.markHistoryStart(this.player, this, history);
         }

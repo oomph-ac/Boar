@@ -163,7 +163,7 @@ public final class ItemTransactionValidator {
                 }
 
                 // TridentItem::releaseUsing spins the player only in water or rain and out of a vehicle. The client may have left a vehicle whose leave Boar still waits for.
-                if (packet.getActionType() == 0 && inventory.inventoryContainer.getHeldItem().is(Items.TRIDENT) && (player.vehicleData == null || player.vehicleData.pendingLeave)
+                if (packet.getActionType() == 0 && inventory.inventoryContainer.getHeldItem().is(Items.TRIDENT) && (player.getVehicleData() == null || player.getVehicleData().pendingLeave)
                         && player.isInWaterOrRain()) {
                     player.setDirtyRiptide(player.sinceTridentUse, held);
                 }

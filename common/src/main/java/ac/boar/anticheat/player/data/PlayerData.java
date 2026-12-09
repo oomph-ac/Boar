@@ -237,7 +237,21 @@ public class PlayerData {
     public BoarBlockState inBlockState;
     public boolean scaffoldDescend;
 
-    public VehicleData vehicleData = null;
+    private VehicleData vehicleData = null;
+
+    public VehicleData getVehicleData() {
+        return this.vehicleData;
+    }
+
+    // Starts or ends a ride. The entity of the ride it replaces leaves the registry.
+    public void setVehicleData(final VehicleData vehicle) {
+        final VehicleData previous = this.vehicleData;
+        this.vehicleData = vehicle;
+        if (previous != null && previous != vehicle) {
+            this.entityRegistry.destroyEntity(previous.entity);
+        }
+    }
+
     public final StaticSeatTracker staticSeatTracker = new StaticSeatTracker();
     public StaticSeatData staticSeat;
 

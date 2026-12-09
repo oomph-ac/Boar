@@ -446,7 +446,7 @@ public final class BoarPlayer extends PlayerData {
             return false;
         }
         // Boar's position in a vehicle is not the client's.
-        if (this.vehicleData != null && !this.vehicleData.pendingLeave) {
+        if (this.getVehicleData() != null && !this.getVehicleData().pendingLeave) {
             return true;
         }
         if (this.openToTheSky(this.stateVector.position.x, this.stateVector.position.z)) {
@@ -455,7 +455,7 @@ public final class BoarPlayer extends PlayerData {
         // After a leave, Boar's position can still follow a ride about a block from the client's, so the client's claim counts within 1.5 blocks, from Boar's height.
         final Vec3 claim = this.claim.position();
         final float dx = claim.x - this.stateVector.position.x, dz = claim.z - this.stateVector.position.z;
-        return this.vehicleData != null && dx * dx + dz * dz <= 1.5F * 1.5F && this.openToTheSky(claim.x, claim.z);
+        return this.getVehicleData() != null && dx * dx + dz * dz <= 1.5F * 1.5F && this.openToTheSky(claim.x, claim.z);
     }
 
     // Weather::isPrecipitatingAt tests from the actor's position, at the eyes, plus its box height.
@@ -498,7 +498,7 @@ public final class BoarPlayer extends PlayerData {
                 cache.setControlledBoatStep(null);
                 cache.setFollowerTickStart(cache.getCurrent() == null ? null : cache.actorPose(cache.getCurrent().getPos()));
                 if (cache.getCurrent() != null) {
-                    if (localBoat && (this.vehicleData.ticks == 0 || this.vehicleData.needsVehicleRestart)) {
+                    if (localBoat && (this.getVehicleData().ticks == 0 || this.getVehicleData().needsVehicleRestart)) {
                         cache.prepareBoatControlTick();
                     }
                     final int interpolationSteps = cache.tickCurrent();
@@ -521,14 +521,14 @@ public final class BoarPlayer extends PlayerData {
                 // A vehicle we used to control also needs its control-end entry after a far dismount.
                 // Other far histories resync when they come close.
                 final FollowerHistory history = cache.getFollowerHistory();
-                final boolean riding = this.vehicleData != null && this.vehicleData.vehicleRuntimeId == cache.getRuntimeId();
+                final boolean riding = this.getVehicleData() != null && this.getVehicleData().vehicleRuntimeId == cache.getRuntimeId();
                 // Whether we control this boat is decided after AuthInput's trusted dismount.
                 if (cache.isLocallySimulatedBoat() && cache.getCurrent() != null) {
-                    if (this.vehicleData.useDriverSwitchTick(this.tick)) {
+                    if (this.getVehicleData().useDriverSwitchTick(this.tick)) {
                         this.tickDriverSwitch(cache);
                         continue;
                     }
-                    if (this.vehicleData.ticks == 0 || this.vehicleData.needsVehicleRestart) {
+                    if (this.getVehicleData().ticks == 0 || this.getVehicleData().needsVehicleRestart) {
                         cache.captureBoatControlStartPose(history);
                     }
                     cache.resetToLocalControl(history);
@@ -602,8 +602,8 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public float getYOffset() {
-        if (this.vehicleData != null) {
-            if (this.vehicleData.type == VehicleType.BOAT) {
+        if (this.getVehicleData() != null) {
+            if (this.getVehicleData().type == VehicleType.BOAT) {
                 return VehicleType.BOAT_OFFSET;
             }
 

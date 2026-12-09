@@ -129,7 +129,7 @@ public class LivingTicker extends EntityTicker {
             }
         }
 
-        if (player.actorDataFlag.has(EntityFlag.GLIDING) && (player.vehicleData != null || player.hasEffect(Effect.LEVITATION))) {
+        if (player.actorDataFlag.has(EntityFlag.GLIDING) && (player.getVehicleData() != null || player.hasEffect(Effect.LEVITATION))) {
             player.getMovementTrace().log("glide: stopped, player has a vehicle or levitation");
             player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }

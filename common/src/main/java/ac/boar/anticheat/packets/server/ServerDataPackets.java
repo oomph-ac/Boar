@@ -167,7 +167,7 @@ public class ServerDataPackets {
         final Float height = packet.getMetadata().get(EntityDataTypes.HEIGHT);
         final Float width = packet.getMetadata().get(EntityDataTypes.WIDTH);
         final Float scale = packet.getMetadata().get(EntityDataTypes.SCALE);
-        if (player.vehicleData != null) {
+        if (player.getVehicleData() != null) {
             // The client keeps a size it gets while riding for after the dismount.
             if (height != null || width != null || scale != null) {
                 player.queueAcknowledgment(new PlayerMetadataAck(width, height, scale, null, null, null, player.tick));
@@ -319,7 +319,7 @@ public class ServerDataPackets {
         final EntityCache cache = player.compensatedWorld.getEntity(ack.runtimeEntityId());
         if (cache != null) {
             final var flags = ack.metadata().getFlags();
-            final VehicleData vehicle = player.vehicleData;
+            final VehicleData vehicle = player.getVehicleData();
             // After a local landing, only an incoming flag word that contains Standing can set it again.
             if (vehicle != null && vehicle.type == VehicleType.HORSE && vehicle.matchesMountedEntity(cache) && flags != null
                     && flags.containsKey(EntityFlag.STANDING)) {
@@ -342,7 +342,7 @@ public class ServerDataPackets {
             if (!"minecraft:health".equals(attribute.getName())) {
                 continue;
             }
-            final VehicleData vehicle = player.vehicleData;
+            final VehicleData vehicle = player.getVehicleData();
             if (attribute.getValue() <= 0) {
                 authorizeHorseDeath(player, cache, "health");
                 authorizeFollowerDeath(player, cache, "health");

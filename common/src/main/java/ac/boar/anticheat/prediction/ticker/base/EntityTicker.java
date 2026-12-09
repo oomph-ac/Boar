@@ -91,7 +91,7 @@ public class EntityTicker {
 
     private void updateSwimming() {
         if (player.actorDataFlag.has(EntityFlag.SWIMMING)) {
-            player.actorDataFlag.set(EntityFlag.SWIMMING, player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.vehicleData == null);
+            player.actorDataFlag.set(EntityFlag.SWIMMING, player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.getVehicleData() == null);
         }
     }
 
@@ -122,7 +122,7 @@ public class EntityTicker {
 
     // Returns false when the push is skipped since the fluid state is not updated in that case
     public boolean applyWaterPushAfterTeleport() {
-        if (this.player.vehicleData != null || this.player.isRegionUnloaded()
+        if (this.player.getVehicleData() != null || this.player.isRegionUnloaded()
                 || this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.LAVA, null, true).found()) {
             return false;
         }
