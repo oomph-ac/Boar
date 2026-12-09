@@ -7,7 +7,7 @@ import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 // The client's charged jump bar for the horse the player steers. One per player (BoarPlayer.horseJumpInput), stepped once per input (tick).
-// The bar fills while jump is held. On release it sets the ride's pending jump power (horsePendingScale) and marks the horse as standing.
+// The bar fills while jump is held. On release it sets the ride's pending jump power (jumpPendingScale) and marks the horse as standing.
 // known() is false after a skipped input tick or an invalidate(). HorseTicker then tries every jump power on the next release.
 public final class HorseJumpInput {
     private int counter;
@@ -89,7 +89,7 @@ public final class HorseJumpInput {
                 if (this.barKnown) {
                     final int request = (int) Math.floor(this.bar * 100.0F);
                     if (request >= 0) {
-                        vehicle.horsePendingScale = HorseJumpPhysics.scale(request);
+                        vehicle.jumpPendingScale.scale = HorseJumpPhysics.scale(request);
                         vehicle.horseStanding = vehicle.horseStandSliding = true;
                     }
                 } else {

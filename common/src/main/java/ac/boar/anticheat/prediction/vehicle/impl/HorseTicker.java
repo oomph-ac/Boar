@@ -110,7 +110,7 @@ public class HorseTicker extends VehicleTicker {
             this.vehicle.slowdown = null;
             this.player.getMovementTrace().log("horse: unloaded chunk, held still");
             this.player.stateVector.velocity = Vec3.ZERO.clone();
-            if (this.vehicle.horsePendingScale > 0) {
+            if (this.vehicle.jumpPendingScale.scale > 0) {
                 this.vehicle.invalidateHorseJump();
             }
             return;
@@ -171,8 +171,8 @@ public class HorseTicker extends VehicleTicker {
                 && HorseJumpPhysics.hasControlFlag(cache) && cache.hasFlag(EntityFlag.CAN_POWER_JUMP)
                 && cache.getAttributes().containsKey("minecraft:horse.jump_strength");
         final boolean unknownRelease = unknownJump && release && this.vehicle.isOnGround() && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
-        final boolean knownLaunch = !unknownJump && this.vehicle.horsePendingScale > 0 && cache.getHorseGround().state() == HorseGround.State.TRUE
-                && !this.vehicle.horseJumping;
+        final boolean knownLaunch = !unknownJump && this.vehicle.jumpPendingScale.scale > 0 && cache.getHorseGround().state() == HorseGround.State.TRUE
+                && !this.vehicle.isMobJumping();
         if (controls && (unknownRelease || knownLaunch && this.noAiMode != NoAiMode.IMMOBILE)) {
             final float factor = HorseJumpBlocks.factor(this.jumpPrevented);
             final float strength = cache.getAttribute("minecraft:horse.jump_strength", Float.NaN);
@@ -183,7 +183,7 @@ public class HorseTicker extends VehicleTicker {
             // factor is 1.0, 0.6 or NaN (unknown block, uncertainMaterial), so it needs no finite test (HorseJumpBlocks.factor).
             if (Float.isFinite(strength) && Float.isFinite(boost) && Float.isFinite(cache.getAttribute("minecraft:movement", Float.NaN))) {
                 if (knownLaunch && effectKnown) {
-                    final float pending = this.vehicle.horsePendingScale;
+                    final float pending = this.vehicle.jumpPendingScale.scale;
                     final float launchFactor = uncertainMaterial ? 1.0F : factor;
                     final Vec3 launch = HorseJumpPhysics.launch(this.player.stateVector.velocity, strength, pending, boost, launchFactor, this.travelYaw,
                             this.vehicle.motion.getY());
@@ -203,8 +203,8 @@ public class HorseTicker extends VehicleTicker {
                     final Outcome winner = chooseMountStart(immobileCloser ? this.immobileTrial : probe);
                     // No velocity write here: applySimulation sets it from the probe's move, which starts from the launch.
                     if (winner == probe) {
-                        this.vehicle.horsePendingScale = 0;
-                        this.vehicle.horseJumping = true;
+                        this.vehicle.jumpPendingScale.scale = 0;
+                        this.vehicle.setMobJumping(true);
                     }
                     commitOutcome(cache, winner);
                 } else {
@@ -254,12 +254,12 @@ public class HorseTicker extends VehicleTicker {
         float bestScale = 0;
         float bestBoost = 0;
         float bestFactor = 0;
-        final int charges = inputKnown ? (this.vehicle.horsePendingScale > 0 ? 1 : 0) : 91;
+        final int charges = inputKnown ? (this.vehicle.jumpPendingScale.scale > 0 ? 1 : 0) : 91;
         final int boosts = uncertainBoost && activeBoost != 0 ? 2 : 1;
         final int factors = uncertainMaterial ? 2 : 1;
         for (int index = 0; index < charges * boosts * factors; index++) {
             final int request = index / (boosts * factors);
-            final float scale = inputKnown ? this.vehicle.horsePendingScale : HorseJumpPhysics.scale(request);
+            final float scale = inputKnown ? this.vehicle.jumpPendingScale.scale : HorseJumpPhysics.scale(request);
             final float boost = index / factors % boosts == 0 ? activeBoost : 0;
             final float candidateFactor = uncertainMaterial ? (index % factors == 0 ? 1.0F : 0.6F) : factor;
             final Vec3 velocity = HorseJumpPhysics.launch(initialVelocity, strength, scale, boost, candidateFactor, this.travelYaw, this.vehicle.motion.getY());
@@ -287,8 +287,8 @@ public class HorseTicker extends VehicleTicker {
             this.vehicle.horseJumpKnown = true;
         }
         if (bestRequest >= 0) {
-            this.vehicle.horsePendingScale = 0;
-            this.vehicle.horseJumping = true;
+            this.vehicle.jumpPendingScale.scale = 0;
+            this.vehicle.setMobJumping(true);
         }
         // If no launch was chosen, the pending jump power and MobIsJumping stay set until the normal landing code clears them.
         commitOutcome(cache, winner);
@@ -464,7 +464,7 @@ public class HorseTicker extends VehicleTicker {
         final boolean jumpKnown = this.vehicle.horseJumpKnown && !this.invalidateJumpOnTravel;
         if (!this.vehicle.isOnGround() || !cache.hasFlag(EntityFlag.WASD_CONTROLLED)
                 || Boolean.FALSE.equals(this.vehicle.horseStanding) || Boolean.TRUE.equals(this.vehicle.horseStandSliding)
-                || jumpKnown && this.vehicle.horsePendingScale != 0) {
+                || jumpKnown && this.vehicle.jumpPendingScale.scale != 0) {
             return predictSimulation(cache, velocity, box);
         }
         if (jumpKnown && Boolean.TRUE.equals(this.vehicle.horseStanding) && Boolean.FALSE.equals(this.vehicle.horseStandSliding)) {

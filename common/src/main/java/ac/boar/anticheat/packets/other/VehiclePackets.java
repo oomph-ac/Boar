@@ -186,7 +186,7 @@ public class VehiclePackets {
             vehicle.ticks = 0;
             vehicle.stillTicks = 0;
             // The tick counter starts again, so state that is kept across ticks of the old way must go too.
-            vehicle.horseJumping = false;
+            vehicle.setMobJumping(false);
             vehicle.serverMotionActive = false;
         }
     }

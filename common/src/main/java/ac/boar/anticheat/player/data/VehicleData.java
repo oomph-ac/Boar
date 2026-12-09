@@ -9,6 +9,8 @@ import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.entity.component.AABBShapeComponent;
 import ac.boar.anticheat.entity.component.ActorRotationComponent;
 import ac.boar.anticheat.entity.component.BoatPaddleComponent;
+import ac.boar.anticheat.entity.component.JumpPendingScaleComponent;
+import ac.boar.anticheat.entity.component.MobIsJumpingFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -40,11 +42,13 @@ public class VehicleData {
     // The ridden vehicle as its own entity in the player's EntityRegistry, as the client keeps the vehicle as an actor.
     public final EntityContext entity;
     public final ActorRotationComponent actorRotation;
+    public final JumpPendingScaleComponent jumpPendingScale;
     private final AABBShapeComponent aabbShape = new AABBShapeComponent();
 
     public VehicleData(final EntityRegistry registry) {
         this.entity = registry.createEntity();
         this.actorRotation = this.entity.addComponent(ActorRotationComponent.TYPE, new ActorRotationComponent());
+        this.jumpPendingScale = this.entity.addComponent(JumpPendingScaleComponent.TYPE, new JumpPendingScaleComponent());
     }
 
     public long vehicleRuntimeId;
@@ -446,9 +450,6 @@ public class VehicleData {
     public TeleportData preDriverSwitchTeleport;
 
     public long mountTick;
-    // The client's MobIsJumping flag and the pending jump power are two separate things.
-    public boolean horseJumping;
-    public float horsePendingScale;
     public boolean horseJumpKnown;
 
     // Client-local standing and stand sliding. Null means we have seen no state for this ride.
@@ -471,6 +472,14 @@ public class VehicleData {
         this.pendingSlidingClear = false;
     }
 
+    public boolean isMobJumping() {
+        return this.entity.hasComponent(MobIsJumpingFlagComponent.TYPE);
+    }
+
+    public void setMobJumping(final boolean jumping) {
+        this.entity.addOrRemoveComponent(MobIsJumpingFlagComponent.TYPE, jumping);
+    }
+
     public void invalidateHorseStand() {
         this.horseStanding = this.horseStandSliding = null;
     }
@@ -479,10 +488,11 @@ public class VehicleData {
         this.horseJumpKnown = false;
     }
 
-    /** Call only after the simulation proves the native ground flag went from FALSE to TRUE. */
+    // Resets the jump as the client's HorsePostTravelSystem::_doJumpResetSystem (104a4fdd0) does when the horse lands.
+    // Call only after the simulation proves the native ground flag went from FALSE to TRUE.
     public void horseLanded() {
-        this.horsePendingScale = 0;
-        this.horseJumping = false;
+        this.jumpPendingScale.scale = 0;
+        this.setMobJumping(false);
         this.horseJumpKnown = true;
     }
 

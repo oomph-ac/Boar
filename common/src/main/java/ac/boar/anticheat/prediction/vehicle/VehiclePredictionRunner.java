@@ -40,7 +40,7 @@ public class VehiclePredictionRunner {
                 vehicle.setBox(null);
                 vehicle.yawVelocity = 0;
                 vehicle.setOnGround(false);
-                vehicle.horseJumping = false;
+                vehicle.setMobJumping(false);
                 vehicle.horseGroundFromTravel = false;
                 vehicle.invalidateHorseJump();
                 vehicle.invalidateHorseStand();
