@@ -10,4 +10,4 @@ For protocol 2168 (26.40–26.44) and 2169 (26.45). Its block palette is the sam
 | `block_states.json.gz` | `1.26.40.8/block_states.json` | `gzip -9 -n` | `2941931bd058f4e276180149a9948d71ed33d284` | `3a2a57d70daf4a8275707841c5611f74ab67e9f9be5fe304be49e55074e88674` (after gunzip) |
 | `block_types.json.gz` | `1.26.40.8/block_types.json` | `gzip -9 -n` | `283215309b51cd2b56a522af1cb3216f7cdb3824` | `614eb67d4d4a348df1017dcf735c20d4c3f4da2b39b2a528c7491e1946204f32` (after gunzip) |
 
-The files are in the same formats as those of `1.26.30` (see its README). `./gradlew :blockdata:generateBedrockBlocks` builds boar's `bedrock_blocks.26_40.bin.gz` from them.
+The files are in the same formats as those of `1.26.30` (see its README). `./gradlew :blockdata:generateBedrockBlocks` builds the bedrock module's `bedrock_blocks.26_40.bin.gz` from them.

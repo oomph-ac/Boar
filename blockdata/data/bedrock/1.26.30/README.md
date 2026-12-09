@@ -13,4 +13,4 @@ Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), as the up
 
 The dump cuts floats to 6 decimals, so 0.8175 prints as 0.817499. The generator reads a 6-decimal number as the float of the shorter decimal one millionth away from zero (0.817499 as 0.8175) when that float cuts to the same text, and as printed otherwise (0.754166 on pointed dripstone, 0.199999 on turtle eggs).
 
-`./gradlew :blockdata:generateBedrockBlocks` builds boar's `bedrock_blocks.26_30.bin.gz` from these three files.
+`./gradlew :blockdata:generateBedrockBlocks` builds the bedrock module's `bedrock_blocks.26_30.bin.gz` from these three files.

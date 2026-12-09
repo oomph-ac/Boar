@@ -26,7 +26,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Writes boar's Bedrock block tables, one from each folder of Bedrock data in blockdata/data/bedrock (see each folder's README): the block palette, the dump of every block state from Bedrock Dedicated Server, and each block's default state.
+ * Writes the Bedrock block tables of the bedrock module, one from each folder of Bedrock data in blockdata/data/bedrock (see each folder's README): the block palette, the dump of every block state from Bedrock Dedicated Server, and each block's default state.
  * They are joined by network hash, the FNV-1a 32 hash of a palette entry's name and states, which the dump lists as blockStateHash and the block types as defaultBlockStateHash.
  *
  * The table is gzip over big-endian DataOutputStream data, in this order:

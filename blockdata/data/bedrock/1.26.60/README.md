@@ -10,4 +10,4 @@ For protocol 2225 (26.60). Its block palette is the same, entry for entry, as Ge
 | `block_states.json.gz` | `1.26.60.6/block_states.json` | `gzip -9 -n` | `47d7bc92ffb0d625b8bc926049b40033aa62cf41` | `b221be347b1e22176e8f4727723ff71996d6f08ad9614cb51aee683a55d27dfd` (after gunzip) |
 | `block_types.json.gz` | `1.26.60.6/block_types.json` | `gzip -9 -n` | `ff647194ae132bad64725c8c8d60de713d5a3c4a` | `ccbe8928839803d453f666c21c8ebe8f1136fd5c5d7af6a974b7a8aa661a5beb` (after gunzip) |
 
-The files are in the same formats as those of `1.26.30` (see its README). `./gradlew :blockdata:generateBedrockBlocks` builds boar's `bedrock_blocks.26_60.bin.gz` from them.
+The files are in the same formats as those of `1.26.30` (see its README). `./gradlew :blockdata:generateBedrockBlocks` builds the bedrock module's `bedrock_blocks.26_60.bin.gz` from them.

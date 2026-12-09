@@ -52,7 +52,7 @@ public final class BedrockBlockUnion {
         this.table = table;
     }
 
-    // Writes the table that build makes to the file in args[0]: ./gradlew :boar:generateBedrockBlockUnion
+    // Writes the table that build makes to the file in args[0]: ./gradlew :bedrock:generateBedrockBlockUnion
     public static void main(String[] args) throws IOException {
         try (OutputStream out = Files.newOutputStream(Path.of(args[0]))) {
             build().write(out);
@@ -129,7 +129,7 @@ public final class BedrockBlockUnion {
         for (int i = 0; i < toShared.length; i++) {
             toShared[i] = this.table.index(own.name(i), own.states(i));
             if (toShared[i] < 0 || this.table.networkHash(toShared[i]) != own.networkHash(i)) {
-                throw new IllegalStateException("The shared block table does not have " + own.name(i) + " " + own.states(i) + " of " + own.sourceVersion() + ": regenerate it with ./gradlew :boar:generateBedrockBlockUnion");
+                throw new IllegalStateException("The shared block table does not have " + own.name(i) + " " + own.states(i) + " of " + own.sourceVersion() + ": regenerate it with ./gradlew :bedrock:generateBedrockBlockUnion");
             }
         }
         int[] fromShared = new int[this.table.paletteSize()];
