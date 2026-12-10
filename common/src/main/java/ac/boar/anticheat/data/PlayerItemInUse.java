@@ -18,7 +18,9 @@ import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemVersion;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -328,7 +330,13 @@ public class PlayerItemInUse {
     public boolean canBeUsed(final ItemData usedItem, Item item) {
         // This way we can support custom item use duration too, also wrap this since I don't trust myself enough.
         try {
-            final NbtMap map = usedItem.getDefinition().getComponentData();
+            final ItemDefinition definition = usedItem.getDefinition();
+            final NbtMap map = definition.getComponentData();
+            // The client makes a ComponentItem only of a data-driven item that is not vanilla (ItemRegistry::initClient), and starts its use only from a component's OnUse: minecraft:use_modifiers (0x10968f5cc),
+            // minecraft:food (FoodItemComponent::use 0x109bfced4), minecraft:throwable (0x10967e808) or minecraft:shooter (0x1095c85b4). Their values decide whether it starts, which Boar leaves to the server's confirmation.
+            if (definition.getVersion() == ItemVersion.DATA_DRIVEN && this.player.gameContent.items().isServerItem(definition.getIdentifier())) {
+                return map != null && map.get("components") instanceof NbtMap components && USE_COMPONENTS.stream().anyMatch(name -> components.get(name) instanceof NbtMap);
+            }
             if (map != null) {
                 NbtMap components = map.getCompound("components");
                 if (components == null) {
@@ -360,6 +368,8 @@ public class PlayerItemInUse {
                 item.is(Items.TRIDENT) || item.is(Items.ENDER_EYE) ||
                 item.is(Items.SPYGLASS) || item.is(Items.OMINOUS_BOTTLE) || item.is(Items.POTION);
     }
+
+    private static final List<String> USE_COMPONENTS = List.of("minecraft:use_modifiers", "minecraft:food", "minecraft:throwable", "minecraft:shooter");
 
     private static final Set<String> COOLDOWN_IDENTIFIERS = Set.of("chorus_fruit", "ender_pearl", "goat_horn", "shield");
 

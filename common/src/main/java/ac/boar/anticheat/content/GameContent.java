@@ -31,5 +31,10 @@ public record GameContent(BlockMappingInfo blocks, CustomItems items, BreakMode 
 
         // The components of the server's item of this name, or null when the server added no such item or Boar cannot read it
         ItemComponents components(String name);
+
+        // Whether Boar knows that this name is not one of the client's vanilla items
+        default boolean isServerItem(String name) {
+            return false;
+        }
     }
 }

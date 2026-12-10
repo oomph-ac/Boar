@@ -40,6 +40,11 @@ final class BedrockItemComponents implements GameContent.CustomItems {
         return version == null ? GameContent.CustomItems.NONE : new BedrockItemComponents(version, definitions);
     }
 
+    @Override
+    public boolean isServerItem(String name) {
+        return name != null && !this.version.items.containsKey(name);
+    }
+
     // The client also gives a vanilla item the components the server sent for it (ItemRegistry::initClient, Item::initializeFromNetwork 0x109898d30), which Boar does not read yet.
     @Override
     public synchronized ItemComponents components(String name) {
