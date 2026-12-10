@@ -39,6 +39,7 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.data.LevelEvent;
 import org.cloudburstmc.protocol.bedrock.packet.LevelEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
+import org.cloudburstmc.protocol.bedrock.packet.SetDefaultGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetPlayerGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetSpawnPositionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
@@ -87,6 +88,7 @@ public class ServerDataPackets {
         start.setRewindHistorySize(Boar.getConfig().rewindHistory());
         player.blockBreak = (BlockBreak) player.getCheckHolder().get(BlockBreak.class);
 
+        player.sendLatencyStack(new GameTypeAck(start.getLevelGameType(), true));
         player.sendLatencyStack(new GameTypeAck(start.getPlayerGameType()));
     }
 
@@ -124,6 +126,13 @@ public class ServerDataPackets {
             return;
         }
         player.sendLatencyStack(new GameTypeAck(GameType.from(packet.getGamemode())));
+    }
+
+    public static void onSetDefaultGameType(final BoarPlayer player, final BoarPacketContext context, final SetDefaultGameTypePacket packet) {
+        if (packet.getGamemode() < 0 || packet.getGamemode() >= GameType.values().length) {
+            return;
+        }
+        player.sendLatencyStack(new GameTypeAck(GameType.from(packet.getGamemode()), true));
     }
 
     public static void onUpdateGameType(final BoarPlayer player, final BoarPacketContext context, final UpdatePlayerGameTypePacket packet) {
@@ -365,7 +374,12 @@ public class ServerDataPackets {
     }
 
     public static void applyGameType(final BoarPlayer player, final GameTypeAck ack) {
-        player.actorGameType.gameType = ack.gameType();
+        if (ack.worldDefault()) {
+            player.actorGameType.worldDefault = ack.gameType();
+        } else {
+            player.actorGameType.own = ack.gameType();
+        }
+        player.actorGameType.resolve();
     }
 
     public static void applyUpdateAbilities(final BoarPlayer player, final UpdateAbilitiesAck ack) {
