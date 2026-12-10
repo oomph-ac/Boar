@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -51,6 +52,7 @@ import java.util.stream.IntStream;
 public final class BedrockPalette {
     private static final Logger LOG = LoggerFactory.getLogger(BedrockPalette.class);
     private static final BedrockBlockTable TABLE = BedrockBlockTable.get();
+    private static final int MAX_NBT_DEPTH = 256;
     // Bounds the custom states Boar hashes for one palette, and the runtime IDs of states without custom IDs that a player's mapping keeps.
     private static final int MAX_STATES = 1 << 20;
     // Bounds the work of building one palette, which other logins wait for.
@@ -214,6 +216,11 @@ public final class BedrockPalette {
     // The same, for a client of this table's protocol
     public static BlockMappingInfo mappingInfo(BedrockBlockTable table, StartGamePacket startGame) {
         Vanilla vanilla = Vanilla.of(table);
+        // The palette cache hashes the blocks' NBT, and the NBT library hashes a nested tag by recursion, so a very deep one overflows the stack.
+        if (tooDeep(startGame.getBlockProperties())) {
+            LOG.error("StartGame has custom blocks nested deeper than {} tags, which Boar does not read, so Boar treats {} as unknown", MAX_NBT_DEPTH, startGame.isBlockNetworkIdsHashed() ? "their block IDs" : "every block ID");
+            return (startGame.isBlockNetworkIdsHashed() ? vanilla.unreadHashed : vanilla.unknown).mappingInfo();
+        }
         Key key = new Key(startGame.isBlockNetworkIdsHashed(), List.copyOf(startGame.getBlockProperties()));
         // The mapping holds its palette before the lock is let go, so that the cache cannot drop the palette's blocks first.
         synchronized (vanilla.cache) {
@@ -348,6 +355,31 @@ public final class BedrockPalette {
             LOG.error("StartGame has custom blocks Boar cannot read ({}), so Boar treats {} as unknown", e.getMessage(), key.hashed() ? "their block IDs" : "every block ID");
             return key.hashed() ? shared.unreadHashed : shared.unknown;
         }
+    }
+
+    // Whether some block's NBT nests more than MAX_NBT_DEPTH tags, walked without recursion
+    private static boolean tooDeep(List<BlockPropertyData> blocks) {
+        ArrayDeque<Object> tags = new ArrayDeque<>();
+        ArrayDeque<Integer> depths = new ArrayDeque<>();
+        for (BlockPropertyData data : blocks) {
+            tags.push(data.getProperties());
+            depths.push(1);
+        }
+        while (!tags.isEmpty()) {
+            Object tag = tags.pop();
+            int depth = depths.pop();
+            if (depth > MAX_NBT_DEPTH) {
+                return true;
+            }
+            Collection<?> children = tag instanceof NbtMap map ? map.values() : tag instanceof NbtList<?> list ? list : List.of();
+            for (Object child : children) {
+                if (child instanceof NbtMap || child instanceof NbtList<?>) {
+                    tags.push(child);
+                    depths.push(depth + 1);
+                }
+            }
+        }
+        return false;
     }
 
     // Logs each of these block names with this message, which takes the name and a suffix for the last name logged, up to MAX_WARNED_NAMES of them
