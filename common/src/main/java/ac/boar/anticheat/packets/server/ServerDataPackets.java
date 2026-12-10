@@ -175,7 +175,7 @@ public class ServerDataPackets {
             // Boar does not apply flags sent while the player rides, but they may still stop a use on the client.
             if (packet.getMetadata().getFlags() != null) {
                 player.getItemInUse().onServerFlagsSent(false);
-                player.queueAcknowledgment(new ServerFlagsAck());
+                player.queueAcknowledgment(new ServerFlagsAck(true));
             }
             return;
         }
@@ -207,7 +207,7 @@ public class ServerDataPackets {
         }
         if (flagsCopy != null) {
             player.getItemInUse().onServerFlagsSent(flagsCopy.contains(EntityFlag.USING_ITEM));
-            player.queueAcknowledgment(new ServerFlagsAck());
+            player.queueAcknowledgment(new ServerFlagsAck(false));
         }
         // Dimension seems to be controlled server-side as far as I know (tested with clumsy).
         final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, flagsCopy, swimming, bedPosition, player.tick);
@@ -406,6 +406,7 @@ public class ServerDataPackets {
             if (ack.flags().contains(EntityFlag.USING_ITEM)) {
                 player.getItemInUse().onServerUsingAcked(ack.sentTick());
             }
+            player.getItemInUse().onServerFlagsApplied(ack.flags().contains(EntityFlag.USING_ITEM));
             setServerFlags(player, ack.flags(), ack.sentTick());
         }
         if (ack.swimming() != null) {
@@ -503,13 +504,17 @@ public class ServerDataPackets {
         }
 
         boolean oldUsingItem = player.getItemInUse().getStack() != ItemData.AIR || wasUsingFlag;
-        if (player.getItemInUse().getStack() != ItemData.AIR && player.lastItemUseStateChangeTick >= sentTick) {
+        // Metadata sent before the use changed state is older than it, unless the use is one that earlier metadata started.
+        if (player.getItemInUse().getStack() != ItemData.AIR && player.lastItemUseStateChangeTick >= sentTick && !player.getItemInUse().appliesToServerStartedUse(sentTick)) {
             player.actorDataFlag.set(EntityFlag.USING_ITEM, wasUsingFlag);
             return;
         }
 
         // Don't update this directly, if player actually start using item they will let us know next tick. If the player has already start using, then nothing changed.
         if (player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
+            if (!oldUsingItem && player.getItemInUse().startFromServer(sentTick)) {
+                return;
+            }
             player.actorDataFlag.set(EntityFlag.USING_ITEM, oldUsingItem);
             // Metadata sent before Boar stopped the use by the client's rules is the server's own use, which it ends without Boar.
             if (!oldUsingItem && sentTick > player.getItemInUse().getStopTick()) {

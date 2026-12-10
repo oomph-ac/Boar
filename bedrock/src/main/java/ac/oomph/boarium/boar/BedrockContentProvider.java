@@ -20,7 +20,9 @@ import ac.oomph.boarium.boar.blocks.BedrockBlockTable;
 import ac.oomph.boarium.boar.blocks.BedrockPalette;
 import ac.oomph.boarium.boar.blocks.BedrockProperties;
 import ac.oomph.boarium.boar.blocks.BedrockState;
+import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
+import org.cloudburstmc.protocol.common.DefinitionRegistry;
 
 /**
  * Boar's content for a Bedrock client: the vanilla tables of the client's version, and the custom content of the packets that start its game.
@@ -33,18 +35,22 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
     }
 
     /**
-     * The client's protocol and the StartGame it was sent.
+     * The client's protocol, the StartGame it was sent, and the item registry of its first server.
      *
      * @param protocol the client's protocol, which picks the vanilla tables
      * @param startGame the StartGame the client was sent, which sets its block runtime IDs and adds the server's custom blocks
+     * @param items the item definitions of the client's first server, which it keeps for its whole game, or null when Boar does not have them
      */
-    public record GameStart(int protocol, StartGamePacket startGame) {
+    public record GameStart(int protocol, StartGamePacket startGame, DefinitionRegistry<ItemDefinition> items) {
+        public GameStart(int protocol, StartGamePacket startGame) {
+            this(protocol, startGame, null);
+        }
     }
 
     // The caller must give the content's blocks to BedrockPalette.release once the player has left; players whose clients got the same StartGame share its palette.
     @Override
     public GameContent gameContent(GameStart start) {
-        return new GameContent(BedrockPalette.mappingInfo(BedrockBlockTable.forProtocol(start.protocol()), start.startGame()));
+        return new GameContent(BedrockPalette.mappingInfo(BedrockBlockTable.forProtocol(start.protocol()), start.startGame()), BedrockItemComponents.of(start.protocol(), start.items()));
     }
 
     @Override

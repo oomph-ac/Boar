@@ -1,7 +1,9 @@
 package ac.boar.anticheat.data;
 
 import ac.boar.anticheat.compensated.CompensatedInventory;
+import ac.boar.anticheat.content.ItemComponents;
 import ac.boar.anticheat.data.enchantment.Enchantment;
+import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -38,6 +40,9 @@ public class PlayerItemInUse {
     private boolean wasUsing;
     // The use started with the item the client claimed, as Boar's held slot was empty or held an item Boar does not know.
     private boolean fromClaim;
+    // The server's "using" metadata started the use, not a click, and the tick Boar sent that metadata.
+    private boolean fromServer;
+    private long serverStartSentTick;
 
     // The server's metadata says the player uses an item, but the client never started to use one.
     private boolean serverOnlyUse;
@@ -53,6 +58,8 @@ public class PlayerItemInUse {
     private boolean waitsForAnswer;
     // Server flags of the player that the client has not answered yet.
     private int unansweredServerFlags;
+    // The last server flags the client answered say "using".
+    private boolean serverFlagUsing;
 
     public boolean isUsingSpear() {
         if (this.item == null) {
@@ -132,6 +139,7 @@ public class PlayerItemInUse {
         this.item = null;
         this.slot = -1;
         this.selectedSinceStart = false;
+        this.fromServer = false;
         this.duration = 0;
         this.slowdownFactor = DEFAULT_SLOWDOWN_FACTOR;
         this.player.sinceTridentUse = 0;
@@ -154,16 +162,22 @@ public class PlayerItemInUse {
             return false;
         }
 
+        // A restart on the last tick of a confirmed use keeps the server's "using" flag as its confirmation.
+        final boolean restarted = this.serverConfirmed && this.slot == this.player.compensatedInventory.heldItemSlot && this.isRestartedByClick();
         this.transactionStartTick = this.player.tick;
-        this.serverConfirmed = false;
-        this.serverSentUsing = false;
         this.waitsForAnswer = this.unansweredServerFlags > 0 || this.hasCooldown(usedItem, identifier) || this.lacksAmmo(usedItem, item);
+        this.serverConfirmed = restarted && this.serverFlagUsing && !this.waitsForAnswer;
+        this.serverSentUsing = this.serverConfirmed;
         this.serverOnlyUse = false;
-        this.player.lastItemUseStateChangeTick = this.player.tick;
+        // The flag stays "using" on both sides through such a restart, so the client's use state did not change.
+        if (!this.serverConfirmed) {
+            this.player.lastItemUseStateChangeTick = this.player.tick;
+        }
         this.stack = usedItem;
         this.item = item;
         this.slot = this.player.compensatedInventory.heldItemSlot;
         this.selectedSinceStart = false;
+        this.fromServer = false;
         final ItemCache held = this.player.compensatedInventory.inventoryContainer.getHeldItemCache();
         this.fromClaim = held.isEmpty() || UnknownItem.is(held.getData());
         // Boar never checked a claimed item, so its use has no time and the default slowdown until Boar's slot has the item.
@@ -173,6 +187,58 @@ public class PlayerItemInUse {
         this.player.sinceTridentUse = 0;
         this.player.actorDataFlag.set(EntityFlag.USING_ITEM, true);
         return true;
+    }
+
+    /**
+     * Starts the use of the held item when the client answered the server's "using" metadata without a use of its own: the client then starts one with the held item and its
+     * Item::getMaxUseDuration (ItemInUseComponentRemoveSystem::_tickStartOrStopUsingItemSystem 0x104a9d908), with no click. Boar does so only for an item the server added whose
+     * use lasts ticks above 0, and keeps its other rules for the rest.
+     */
+    public boolean startFromServer(final long sentTick) {
+        if (this.stack != ItemData.AIR || this.item != null) {
+            return false;
+        }
+        final ItemCache held = this.player.compensatedInventory.inventoryContainer.getHeldItemCache();
+        if (held.isEmpty() || UnknownItem.is(held.getData())) {
+            return false;
+        }
+        final ItemData data = held.getData();
+        try {
+            // Only an item the server added has components.
+            final ItemComponents components = this.player.gameContent.items().components(data.getDefinition().getIdentifier());
+            final int ticks = components == null ? 0 : components.maxUseDuration();
+            final Item item = BoarItemStack.of(this.player.getSession(), data).item();
+            if (ticks <= 0 || item == null) {
+                return false;
+            }
+            this.transactionStartTick = this.player.tick;
+            this.serverConfirmed = true;
+            this.serverSentUsing = true;
+            this.waitsForAnswer = false;
+            this.serverOnlyUse = false;
+            this.player.lastItemUseStateChangeTick = this.player.tick;
+            this.stack = data;
+            this.item = item;
+            this.slot = this.player.compensatedInventory.heldItemSlot;
+            this.selectedSinceStart = false;
+            this.fromClaim = false;
+            this.fromServer = true;
+            this.serverStartSentTick = sentTick;
+            this.duration = ticks;
+            this.slowdownFactor = this.readSlowdownFactor();
+            this.wasUsing = false;
+            this.player.sinceTridentUse = 0;
+            this.player.actorDataFlag.set(EntityFlag.USING_ITEM, true);
+            return true;
+        } catch (Exception e) {
+            this.player.fault("item components read", e);
+            return false;
+        }
+    }
+
+    // Whether metadata sent at this tick, which the client answered after the metadata that started this use, applies to this use.
+    public boolean appliesToServerStartedUse(final long sentTick) {
+        return this.fromServer && sentTick >= this.serverStartSentTick;
     }
 
     // AssignSynchedActorDataSystem writes every flag, and StartOrStopUsingItemSystem (0x104a9d908) then stops a use whose flag is gone.
@@ -186,6 +252,10 @@ public class PlayerItemInUse {
         } else {
             this.waitsForAnswer = true;
         }
+    }
+
+    public void onServerFlagsApplied(final boolean using) {
+        this.serverFlagUsing = using;
     }
 
     public void onServerFlagsAnswered() {
@@ -303,11 +373,31 @@ public class PlayerItemInUse {
     // The use of an item Boar does not know the time of never runs out.
     private static final int NO_LIMIT = Integer.MAX_VALUE;
 
+    // The click that ends the use of food on its last tick. The client sends none for another item, whose use it ends by itself (Player::completeUsingItem 0x109447eb8).
     public boolean isFinishedConsuming(final ItemData heldItem) {
         if (heldItem == null || !heldItem.equals(this.stack, false, false, false)) {
             return false;
         }
-        return this.isPastConsumeDuration();
+        return this.isPastConsumeDuration() && this.isFood();
+    }
+
+    // A click on the last tick of the use of an item that is not food is the client's next use, as it ended this one by itself.
+    public boolean isRestartedByClick() {
+        return this.isPastConsumeDuration() && !this.isFood();
+    }
+
+    private boolean isFood() {
+        final String identifier = identifier(this.stack);
+        if (identifier != null && !identifier.equals("shield") && (CONSUMABLE_IDENTIFIERS.contains(identifier) || this.item.is(Items.POTION) || this.item.is(Items.OMINOUS_BOTTLE))) {
+            return true;
+        }
+        try {
+            final NbtMap data = this.stack.getDefinition().getComponentData();
+            return data != null && data.get("components") instanceof NbtMap components && components.get("minecraft:food") instanceof NbtMap;
+        } catch (Exception e) {
+            this.player.fault("food read", e);
+            return true;
+        }
     }
 
     // The last tick of the use.
@@ -322,7 +412,25 @@ public class PlayerItemInUse {
     private int maxDuration() {
         final String identifier = identifier(this.stack);
         final boolean consumable = identifier != null && !identifier.equals("shield") && (CONSUMABLE_IDENTIFIERS.contains(identifier) || this.item.is(Items.POTION) || this.item.is(Items.OMINOUS_BOTTLE));
-        return consumable ? CONSUME_TICKS.getOrDefault(identifier, DEFAULT_CONSUME_TICKS) : NO_LIMIT;
+        if (consumable) {
+            return CONSUME_TICKS.getOrDefault(identifier, DEFAULT_CONSUME_TICKS);
+        }
+        return identifier == null ? NO_LIMIT : this.customDuration();
+    }
+
+    /**
+     * The ticks of a use of an item the server added, as the client's Item::getMaxUseDuration (0x10989e7fc) gives them, which minecraft:use_modifiers starts the use with (its OnUse at 0x10968f5cc calls Player::startUsingItem at 0x10968f63c).
+     * NO_LIMIT when the item has no ticks above 0.
+     */
+    private int customDuration() {
+        try {
+            final ItemComponents components = this.player.gameContent.items().components(this.stack.getDefinition().getIdentifier());
+            final int ticks = components == null ? 0 : components.maxUseDuration();
+            return ticks > 0 ? ticks : NO_LIMIT;
+        } catch (Exception e) {
+            this.player.fault("item components read", e);
+            return NO_LIMIT;
+        }
     }
 
     private String identifier(final ItemData item) {

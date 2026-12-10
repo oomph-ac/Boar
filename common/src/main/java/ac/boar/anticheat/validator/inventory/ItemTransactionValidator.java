@@ -506,7 +506,7 @@ public final class ItemTransactionValidator {
 
     private void handleUseClick(final ItemData usedItem, final Item item) {
         // A click in another slot starts a new use, as Player::startUsingItem replaces the item in use with the one of the selected slot.
-        if (player.actorDataFlag.has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlot() == player.compensatedInventory.heldItemSlot) {
+        if (player.actorDataFlag.has(EntityFlag.USING_ITEM) && player.getItemInUse().getSlot() == player.compensatedInventory.heldItemSlot && !player.getItemInUse().isRestartedByClick()) {
             return;
         }
         if (player.getItemInUse().startFromTransaction(usedItem, item)) {
