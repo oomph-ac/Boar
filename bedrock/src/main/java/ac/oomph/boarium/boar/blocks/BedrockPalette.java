@@ -328,7 +328,13 @@ public final class BedrockPalette {
                 String examples = withComponents.stream().limit(MAX_EXAMPLE_NAMES).collect(Collectors.joining(", ")) + (withComponents.size() > MAX_EXAMPLE_NAMES ? ", ..." : "");
                 LOG.warn("StartGame gives components or permutations to vanilla blocks, {} of them ({}), which the client adds to those blocks and which can change their collision shapes, but Boar keeps the vanilla shapes", withComponents.size(), examples);
             }
+            Set<String> archetypes = new LinkedHashSet<>();
             for (BlockPropertyData data : byName.values()) {
+                // A hashed ID depends only on its own block and state, apart from a rare hash clash, where the client gives the next free ID and Boar cannot see the archetype block's hashes. So Boar leaves only this block's IDs unknown.
+                if (key.hashed() && CustomBlock.archetype(data) != null) {
+                    archetypes.add(data.getName());
+                    continue;
+                }
                 CustomBlock block = CustomBlock.of(data, collisionBudget, componentsBudget);
                 states += block.stateCount();
                 if (key.hashed() && states > MAX_STATES) {
@@ -336,6 +342,7 @@ public final class BedrockPalette {
                 }
                 blocks.add(block);
             }
+            warn(archetypes, "Custom block {} has a block archetype, whose block class Boar does not know, so Boar treats its block IDs as unknown{}");
             return blocks.isEmpty() ? shared.of(key.hashed()) : new BedrockPalette(shared, key.hashed(), blocks, false);
         } catch (IllegalArgumentException e) {
             LOG.error("StartGame has custom blocks Boar cannot read ({}), so Boar treats {} as unknown", e.getMessage(), key.hashed() ? "their block IDs" : "every block ID");

@@ -55,10 +55,9 @@ record CustomBlock(String name, List<String> keys, List<NbtList<?>> values, int 
      */
     static CustomBlock of(BlockPropertyData data, CustomCollision.Budget collisionBudget, CustomCollision.Budget componentsBudget) {
         String name = data.getName();
-        // As BlockDefinitionGroup::digestServerBlockProperties: it reads a string "type" from a block_archetype compound in vanilla_block_data, and ignores a type it does not know.
-        if (data.getProperties().get("vanilla_block_data") instanceof NbtMap vanilla && vanilla.get("block_archetype") instanceof NbtMap archetype
-                && archetype.get("type") instanceof String type && ARCHETYPES.contains(type)) {
-            throw malformed(name, "it has the block archetype " + type + ", whose block class Boar does not know");
+        String archetype = archetype(data);
+        if (archetype != null) {
+            throw malformed(name, "it has the block archetype " + archetype + ", whose block class Boar does not know");
         }
         List<String> keys = new ArrayList<>();
         List<NbtList<?>> values = new ArrayList<>();
@@ -177,6 +176,15 @@ record CustomBlock(String name, List<String> keys, List<NbtList<?>> values, int 
             rest /= radices[p];
         }
         return NbtMap.fromMap(state);
+    }
+
+    // The block's archetype, or null when the client makes it a block of its own. As BlockDefinitionGroup::digestServerBlockProperties: it reads a string "type" from a block_archetype compound in vanilla_block_data, and ignores a type it does not know.
+    static String archetype(BlockPropertyData data) {
+        if (data.getProperties().get("vanilla_block_data") instanceof NbtMap vanilla && vanilla.get("block_archetype") instanceof NbtMap archetype
+                && archetype.get("type") instanceof String type && ARCHETYPES.contains(type)) {
+            return type;
+        }
+        return null;
     }
 
     private static IllegalArgumentException malformed(String name, String reason) {
