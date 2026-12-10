@@ -42,6 +42,7 @@ public class ServerBreakBlockValidator extends BaseCheck {
         }
 
         final List<PlayerBlockActionData> validActions = new ArrayList<>();
+        boolean completed = false;
         for (final PlayerBlockActionData action : packet.getPlayerActions()) {
             final PlayerActionType actionType = action.getAction();
             final int face = action.getFace();
@@ -82,6 +83,12 @@ public class ServerBreakBlockValidator extends BaseCheck {
                 continue;
             }
 
+            // The client breaks one block in a tick: GameMode::continueDestroyBlock (0x10935305c) sets the progress to 0 when it completes.
+            if (actionType == BLOCK_PREDICT_DESTROY && completed) {
+                player.ghostBlocks.restoreCorrectBlock(blockPosition);
+                continue;
+            }
+
             switch (actionType) {
                 case START_BREAK, BLOCK_CONTINUE_DESTROY  -> {
                     if (this.breakingData == null) {
@@ -110,6 +117,7 @@ public class ServerBreakBlockValidator extends BaseCheck {
                     if (this.breakingData.getBreakingProcess() >= 1) {
 //                        System.out.println("Finish break: " + this.breakingData);
                         player.compensatedWorld.updateBlock(breakingData.getPosition(), 0, player.gameContent.blocks().airId());
+                        completed = true;
                     } else {
                         continue;
                     }
