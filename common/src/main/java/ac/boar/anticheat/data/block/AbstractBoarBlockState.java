@@ -18,6 +18,7 @@ import ac.boar.mappings.block.Properties;
 import ac.boar.mappings.block.Property;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -99,6 +100,16 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
     @Override
     public boolean isReplaceable(BoarPlayer player) {
         return delegate.isReplaceable(player);
+    }
+
+    @Override
+    public float destroyTime() {
+        return delegate.destroyTime();
+    }
+
+    @Override
+    public boolean canBeMined(ItemData held) {
+        return delegate.canBeMined(held);
     }
 
     @Override

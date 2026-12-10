@@ -27,7 +27,7 @@ import java.util.TreeMap;
  * @param traitStates how many of the keys its traits add
  * @param placementFilter whether it or any of its permutations has a minecraft:placement_filter component
  * @param collision each state's collision boxes and the random offset that moves them
- * @param components each state's friction, replaceability, destroy time and random offset
+ * @param components each state's friction, replaceability, mining values, tags and random offset, and the block's prediction overrides
  */
 record CustomBlock(String name, List<String> keys, List<NbtList<?>> values, int traitStates, boolean placementFilter, int stateCount, CustomCollision collision, CustomComponents components) {
     // BlockType::createBlockPermutations makes a permutation for each value of the lowest 16 bits.

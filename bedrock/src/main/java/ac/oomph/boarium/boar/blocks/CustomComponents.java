@@ -9,11 +9,14 @@ import org.cloudburstmc.nbt.NbtType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * The friction, replaceability, destroy time and random offset of each state of a custom block, as the 1.26.30 client reads the minecraft:friction, minecraft:replaceable, minecraft:destructible_by_mining and minecraft:random_offset components in StartGame's block properties.
+ * The friction, replaceability, mining values, tags and random offset of each state of a custom block, and the client's prediction overrides of the block, as the 1.26.30 client reads the minecraft:friction, minecraft:replaceable, minecraft:destructible_by_mining,
+ * minecraft:random_offset, minecraft:on_interact, minecraft:on_player_placing and minecraft:custom_components components and the blockTags in StartGame's block properties.
  * A state whose value Boar cannot tell gets the value of a block Boar does not know, and {@link #guess()} says why Boar may not predict some states. A random offset Boar cannot read says why in {@link RandomOffset#unread()}.
  */
 final class CustomComponents {
@@ -23,28 +26,33 @@ final class CustomComponents {
     private static final String REPLACEABLE = "minecraft:replaceable";
     private static final String MINING = "minecraft:destructible_by_mining";
     private static final String RANDOM_OFFSET = "minecraft:random_offset";
+    private static final String ON_INTERACT = "minecraft:on_interact";
+    private static final String ON_PLAYER_PLACING = "minecraft:on_player_placing";
+    private static final String CUSTOM_COMPONENTS = "minecraft:custom_components";
+    private static final String TAGS = "blockTags";
     // 1024 blocks, in 1/16 of a block
     private static final float MAX_OFFSET = 16 * 1024;
-    // What a server sends for a block that cannot be mined, such as destructible_by_mining false in its JSON
-    private static final float UNBREAKABLE = -1;
-    // A block without destructible_by_mining can be mined, since registerBlockFromDefinition gives every block type one of 0 seconds.
-    private static final Values DEFAULT = new Values(DEFAULT_FRICTION, false, false, null);
+    // A block without destructible_by_mining can be mined at once, since registerBlockFromDefinition gives every block type one of 0 seconds.
+    static final Mining DEFAULT_MINING = new Mining(0, List.of());
+    private static final Values DEFAULT = new Values(DEFAULT_FRICTION, false, DEFAULT_MINING, List.of(), null);
 
     private final List<Values> values;
     // Each state's index in values, or null when every state has the first
     private final char[] stateValues;
-    private final float destroyTime;
+    private final boolean interactOverride;
+    private final boolean placingOverride;
     private final String guess;
 
-    private CustomComponents(List<Values> values, char[] stateValues, float destroyTime, String guess) {
+    private CustomComponents(List<Values> values, char[] stateValues, boolean interactOverride, boolean placingOverride, String guess) {
         this.values = values;
         this.stateValues = stateValues;
-        this.destroyTime = destroyTime;
+        this.interactOverride = interactOverride;
+        this.placingOverride = placingOverride;
         this.guess = guess;
     }
 
     /**
-     * The components of each state of a custom block. Each permutation whose condition holds replaces the friction, destructible_by_mining and random_offset it has, in list order, as for minecraft:collision_box.
+     * The components of each state of a custom block. Each permutation whose condition holds replaces the friction, destructible_by_mining and random_offset it has, in list order, as for minecraft:collision_box, and adds its blockTags.
      * BlockType::addCollisionShapes (0x109e5a450) also takes the random offset from the state's components first, then from the block's.
      *
      * @param keys the block's keys, as {@link CustomBlock} has them
@@ -56,12 +64,20 @@ final class CustomComponents {
         if (!budget.take(stateCount)) {
             return guessed(CustomCollision.SPENT, offsets);
         }
-        Reader reader = new Reader();
+        Reader reader = new Reader(budget);
         NbtMap components = properties.get("components") instanceof NbtMap map ? map : NbtMap.EMPTY;
         float baseFriction = reader.friction(components.get(FRICTION), DEFAULT_FRICTION);
         boolean baseReplaceable = components.get(REPLACEABLE) instanceof NbtMap;
-        boolean baseUnbreakable = reader.unbreakable(components.get(MINING), DEFAULT.unbreakable());
+        Mining baseMining = reader.mining(components.get(MINING));
         RandomOffset baseOffset = reader.offset(components.get(RANDOM_OFFSET));
+        List<String> baseTags = reader.tags(properties.get(TAGS));
+        // Each state's values are hashed with its item times and tags, so both cost as much again for each state.
+        if (!budget.take((long) stateCount * (baseMining.itemDestroyTimes().size() + baseTags.size()))) {
+            return guessed(CustomCollision.SPENT, offsets);
+        }
+        // BlockDefinitionGroup::initializeBlockFromDefinition (0x10a4dd144) sets the block's overrides from its own components, and initBlockFromDefinition (0x10a4ddcb8) from those of each state a permutation applies to.
+        boolean interactOverride = interactOverride(components);
+        boolean placingOverride = placingOverride(components);
         int molangVersion = properties.get("molangVersion") instanceof Integer version && version >= 0 && version <= 13 ? version : 0;
         List<Permutation> permutations = new ArrayList<>();
         if (properties.get("permutations") instanceof NbtList<?> list && list.getType() == NbtType.COMPOUND) {
@@ -69,40 +85,43 @@ final class CustomComponents {
                 if (!budget.take(1)) {
                     return guessed(CustomCollision.SPENT, offsets);
                 }
-                if (!(((NbtMap) element).get("components") instanceof NbtMap permutation)) {
-                    continue;
-                }
+                NbtMap permutation = ((NbtMap) element).get("components") instanceof NbtMap map ? map : NbtMap.EMPTY;
                 Object friction = permutation.get(FRICTION);
                 boolean replaceable = permutation.get(REPLACEABLE) instanceof NbtMap;
                 Object mining = permutation.get(MINING);
                 Object offset = permutation.get(RANDOM_OFFSET);
-                if (!(friction instanceof NbtMap) && !replaceable && !(mining instanceof NbtMap) && !(offset instanceof NbtMap)) {
+                List<String> tags = reader.tags(((NbtMap) element).get(TAGS));
+                boolean interacts = interactOverride(permutation);
+                boolean places = placingOverride(permutation);
+                if (!(friction instanceof NbtMap) && !replaceable && !(mining instanceof NbtMap) && !(offset instanceof NbtMap) && tags.isEmpty() && !interacts && !places) {
                     continue;
                 }
                 if (permutations.size() == CustomCollision.MAX_PERMUTATIONS) {
-                    return guessed("more than " + CustomCollision.MAX_PERMUTATIONS + " of its permutations set its friction, replaceable, destructible_by_mining or random_offset", offsets);
+                    return guessed("more than " + CustomCollision.MAX_PERMUTATIONS + " of its permutations set its friction, replaceable, destructible_by_mining, random_offset, tags or interaction", offsets);
                 }
                 String text = ((NbtMap) element).get("condition") instanceof String string ? string : "";
                 if (!budget.take(text.length())) {
                     return guessed(CustomCollision.SPENT, offsets);
                 }
                 BlockCondition condition = BlockCondition.parse(text, keys, molangVersion);
-                if (!budget.take((long) stateCount * (condition == null ? 1 : condition.size))) {
+                Mining ownMining = mining instanceof NbtMap ? reader.mining(mining) : null;
+                int itemTimes = ownMining == null ? 0 : ownMining.itemDestroyTimes().size();
+                if (!budget.take((long) stateCount * (condition == null ? 1 : condition.size + tags.size() + itemTimes))) {
                     return guessed(CustomCollision.SPENT, offsets);
                 }
                 String unread = "Boar cannot read the permutation condition \"" + (text.length() > 64 ? text.substring(0, 64) + "..." : text) + "\"";
                 Float ownFriction = friction instanceof NbtMap ? reader.friction(friction, DEFAULT_FRICTION) : null;
-                Boolean ownUnbreakable = mining instanceof NbtMap ? reader.unbreakable(mining, DEFAULT.unbreakable()) : null;
-                boolean ownValues = ownFriction != null || replaceable || ownUnbreakable != null;
-                permutations.add(new Permutation(condition, ownFriction, replaceable, ownUnbreakable, reader.offset(offset), ownValues, unread));
+                boolean ownValues = ownFriction != null || replaceable || ownMining != null || !tags.isEmpty() || interacts || places;
+                permutations.add(new Permutation(condition, ownFriction, replaceable, ownMining, reader.offset(offset), tags, interacts, places, ownValues, unread));
             }
+        }
+        if (reader.spent) {
+            return guessed(CustomCollision.SPENT, offsets);
         }
 
         List<Values> distinct = new ArrayList<>();
         Map<Values, Integer> indices = new HashMap<>();
         char[] stateValues = new char[stateCount];
-        boolean someUnbreakable = false;
-        boolean someBreakable = false;
         String guess = reader.guess;
         Object[] state = new Object[keys.size()];
         for (int s = 0; s < stateCount; s++) {
@@ -113,8 +132,9 @@ final class CustomComponents {
             }
             float friction = baseFriction;
             boolean replaceable = baseReplaceable;
-            boolean unbreakable = baseUnbreakable;
+            Mining mining = baseMining;
             RandomOffset offset = baseOffset;
+            Set<String> tags = null;
             for (Permutation permutation : permutations) {
                 Boolean applies = permutation.condition() == null ? null : permutation.condition().test(state);
                 if (Boolean.FALSE.equals(applies)) {
@@ -130,32 +150,50 @@ final class CustomComponents {
                 if (permutation.replaceable() && applies != null) {
                     replaceable = true;
                 }
-                if (permutation.unbreakable() != null) {
-                    unbreakable = applies == null ? DEFAULT.unbreakable() : permutation.unbreakable();
+                if (permutation.mining() != null) {
+                    mining = applies == null ? DEFAULT.mining() : permutation.mining();
                 }
                 if (permutation.offset() != null) {
                     offset = applies == null ? RandomOffset.unread(permutation.unread()) : permutation.offset();
                 }
+                // initBlockFromDefinition adds a permutation's tags to each state it applies to (Block::addTag), after the block's own (BlockType::addTag).
+                if (!permutation.tags().isEmpty() && applies != null) {
+                    tags = tags == null ? new LinkedHashSet<>(baseTags) : tags;
+                    tags.addAll(permutation.tags());
+                }
+                // Boar cannot tell whether a permutation it cannot read applies to some state, so it takes its overrides as set.
+                interactOverride |= permutation.interactOverride();
+                placingOverride |= permutation.placingOverride();
             }
-            someUnbreakable |= unbreakable;
-            someBreakable |= !unbreakable;
-            stateValues[s] = (char) (int) indices.computeIfAbsent(new Values(friction, replaceable, unbreakable, offset), added -> {
+            stateValues[s] = (char) (int) indices.computeIfAbsent(new Values(friction, replaceable, mining, tags == null ? baseTags : List.copyOf(tags), offset), added -> {
                 distinct.add(added);
                 return distinct.size() - 1;
             });
         }
-        // Boar asks a block, not a state, whether it can be mined, so a block that is unbreakable in only some states is breakable to it.
-        if (someUnbreakable && someBreakable && guess == null) {
-            guess = "only some of its states are unbreakable, and Boar's block is breakable or not in every state";
-        }
-        float destroyTime = someBreakable ? 0 : UNBREAKABLE;
-        return new CustomComponents(List.copyOf(distinct), distinct.size() == 1 ? null : stateValues, destroyTime, guess);
+        return new CustomComponents(List.copyOf(distinct), distinct.size() == 1 ? null : stateValues, interactOverride, placingOverride, guess);
     }
 
-    // Every state a block Boar does not know, for this reason. When the block has a random_offset, Boar does not know any state's offset either.
+    // Every state a block Boar does not know, for this reason. When the block has a random_offset, Boar does not know any state's offset either. Boar takes the overrides as set, as for a permutation it cannot read.
     private static CustomComponents guessed(String why, boolean offsets) {
-        Values values = offsets ? new Values(DEFAULT.friction(), DEFAULT.replaceable(), DEFAULT.unbreakable(), RandomOffset.unread(why)) : DEFAULT;
-        return new CustomComponents(List.of(values), null, 0, why);
+        Values values = offsets ? new Values(DEFAULT.friction(), DEFAULT.replaceable(), DEFAULT.mining(), DEFAULT.tags(), RandomOffset.unread(why)) : DEFAULT;
+        return new CustomComponents(List.of(values), null, true, true, why);
+    }
+
+    /**
+     * Whether these components make the client wait for the server when a player interacts with the block: they have minecraft:on_interact, or a minecraft:custom_components that is a version 1 component or has a player interaction.
+     * BlockCustomComponentsComponentDescription::initializeFromNetwork (0x10a2fd6c8) reads isV1Component, hasPlayerInteract and hasPlayerPlacing only from byte tags, and initializeComponent (0x10a2fc4d0) sets both overrides for a version 1 component.
+     */
+    private static boolean interactOverride(NbtMap components) {
+        return components.get(ON_INTERACT) instanceof NbtMap || components.get(CUSTOM_COMPONENTS) instanceof NbtMap custom && (flag(custom, "isV1Component") || flag(custom, "hasPlayerInteract"));
+    }
+
+    // Whether these components make the client wait for the server when a player places the block: minecraft:on_player_placing, or a minecraft:custom_components that is a version 1 component or has a player placing.
+    private static boolean placingOverride(NbtMap components) {
+        return components.get(ON_PLAYER_PLACING) instanceof NbtMap || components.get(CUSTOM_COMPONENTS) instanceof NbtMap custom && (flag(custom, "isV1Component") || flag(custom, "hasPlayerPlacing"));
+    }
+
+    private static boolean flag(NbtMap map, String name) {
+        return map.get(name) instanceof Byte value && value != 0;
     }
 
     private static boolean hasOffset(NbtMap properties) {
@@ -182,9 +220,34 @@ final class CustomComponents {
         return this.values(state).replaceable();
     }
 
-    // -1 when no state can be mined, else 0, as Boar's Block has one destroy time for every state
-    float destroyTime() {
-        return this.destroyTime;
+    // The state's seconds to mine it, as the client's BlockDestructibleByMiningComponent has them, where a value below 0 is a state that cannot be mined
+    float destroyTime(int state) {
+        return this.values(state).mining().destroyTime();
+    }
+
+    // The state's seconds to mine it with each item that has seconds of its own
+    List<ItemDestroyTime> itemDestroyTimes(int state) {
+        return this.values(state).mining().itemDestroyTimes();
+    }
+
+    // The state's destroy time and item times
+    Mining mining(int state) {
+        return this.values(state).mining();
+    }
+
+    // The state's tags, those of its block first
+    List<String> tags(int state) {
+        return this.values(state).tags();
+    }
+
+    // Whether the client waits for the server when a player interacts with the block, the interaction prediction override of BlockClientPredictionOverrides
+    boolean interactOverride() {
+        return this.interactOverride;
+    }
+
+    // Whether the client waits for the server when a player places the block
+    boolean placingOverride() {
+        return this.placingOverride;
     }
 
     // The state's random offset, or null when it has none
@@ -203,22 +266,30 @@ final class CustomComponents {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof CustomComponents components && components.values.equals(this.values) && Arrays.equals(components.stateValues, this.stateValues);
+        return other instanceof CustomComponents components && components.values.equals(this.values) && Arrays.equals(components.stateValues, this.stateValues)
+                && components.interactOverride == this.interactOverride && components.placingOverride == this.placingOverride;
     }
 
     @Override
     public int hashCode() {
-        return this.values.hashCode() * 31 + Arrays.hashCode(this.stateValues);
+        return (this.values.hashCode() * 31 + Arrays.hashCode(this.stateValues)) * 4 + (this.interactOverride ? 2 : 0) + (this.placingOverride ? 1 : 0);
     }
 
     @Override
     public String toString() {
-        return this.values.size() + " sets of friction, replaceable, destroy time and random offset" + (this.guess == null ? "" : ", guessed: " + this.guess);
+        return this.values.size() + " sets of friction, replaceable, mining values, tags and random offset" + (this.guess == null ? "" : ", guessed: " + this.guess);
     }
 
     // Reads the components, keeping the first reason Boar cannot use a friction or destructible_by_mining value. A random offset keeps its own reason.
     private static final class Reader {
+        private final CustomCollision.Budget budget;
         private String guess;
+        // Whether a list was longer than the budget left
+        private boolean spent;
+
+        Reader(CustomCollision.Budget budget) {
+            this.budget = budget;
+        }
 
         // The friction of a minecraft:friction compound. BlockFrictionDescription::initializeFromNetwork reads "value" only from a float tag, else 0, and initializeComponent makes the friction 1 minus it.
         float friction(Object tag, float otherwise) {
@@ -238,12 +309,50 @@ final class CustomComponents {
             return friction;
         }
 
-        // Whether a minecraft:destructible_by_mining compound makes the block unbreakable. BlockDestructibleByMiningDescription::initializeFromNetwork reads "value" only from a float tag, else 0. A server sends -1 for a block that cannot be mined.
-        boolean unbreakable(Object tag, boolean otherwise) {
+        /**
+         * A minecraft:destructible_by_mining compound, or the default when it is not a compound. BlockDestructibleByMiningDescription::initializeFromNetwork (0x10a300b08) reads "value" only from a float tag, else 0, and keeps it as it is.
+         * It reads item_specific_speeds only from a list, and of it only the compounds, each an "item" compound and a "destroy_speed" from a float tag, else 0.
+         */
+        Mining mining(Object tag) {
             if (!(tag instanceof NbtMap map)) {
-                return otherwise;
+                return DEFAULT_MINING;
             }
-            return map.get("value") instanceof Float value && value == UNBREAKABLE;
+            float destroyTime = map.get("value") instanceof Float value ? value : 0;
+            if (!(map.get("item_specific_speeds") instanceof NbtList<?> list) || list.getType() != NbtType.COMPOUND) {
+                return new Mining(destroyTime, List.of());
+            }
+            if (!this.budget.take(list.size())) {
+                this.spent = true;
+                return DEFAULT_MINING;
+            }
+            List<ItemDestroyTime> items = new ArrayList<>();
+            for (Object element : list) {
+                NbtMap speed = (NbtMap) element;
+                ItemDescriptor item = speed.get("item") instanceof NbtMap descriptor ? ItemDescriptor.of(descriptor) : null;
+                // The client's ItemDescriptor::fromTag gives no descriptor for such an item, and the client then throws.
+                if (item == null) {
+                    this.guess = this.guess == null ? "a minecraft:destructible_by_mining has an item_specific_speeds item that the client cannot read" : this.guess;
+                    continue;
+                }
+                items.add(new ItemDestroyTime(item, speed.get("destroy_speed") instanceof Float seconds ? seconds : 0));
+            }
+            return new Mining(destroyTime, List.copyOf(items));
+        }
+
+        // A blockTags list. digestServerBlockProperties (0x10a4d7bb4) reads it only from a list, and takes an element that is not a string as an empty tag.
+        List<String> tags(Object tag) {
+            if (!(tag instanceof NbtList<?> list) || list.isEmpty()) {
+                return List.of();
+            }
+            if (!this.budget.take(list.size())) {
+                this.spent = true;
+                return List.of();
+            }
+            Set<String> tags = new LinkedHashSet<>();
+            for (Object element : list) {
+                tags.add(element instanceof String name ? name : "");
+            }
+            return List.copyOf(tags);
         }
 
         /**
@@ -294,11 +403,69 @@ final class CustomComponents {
         }
     }
 
-    // One state's values
-    private record Values(float friction, boolean replaceable, boolean unbreakable, RandomOffset offset) {
+    // The seconds to mine a state, and to mine it with each of some items
+    record Mining(float destroyTime, List<ItemDestroyTime> itemDestroyTimes) {
+        /**
+         * Whether a player holding the item of this name can mine the state. PlayerDestroy::getDestroyProgress (0x1094bc23c) takes the seconds of the first item_specific_speeds entry that names the held item, else the state's,
+         * and gives a progress above 0 only for seconds of 0 or more. An entry Boar cannot match counts when its seconds would let the player mine the state.
+         */
+        boolean canBeMinedWith(String held) {
+            boolean maybe = false;
+            for (ItemDestroyTime item : this.itemDestroyTimes) {
+                Boolean matches = item.item().matches(held);
+                if (matches == null) {
+                    maybe |= item.destroyTime() >= 0;
+                } else if (matches) {
+                    return maybe || item.destroyTime() >= 0;
+                }
+            }
+            return maybe || this.destroyTime >= 0;
+        }
     }
 
-    // A permutation's components, each null or false when it does not have it. ownValues says whether it has a friction, replaceable or destructible_by_mining.
-    private record Permutation(BlockCondition condition, Float friction, boolean replaceable, Boolean unbreakable, RandomOffset offset, boolean ownValues, String unread) {
+    // The seconds to mine a state with an item
+    record ItemDestroyTime(ItemDescriptor item, float destroyTime) {
+    }
+
+    /**
+     * The items an item_specific_speeds entry names: those of a name and aux value, where an aux value of 0x7FFF is any, those of an item tag, or those a Molang expression of a version matches.
+     * Exactly one of name, itemTag and molang is set.
+     */
+    record ItemDescriptor(String name, short aux, String itemTag, String molang, short molangVersion) {
+        // Any aux value
+        static final short ANY_AUX = 0x7FFF;
+
+        // ItemDescriptor::fromTag (0x1098af730): a string Tags with a short MolangVersion, else a string ItemTag, else a non-empty string Name with a short Aux, or any aux without one. Null for any other compound.
+        static ItemDescriptor of(NbtMap tag) {
+            if (tag.get("Tags") instanceof String molang && tag.get("MolangVersion") instanceof Short version) {
+                return new ItemDescriptor(null, (short) 0, null, molang, version);
+            }
+            if (tag.get("ItemTag") instanceof String itemTag) {
+                return new ItemDescriptor(null, (short) 0, itemTag, null, (short) 0);
+            }
+            if (tag.get("Name") instanceof String name && !name.isEmpty()) {
+                return new ItemDescriptor(name, tag.get("Aux") instanceof Short aux ? aux : ANY_AUX, null, null, (short) 0);
+            }
+            return null;
+        }
+
+        // Whether this names the held item, or null when Boar cannot tell: for an item tag or a Molang expression, which need the held item's tags, a name without a namespace, and an aux value other than any.
+        Boolean matches(String held) {
+            if (this.name == null || this.name.indexOf(':') < 0) {
+                return null;
+            }
+            if (!this.name.equals(held)) {
+                return false;
+            }
+            return this.aux == ANY_AUX ? true : null;
+        }
+    }
+
+    // One state's values
+    private record Values(float friction, boolean replaceable, Mining mining, List<String> tags, RandomOffset offset) {
+    }
+
+    // A permutation's components, each null, false or empty when it does not have it. ownValues says whether it has any but a random offset.
+    private record Permutation(BlockCondition condition, Float friction, boolean replaceable, Mining mining, RandomOffset offset, List<String> tags, boolean interactOverride, boolean placingOverride, boolean ownValues, String unread) {
     }
 }

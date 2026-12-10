@@ -7,6 +7,7 @@ import ac.boar.anticheat.data.block.VanillaBoarBlockState;
 import ac.boar.anticheat.data.block.impl.BedBlockState;
 import ac.boar.anticheat.data.block.impl.HoneyBlockState;
 import ac.boar.anticheat.data.block.impl.SlimeBlockState;
+import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.Reference;
 import ac.boar.anticheat.util.math.Box;
@@ -15,6 +16,7 @@ import ac.boar.mappings.block.Property;
 import ac.oomph.boarium.boar.blocks.BedrockProperties.BedrockProperty;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -187,6 +189,26 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
             return FACE_STURDY.get(this.intermediaryId);
         }
         return this.intermediaryId >= BedrockPalette.UNKNOWN_ID || BedrockPalette.customFaceSturdy(this.intermediaryId);
+    }
+
+    @Override
+    public float destroyTime() {
+        if (this.isVanilla()) {
+            return this.block().destroyTime();
+        }
+        return this.intermediaryId < BedrockPalette.UNKNOWN_ID ? BedrockPalette.customDestroyTime(this.intermediaryId) : UNKNOWN_BLOCK.destroyTime();
+    }
+
+    @Override
+    public boolean canBeMined(ItemData held) {
+        if (this.isVanilla() || this.intermediaryId >= BedrockPalette.UNKNOWN_ID) {
+            return this.destroyTime() >= 0;
+        }
+        // A slot Boar has lost track of may hold any item, and a cheat can lose it on purpose, so Boar takes the state's own seconds.
+        if (held == null || held.getDefinition() == null || UnknownItem.is(held)) {
+            return this.destroyTime() >= 0;
+        }
+        return BedrockPalette.customCanBeMined(this.intermediaryId, held.getDefinition().getIdentifier());
     }
 
     @Override

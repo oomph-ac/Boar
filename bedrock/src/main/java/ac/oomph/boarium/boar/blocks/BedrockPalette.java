@@ -416,6 +416,16 @@ public final class BedrockPalette {
         return CUSTOM_IDS.replaceable(id);
     }
 
+    // The destroy time of a custom ID, or that of a block Boar does not know when no custom block has it
+    static float customDestroyTime(int id) {
+        return CUSTOM_IDS.mining(id).destroyTime();
+    }
+
+    // Whether a player holding the item of this name can mine the state of a custom ID
+    static boolean customCanBeMined(int id, String held) {
+        return CUSTOM_IDS.mining(id).canBeMinedWith(held);
+    }
+
     static Block customType(int id) {
         return CUSTOM_IDS.type(id);
     }
@@ -459,7 +469,7 @@ public final class BedrockPalette {
         }
     }
 
-    // Logs the custom block at this index in customBlocks, then in cappedBlocks, the first time it is read, when Boar takes some of its states for full cubes or may not predict their friction, replaceability or destroy time.
+    // Logs the custom block at this index in customBlocks, then in cappedBlocks, the first time it is read, when Boar takes some of its states for full cubes or may not predict their friction, replaceability, mining values or tags, or its interaction.
     private void warnBlock(int index) {
         if (this.warnedBlocks[index] || this.warnedNames >= MAX_WARNED_NAMES) {
             return;
@@ -477,7 +487,7 @@ public final class BedrockPalette {
             this.warnedNames++;
             CustomBlock block = index < this.customBlocks.length ? this.customBlocks[index] : this.cappedBlocks[index - this.customBlocks.length];
             String last = this.warnedNames == MAX_WARNED_NAMES ? ", and logs no more custom blocks of this palette" : "";
-            String unknownComponents = "the friction, replaceability or destroy time of some states of custom block " + block.name() + " (" + components + ")";
+            String unknownComponents = "the friction, replaceability, mining values or tags of some states, or the interaction, of custom block " + block.name() + " (" + components + ")";
             if (shape == null) {
                 LOG.warn("Boar may not predict {}{}", unknownComponents, last);
             } else {
@@ -843,6 +853,12 @@ public final class BedrockPalette {
             Assigned assigned = this.assigned;
             int i = assigned.blockOf(id);
             return i >= 0 && assigned.blocks()[i].components().replaceable(id - assigned.starts()[i]);
+        }
+
+        CustomComponents.Mining mining(int id) {
+            Assigned assigned = this.assigned;
+            int i = assigned.blockOf(id);
+            return i < 0 ? CustomComponents.DEFAULT_MINING : assigned.blocks()[i].components().mining(id - assigned.starts()[i]);
         }
 
         // Boar's block of the custom block with this custom ID, or null

@@ -64,9 +64,10 @@ final class CustomBlockType implements Block {
         return reference.find().map(this::is).orElse(false);
     }
 
+    // The default state's
     @Override
     public float destroyTime() {
-        return this.block.components().destroyTime();
+        return this.block.components().destroyTime(0);
     }
 
     // Permutation 0, where every state has its first value: BlockType::createBlockPermutations makes it the default state.

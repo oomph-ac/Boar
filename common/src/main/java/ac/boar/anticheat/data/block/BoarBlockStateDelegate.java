@@ -6,6 +6,7 @@ import ac.boar.mappings.block.Block;
 import ac.boar.mappings.block.Property;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 import java.util.List;
 
@@ -38,6 +39,16 @@ public interface BoarBlockStateDelegate {
     // A block of the game's own, not one the server added.
     default boolean isVanilla() {
         return false;
+    }
+
+    // The seconds to mine this state, below 0 when it cannot be mined
+    default float destroyTime() {
+        return this.block().destroyTime();
+    }
+
+    // Whether a player holding this item can mine this state, which the client allows for seconds of 0 or more
+    default boolean canBeMined(ItemData held) {
+        return this.destroyTime() >= 0;
     }
 
     // True if placing a block against this one replaces it (tall grass, snow layer, etc.) instead of going next to it

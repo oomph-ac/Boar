@@ -82,7 +82,10 @@ public final class BlockUtil {
             return false;
         }
 
-        float destroyTime = state.block().destroyTime();
-        return destroyTime != -1 || player.actorGameType.gameType == GameType.CREATIVE;
+        if (player.actorGameType.gameType == GameType.CREATIVE) {
+            return true;
+        }
+        // The client mines with the item it holds, which Boar takes from its own inventory, not from the client's claim.
+        return state.canBeMined(player.compensatedInventory.inventoryContainer.getHeldItemCache().getData());
     }
 }
