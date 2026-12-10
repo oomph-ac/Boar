@@ -309,14 +309,15 @@ public class PlayerItemInUse {
         }
     }
 
-    // ItemUseSlowdownSystemImpl::doItemUseSlowdownSystem: 0.35, or for a component-based item with minecraft:use_modifiers its movement_modifier, and 1.0 when it has none.
+    // ItemUseSlowdownSystemImpl::doItemUseSlowdownSystem (0x104ab118c): 0.35, or for a component-based item with minecraft:use_modifiers its movement_modifier, and 1.0 when it has none.
+    // The client's schema reader takes the modifier only from a float tag. Boar keeps it as it is: the schema limits it to 0 to 1 (bindType 0x10bc89d5c), but BasicNumericConstraint::validateValue (0x10318d20c) only logs a value past that, and the slowdown does not clamp it.
     private float readSlowdownFactor() {
         try {
             final ItemDefinition definition = this.stack.getDefinition();
             if (definition != null && definition.isComponentBased() && definition.getComponentData() != null
                     && definition.getComponentData().get("components") instanceof NbtMap components
                     && components.get("minecraft:use_modifiers") instanceof NbtMap modifiers) {
-                return modifiers.get("movement_modifier") instanceof Number movement ? movement.floatValue() : 1.0F;
+                return modifiers.get("movement_modifier") instanceof Float movement ? movement : 1.0F;
             }
         } catch (Exception e) {
             player.fault("use modifiers read", e);
