@@ -319,7 +319,8 @@ public class PlayerItemInUse {
             if (definition != null && definition.isComponentBased() && definition.getComponentData() != null
                     && definition.getComponentData().get("components") instanceof NbtMap components
                     && components.get("minecraft:use_modifiers") instanceof NbtMap modifiers) {
-                return modifiers.get("movement_modifier") instanceof Float movement ? movement : 1.0F;
+                // A modifier that is not a finite number breaks the client's own movement, so Boar takes 1.
+                return modifiers.get("movement_modifier") instanceof Float movement && Float.isFinite(movement) ? movement : 1.0F;
             }
         } catch (Exception e) {
             player.fault("use modifiers read", e);
