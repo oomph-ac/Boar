@@ -92,11 +92,12 @@ public class AuthInputPackets extends TeleportHandler {
 
         player.acceptedInputCount++;
 
-        // A break adds its block action before the item stack request for the tool (ServerAuthClientGameModeMessenger::sendTryDestroyBlock).
-        PlayerInventoryPackets.onInputTransaction(player, context, packet);
+        // A break adds its block action before the destroy transaction (GameMode::startDestroyBlock, then destroyBlock) and before the item stack request for the tool
+        // (ServerAuthClientGameModeMessenger::sendTryDestroyBlock).
         if (player.serverBreakBlockValidator != null) {
             player.serverBreakBlockValidator.handle(packet);
         }
+        PlayerInventoryPackets.onInputTransaction(player, context, packet);
         PlayerInventoryPackets.onInputRequest(player, context, packet);
 
         this.systems.tick(new InputTick(player, packet, prediction, reach));

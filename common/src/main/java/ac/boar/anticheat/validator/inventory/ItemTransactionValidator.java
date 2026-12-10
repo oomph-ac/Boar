@@ -222,6 +222,14 @@ public final class ItemTransactionValidator {
                         return this.handleBlockClick(packet, this.blockPlace.useItemOn(packet));
                     }
 
+                    // The client breaks the block with this transaction when it does not use server authoritative block breaking (GameMode::destroyBlock).
+                    case 2 -> {
+                        if (player.serverBreakBlockValidator != null && !player.serverBreakBlockValidator.destroyBlock(position)) {
+                            this.shouldDropPacket = true;
+                        }
+                        return true;
+                    }
+
                     // This seems to for things that is not related to block interact and only for item interaction.
                     case 1 -> {
                         // Debug: every click-air while we think the player is using an item, to see if the "done eating" click arrives and why it might not count.

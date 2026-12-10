@@ -31,6 +31,8 @@ public class ServerBreakBlockValidator extends BaseCheck {
     );
 
     private BreakingData breakingData;
+    // The input that broke a block, by Boar's input count
+    private long completedInput = -1;
 
     public ServerBreakBlockValidator(BoarPlayer player) {
         super(player);
@@ -42,7 +44,6 @@ public class ServerBreakBlockValidator extends BaseCheck {
         }
 
         final List<PlayerBlockActionData> validActions = new ArrayList<>();
-        boolean completed = false;
         for (final PlayerBlockActionData action : packet.getPlayerActions()) {
             final PlayerActionType actionType = action.getAction();
             final int face = action.getFace();
@@ -84,7 +85,7 @@ public class ServerBreakBlockValidator extends BaseCheck {
             }
 
             // The client breaks one block in a tick: GameMode::continueDestroyBlock (0x10935305c) sets the progress to 0 when it completes.
-            if (actionType == BLOCK_PREDICT_DESTROY && completed) {
+            if (actionType == BLOCK_PREDICT_DESTROY && this.completedInput == player.tick) {
                 player.ghostBlocks.restoreCorrectBlock(blockPosition);
                 continue;
             }
@@ -117,7 +118,7 @@ public class ServerBreakBlockValidator extends BaseCheck {
                     if (this.breakingData.getBreakingProcess() >= 1) {
 //                        System.out.println("Finish break: " + this.breakingData);
                         player.compensatedWorld.updateBlock(breakingData.getPosition(), 0, player.gameContent.blocks().airId());
-                        completed = true;
+                        this.completedInput = player.tick;
                     } else {
                         continue;
                     }
@@ -139,5 +140,23 @@ public class ServerBreakBlockValidator extends BaseCheck {
         if (packet.getPlayerActions().isEmpty()) {
             packet.getInputData().remove(PlayerAuthInputData.PERFORM_BLOCK_ACTIONS);
         }
+    }
+
+    /**
+     * The destroy transaction of a break, which the client sends in place of BLOCK_PREDICT_DESTROY without server authoritative block breaking (GameMode::destroyBlock).
+     * It needs the same start, and Boar's world loses the block as with BLOCK_PREDICT_DESTROY. Returns false when it must not reach the server.
+     */
+    public boolean destroyBlock(final Vector3i position) {
+        if (player.getWorldAccessor().isItemFrameAt(position)) {
+            return true;
+        }
+        if (this.completedInput == player.tick || this.breakingData == null || !position.equals(this.breakingData.getPosition()) || this.breakingData.getBreakingProcess() < 1) {
+            player.ghostBlocks.restoreCorrectBlock(position);
+            return false;
+        }
+        player.compensatedWorld.updateBlock(position, 0, player.gameContent.blocks().airId());
+        // The break goes on at the same block (GameMode::continueDestroyBlock keeps its position), for a block that comes back while the button is held.
+        this.completedInput = player.tick;
+        return true;
     }
 }
