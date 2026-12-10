@@ -50,7 +50,9 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
     // The caller must give the content's blocks to BedrockPalette.release once the player has left; players whose clients got the same StartGame share its palette.
     @Override
     public GameContent gameContent(GameStart start) {
-        return new GameContent(BedrockPalette.mappingInfo(BedrockBlockTable.forProtocol(start.protocol()), start.startGame()), BedrockItemComponents.of(start.protocol(), start.items()));
+        // GameMode::GameMode (0x109351210) picks the client's break messenger by this flag.
+        GameContent.BreakMode breakMode = start.startGame().isServerAuthoritativeBlockBreaking() ? GameContent.BreakMode.SERVER_AUTHORITATIVE : GameContent.BreakMode.LEGACY;
+        return new GameContent(BedrockPalette.mappingInfo(BedrockBlockTable.forProtocol(start.protocol()), start.startGame()), BedrockItemComponents.of(start.protocol(), start.items()), breakMode);
     }
 
     @Override
