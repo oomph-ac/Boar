@@ -246,8 +246,10 @@ public class VehiclePackets {
         }
 
         player.setVehicleData(data);
-        // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
-        player.abilities.setBase(Ability.FLYING, false);
+        // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer. Without the actor the client rides nothing and flies on.
+        if (cache != null) {
+            player.abilities.setBase(Ability.FLYING, false);
+        }
         data.boatTakeover = BoatTakeoverTransition.arm(player, data, cache);
     }
 }

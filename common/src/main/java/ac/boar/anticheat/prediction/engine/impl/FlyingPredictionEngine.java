@@ -8,7 +8,7 @@ import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
-// The travel of a flying player, the client's PlayerFlyingTravel. Its vertical control runs before the travel, with the input (LivingTicker.controlVerticalFlySpeed).
+// The travel of a flying player, the client's PlayerFlyingTravel.
 public class FlyingPredictionEngine extends PredictionEngine {
     private final float frictionOverride;
     private float friction = 1.0F;
@@ -45,13 +45,7 @@ public class FlyingPredictionEngine extends PredictionEngine {
 
         // MobMovementFriction::tickNormalFriction<PlayerFlyingTravelComponent> (105b756a4)
         final float horizontal = this.friction * this.frictionOverride * 0.91F;
-        velocity.x *= horizontal;
-        velocity.z *= horizontal;
-        if (Math.abs(velocity.x) <= Math.ulp(1.0F)) {
-            velocity.x = 0;
-        }
-        if (Math.abs(velocity.z) <= Math.ulp(1.0F)) {
-            velocity.z = 0;
-        }
+        velocity.x *= Math.abs(velocity.x) > Math.ulp(1.0F) ? horizontal : 0;
+        velocity.z *= Math.abs(velocity.z) > Math.ulp(1.0F) ? horizontal : 0;
     }
 }

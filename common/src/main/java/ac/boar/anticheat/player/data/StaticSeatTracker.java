@@ -7,6 +7,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.EntityMovementFlags;
 import ac.boar.anticheat.util.MathUtil;
 import org.cloudburstmc.math.vector.Vector3f;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.*;
 
@@ -204,6 +205,8 @@ public final class StaticSeatTracker {
                 }
                 player.setVehicleData(null);
                 player.staticSeat = new StaticSeatData(actor, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
+                // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
+                player.abilities.setBase(Ability.FLYING, false);
             }
             case UNLINK -> {
                 actor.linked = false;

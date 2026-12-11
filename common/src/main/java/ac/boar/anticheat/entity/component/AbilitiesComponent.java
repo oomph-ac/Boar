@@ -20,72 +20,37 @@ public final class AbilitiesComponent {
 
     // The abilities the movement has
     public final Set<Ability> abilities = new HashSet<>();
-    // For each layer, by its type's number, the abilities it sets and those of them that are on. Null for a layer the client does not have.
+    // For each layer, by its type's number, the abilities it sets and those of them that are on. Null for a layer that sets nothing.
     private final Set<Ability>[] set = newLayers(), on = newLayers();
     private final float[] flySpeeds = new float[LAYERS], verticalFlySpeeds = new float[LAYERS];
     @Getter
     private float flySpeed = 0.05F, verticalFlySpeed = 1.0F;
     @Getter
     private boolean wasFlying;
-    // The flight the vertical control reads: the flight at the start of the input, flipped by a toggle in it (FlyTriggerSystem::doIntentTick 1051a67d4).
-    private boolean controlFlying;
-    // The flight of the last input's travel and of this one's
-    private boolean previousTravelFlying, travelFlying;
-    // Set while FlightRetry runs the tick again with the last input's flight
-    private Boolean retryFlying;
-    // Whether the last change of the flight was the client's own, from a toggle or a landing
-    private boolean changedByClient;
+    // The flight of this input's travel, and the flight its vertical control reads
+    private boolean travelFlying, controlFlying;
 
     public boolean isFlying() {
         return this.abilities.contains(Ability.FLYING);
     }
 
+    // The travel reads the movement's flight (105201618), which only UpdateAbilitiesSystem writes before the movement, so a toggle or a landing reaches the next input's travel.
     public void startInput() {
-        this.controlFlying = this.isFlying();
+        this.travelFlying = this.isFlying();
+        this.controlFlying = this.travelFlying;
     }
 
+    // FlyTriggerSystem::doIntentTick (1051a67d4) flips the flight of the input request at once, and the vertical control after it reads that (105ab9608).
     public void toggleFlight(final boolean flying) {
         this.controlFlying = flying;
     }
 
-    public void startTravel() {
-        this.previousTravelFlying = this.travelFlying;
-        this.travelFlying = this.isFlying();
-    }
-
     public boolean travelsFlying() {
-        return this.retryFlying != null ? this.retryFlying : this.travelFlying;
+        return this.travelFlying;
     }
 
     public boolean controlsFlying() {
-        return this.retryFlying != null ? this.retryFlying : this.controlFlying;
-    }
-
-    public boolean flightChanged() {
-        return this.travelFlying != this.previousTravelFlying && this.changedByClient;
-    }
-
-    public boolean previousTravelFlying() {
-        return this.previousTravelFlying;
-    }
-
-    public void retryFlying(final Boolean flying) {
-        this.retryFlying = flying;
-    }
-
-    public void flying(boolean flying) {
-        this.setFlying(flying);
-        this.wasFlying = flying;
-    }
-
-    public void setFlying(boolean flying) {
-        // Keep it until the end of the tick. The server can send abilities twice in a row (CubeTap does on a gamemode change), and the second one must not wipe the "was flying" from the first.
-        this.wasFlying |= this.isFlying();
-        if (flying) {
-            this.abilities.add(Ability.FLYING);
-        } else {
-            this.abilities.remove(Ability.FLYING);
-        }
+        return this.controlFlying;
     }
 
     public void tickFlying() {
@@ -113,7 +78,7 @@ public final class AbilitiesComponent {
             this.flySpeeds[i] = layer.getFlySpeed();
             this.verticalFlySpeeds[i] = layer.getVerticalFlySpeed();
         }
-        this.resolve(false);
+        this.resolve();
     }
 
     // The client's own change to an ability, which goes in the base layer (AbilitiesRequestVisitor 1051ebb50).
@@ -129,7 +94,7 @@ public final class AbilitiesComponent {
         } else {
             this.on[base].remove(ability);
         }
-        this.resolve(true);
+        this.resolve();
     }
 
     // The ability as the highest layer that sets it has it, or null when no layer sets it (LayeredAbilities::getAbility 109438300).
@@ -142,9 +107,8 @@ public final class AbilitiesComponent {
         return null;
     }
 
-    // Each ability of the movement from the highest layer that sets it. One that no layer sets keeps its last value (UpdateAbilitiesSystemImpl::tickUpdateAbilitiesSystem 10520ed44,
-    // InheritFromVisitor 1047e76ec).
-    private void resolve(final boolean byClient) {
+    // Each ability of the movement from the highest layer that sets it, and one that no layer sets keeps its last value (10520ed44, InheritFromVisitor 1047e76ec).
+    private void resolve() {
         final boolean flying = this.isFlying();
         for (final Ability ability : Ability.values()) {
             for (int i = LAYERS - 1; i >= 0; i--) {
@@ -167,10 +131,8 @@ public final class AbilitiesComponent {
                 break;
             }
         }
+        // Kept until the end of the tick. The server can send abilities twice in a row (CubeTap does on a gamemode change), and the second must not wipe the first's.
         this.wasFlying |= flying;
-        if (this.isFlying() != flying) {
-            this.changedByClient = byClient;
-        }
     }
 
     @SuppressWarnings("unchecked")

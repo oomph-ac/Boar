@@ -33,7 +33,7 @@ import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import java.util.List;
 
 public class LivingTicker extends EntityTicker {
-    // The flight's friction override of this tick, from the vertical control
+    // The FrictionModifierOverrideComponent of this tick, from the vertical control
     private float frictionOverride = 1;
 
     public LivingTicker(BoarPlayer player) {
@@ -119,7 +119,7 @@ public class LivingTicker extends EntityTicker {
 
         boolean inAscendable = player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING);
         boolean onAscendable = player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.OVER_SCAFFOLDING);
-        // A flying player goes up and down with the vertical control only, so it gets no jump and no climb.
+        // The jump reads the movement's flight (JumpInputSystemImpl::doJumpInputSystem 104a9f658), so a flying player gets no jump, and no climb either.
         if (flying) {
             player.getMovementTrace().log("flying: no jump or climb");
         } else if (inAscendable && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
@@ -271,8 +271,7 @@ public class LivingTicker extends EntityTicker {
         player.getMovementTrace().log("engine: Flying, velAfterFinalize=" + player.stateVector.velocity);
     }
 
-    // VerticalFlySpeedControlSystem::doFlySpeedControlSystem (105ab9608), with the input before the travel. Returns the friction override of a tick without a move key
-    // (FrictionModifierOverrideComponent), or 1.
+    // VerticalFlySpeedControlSystem::doFlySpeedControlSystem (105ab9608). Returns the FrictionModifierOverrideComponent of a tick without a move key, or 1.
     private float controlVerticalFlySpeed() {
         final Vec3 move = player.input.moveVector();
         final boolean up = player.input.has(PlayerAuthInputData.WANT_UP), down = player.input.has(PlayerAuthInputData.WANT_DOWN);
@@ -305,7 +304,7 @@ public class LivingTicker extends EntityTicker {
     }
 
     private void travelInAir(final Vec3 input) {
-        final PredictionEngine engine = new GroundAndAirPredictionEngine(player, input);
+        final PredictionEngine engine = new GroundAndAirPredictionEngine(player, input, this.frictionOverride);
         player.getMovementTrace().log("engine: GroundAndAir, velIn=" + player.stateVector.velocity);
         player.stateVector.velocity = engine.travel(player.stateVector.velocity);
         player.getMovementTrace().log("engine: GroundAndAir, velAfterTravel=" + player.stateVector.velocity);

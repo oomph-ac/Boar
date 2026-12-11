@@ -162,6 +162,11 @@ public class LegacyAuthInputPackets {
         correctInputData(player, packet);
     }
 
+    // FlyTriggerSystem::doIntentTick (1051a67d4) starts a flight only with MAY_FLY and when the player rides nothing.
+    private static boolean canStartFlight(final BoarPlayer player) {
+        return player.abilities.abilities.contains(Ability.MAY_FLY) && !player.isPassenger();
+    }
+
     // The claimed velocity with its horizontal length at most the predicted one's plus the margin, keeping its direction, and its y within the margin of the predicted y.
     public static Vec3 capped(final Vec3 claimed, final Vec3 predicted, final float margin) {
         final float claimedLength = (float) Math.sqrt(claimed.x * claimed.x + claimed.z * claimed.z);
@@ -363,8 +368,7 @@ public class LegacyAuthInputPackets {
                 case STOP_SNEAKING -> player.actorDataFlag.set(EntityFlag.SNEAKING, false);
 
                 case START_FLYING -> {
-                    // FlyTriggerSystem::doIntentTick (1051a67d4) starts a flight only with MAY_FLY and no vehicle, and doActionTick (1051a6934) puts it in the base layer.
-                    if (player.abilities.abilities.contains(Ability.MAY_FLY) && player.getVehicleData() == null) {
+                    if (canStartFlight(player)) {
                         player.abilities.toggleFlight(true);
                         player.abilities.setBase(Ability.FLYING, true);
                     } else if (!player.disableMitigations()) {
@@ -372,8 +376,11 @@ public class LegacyAuthInputPackets {
                     }
                 }
                 case STOP_FLYING -> {
-                    player.abilities.toggleFlight(false);
-                    player.abilities.setBase(Ability.FLYING, false);
+                    // FlyTriggerSystem::doActionTick (1051a6934) takes a start that is allowed over a stop of the same input.
+                    if (!player.input.has(PlayerAuthInputData.START_FLYING) || !canStartFlight(player)) {
+                        player.abilities.toggleFlight(false);
+                        player.abilities.setBase(Ability.FLYING, false);
+                    }
                 }
 
                 case STOP_SPIN_ATTACK -> {

@@ -16,7 +16,6 @@ import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
-import ac.boar.anticheat.prediction.FlightRetry;
 import ac.boar.anticheat.prediction.PredictionRunner;
 import ac.boar.anticheat.prediction.TickSystems;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
@@ -146,7 +145,6 @@ public class AuthInputPackets extends TeleportHandler {
             .register("Boar: start velocity", this::startVelocity, TickSystems.Category.RERUN_BY_RETRY)
             .register("ActorNormalTickSystems", this::actorNormalTick, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
-            .register("Boar: FlightRetry", this::flightRetry)
             .register("Boar: CollisionRetry", this::collisionRetry)
             .register("Boar: BoatTopRetry", this::boatTopRetry)
             .register("LocalPlayer::aiStep, the stop of a flight that landed", this::flightLanding)
@@ -321,7 +319,6 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean path(final InputTick tick) {
         final BoarPlayer player = tick.player;
         final PlayerAuthInputPacket packet = tick.packet;
-        player.abilities.startTravel();
         if (player.getVehicleData() != null) {
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
@@ -387,13 +384,6 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean predictionResult(final InputTick tick) {
         if (tick.runner != null) {
             tick.runner.storeResult();
-        }
-        return true;
-    }
-
-    private boolean flightRetry(final InputTick tick) {
-        if (tick.runner != null) {
-            FlightRetry.attempt(tick.player, tick.start, tick.rerun);
         }
         return true;
     }

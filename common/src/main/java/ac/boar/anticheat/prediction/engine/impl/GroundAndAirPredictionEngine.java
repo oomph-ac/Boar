@@ -16,9 +16,12 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 // Ground and Air, that how they call it in BDS I guess.
 public class GroundAndAirPredictionEngine extends PredictionEngine {
     private float prevSlipperiness = 0.6F;
+    // The flight toggle's FrictionModifierOverrideComponent, or 1
+    private final float frictionOverride;
 
-    public GroundAndAirPredictionEngine(final BoarPlayer player, final Vec3 input) {
+    public GroundAndAirPredictionEngine(final BoarPlayer player, final Vec3 input, final float frictionOverride) {
         super(player, input);
+        this.frictionOverride = frictionOverride;
     }
 
     @Override
@@ -51,7 +54,8 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
             player.stateVector.velocity.y = 0.2F;
         }
 
-        float g = this.prevSlipperiness * 0.91F;
+        // MobMovementFriction::tickNormalFriction<Ground/Air> (105b713bc, 105b738f4)
+        float g = this.prevSlipperiness * this.frictionOverride * 0.91F;
         player.stateVector.velocity = player.stateVector.velocity.multiply(g, 1, g);
     }
 

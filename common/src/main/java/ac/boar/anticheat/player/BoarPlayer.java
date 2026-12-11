@@ -382,6 +382,11 @@ public final class BoarPlayer extends PlayerData {
         return this.actorDataFlag.has(EntityFlag.NO_AI);
     }
 
+    // The client's PassengerComponent: a ride of an actor the client has, or a static seat. A link to an actor the client does not have makes no passenger.
+    public boolean isPassenger() {
+        return this.staticSeat != null || this.getVehicleData() != null && this.getVehicleData().mountedEntity != null;
+    }
+
     public boolean isMovementExempted() {
         try {
             return this.session.hasPermission("boar.exempt");

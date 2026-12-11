@@ -27,6 +27,7 @@ import ac.boar.mappings.entity.EntityTypes;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityEventType;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -393,6 +394,8 @@ public class ServerEntityPackets {
         }
         ride.mountedEntity = entity;
         ride.lastKnownEntity = entity;
+        // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
+        player.abilities.setBase(Ability.FLYING, false);
         ride.type = entity.getVehicleType();
         ride.driver = entity.isControlledBy(player.uniqueEntityId);
         ride.needsVehicleRestart = true;
