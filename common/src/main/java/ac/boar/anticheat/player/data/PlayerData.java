@@ -215,11 +215,12 @@ public class PlayerData {
     public final AABBShapeComponent aabbShape = this.entityContext.addComponent(AABBShapeComponent.TYPE, new AABBShapeComponent());
 
     public Vec3 lastTickFinalVelocity = Vec3.ZERO;
-    // The run of inputs whose claimed velocity Boar bounds: the velocity it starts from (Boar's or the server's) and then its last input's bounded velocity, its inputs so far, the tick of its last input, and the bound of that input's y (highest and lowest) and horizontal length.
+    // The run of inputs whose claimed velocity Boar bounds: the velocity it starts from (Boar's or the server's) and then its last input's bounded velocity, its inputs so far, the tick of its last input, the bound of that input's y (highest and lowest) and horizontal length, and Boar's ground state at the input's start.
     public Vec3 boundVelocity = Vec3.ZERO;
     public int boundInputs;
     public long boundTick = Long.MIN_VALUE;
     public float boundY, boundMinY, boundLength;
+    public boolean boundStartOnGround;
 
     public PredictionData predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
     public Vector bestPossibility = Vector.NONE;

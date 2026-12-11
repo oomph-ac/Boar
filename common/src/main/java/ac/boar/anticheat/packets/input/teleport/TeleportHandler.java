@@ -5,7 +5,9 @@ import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
@@ -114,6 +116,12 @@ public class TeleportHandler {
         if (!player.isImmobile()) {
             player.boxFromPosition = false;
         }
+        // The next input's travel reads the ground state after this move, and Boar does not know the move the client asked for: on the ground when the move neither started a jump nor rose more than a step, and a block is right under the box at the claimed height, at the claimed X and Z, or at the last input's as the client moves Y before X and Z. The last input's place counts only for a move within the input's bound, with the box there free of blocks.
+        final Vec3 from = player.prevClaim.position(), to = player.claim.position();
+        final boolean withinBound = (float) Math.hypot(to.x - from.x, to.z - from.z) <= player.boundLength;
+        final boolean onGround = to.y - from.y <= PlayerData.STEP_HEIGHT + feetError(player, to.y) && !player.input.has(PlayerAuthInputData.START_JUMPING)
+                && (groundUnder(player, to.x, to.y, to.z) || withinBound && freeOverGround(player, from.x, to.y, from.z) && groundUnder(player, from.x, to.y, from.z));
+        player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, onGround);
 
         // Clear velocity out manually since we haven't handled em.
         player.certainVelocity = null;
@@ -148,7 +156,8 @@ public class TeleportHandler {
         final float length = velocity.horizontalLength();
         final Vec3 start = player.prevClaim.position(), end = player.claim.position();
         final Box startBox = player.dimensions.getBoxAt(start), endBox = player.dimensions.getBoxAt(end);
-        final boolean groundAtStart = groundUnder(player, start.x, start.y, start.z);
+        // Boar's ground before the input, or a block right under the box there. The box from a claimed centre can miss an edge the player stands on.
+        final boolean groundAtStart = player.boundStartOnGround || groundUnder(player, start.x, start.y, start.z);
         final boolean gliding = player.actorDataFlag.has(EntityFlag.GLIDING);
         final boolean water = touches(player, startBox, Fluid.WATER) || touches(player, endBox, Fluid.WATER);
         final boolean lava = touches(player, startBox, Fluid.LAVA) || touches(player, endBox, Fluid.LAVA);
@@ -288,6 +297,12 @@ public class TeleportHandler {
     private static boolean groundUnder(final BoarPlayer player, final float x, final float y, final float z) {
         final Box box = player.dimensions.getBoxAt(x, y, z).contract(GROUND_PROBE_INSET, 0, GROUND_PROBE_INSET);
         return !player.compensatedWorld.noCollision(new Box(box.minX, y - feetError(player, y), box.minZ, box.maxX, y, box.maxZ));
+    }
+
+    // No block in the box with its feet here, above the float error of the feet height
+    private static boolean freeOverGround(final BoarPlayer player, final float x, final float y, final float z) {
+        final Box box = player.dimensions.getBoxAt(x, y, z).contract(GROUND_PROBE_INSET, 0, GROUND_PROBE_INSET);
+        return player.compensatedWorld.noCollision(new Box(box.minX, y + feetError(player, y), box.minZ, box.maxX, box.maxY, box.maxZ));
     }
 
     private static boolean anyIn(final BoarPlayer player, final Box box, final Predicate<Vector3i> match) {
