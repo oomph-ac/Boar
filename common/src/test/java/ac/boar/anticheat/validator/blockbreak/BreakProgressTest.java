@@ -132,14 +132,51 @@ class BreakProgressTest {
         assertTrue(progress.completes());
     }
 
+    // A step that may cover the break takes the larger of the progress plus this tick's step and every tick of the break at this tick's rate, also after earlier steps.
+    @Test
+    void coversTheBreakAtTheRateOfThisTickAfterEarlierSteps() {
+        BreakProgress landing = new BreakProgress();
+        landing.step(1 / 10F);
+        landing.step(1 / 10F);
+        landing.skip();
+        landing.step(3 / 10F, true);
+        assertTrue(Math.abs(landing.progress() - 1.2F) < 1.0E-6F && landing.steps() == 4);
+        BreakProgress slowing = new BreakProgress();
+        slowing.step(4 / 10F);
+        slowing.step(4 / 10F);
+        slowing.step(1 / 10F, true);
+        assertTrue(Math.abs(slowing.progress() - 0.9F) < 1.0E-6F && slowing.steps() == 3);
+    }
+
     // A completion before the input of its tick counts one more step, at the rate of that tick.
     @Test
     void completesAfterTheStepOfTheNextTick() {
-        assertTrue(steps(1 / 2F, 1).completesAfterStep(1 / 2F));
-        assertFalse(steps(1 / 2F, 0).completesAfterStep(1 / 2F));
-        assertTrue(steps(1 / 20F, 18).completesAfterStep(1 / 20F));
-        assertFalse(steps(1 / 20F, 17).completesAfterStep(1 / 20F));
+        assertTrue(steps(1 / 2F, 1).completesAfterStep(1 / 2F, false));
+        assertFalse(steps(1 / 2F, 0).completesAfterStep(1 / 2F, false));
+        assertTrue(steps(1 / 20F, 18).completesAfterStep(1 / 20F, false));
+        assertFalse(steps(1 / 20F, 17).completesAfterStep(1 / 20F, false));
         assertFalse(steps(1 / 20F, 18).completes());
+    }
+
+    // A step that may cover a covered break covers each tick since the cover, at the rate of this tick, not the ticks before it.
+    @Test
+    void coversACoveredBreakFromTheCover() {
+        BreakProgress progress = new BreakProgress();
+        progress.cover(1 / 15F, 1 / 15F, 10);
+        progress.skip();
+        progress.step(1F, true);
+        assertTrue(progress.progress() == 1 / 15F + 2F && progress.steps() == 12);
+    }
+
+    // After a start, a step that may cover the break covers each tick since the start, not since the break.
+    @Test
+    void coversFromTheLastStart() {
+        BreakProgress progress = new BreakProgress();
+        progress.skip();
+        progress.skip();
+        progress.restart(false, false);
+        progress.step(1 / 4F, true);
+        assertTrue(progress.progress() == 1 / 4F && progress.steps() == 1);
     }
 
     // No step adds progress while the block is out of range.

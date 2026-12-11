@@ -68,6 +68,11 @@ public class BlockBreak extends BaseCheck {
     // The inputs after the player leaves creative in which the client may still complete a break Boar has not seen: its first survival step comes once the 5 ticks of
     // the wait after its last creative break are over, and then the late inputs
     private static final int UNSEEN_BREAK_INPUTS = 5;
+    // The wait after a break before the client moves on to another block while it holds the button
+    private static final long BREAK_DELAY_NS = 250_000_000L;
+    // The delay's 5 ticks, less one for a client tick that runs early
+    private static final int BREAK_DELAY_TICKS = 4;
+    private static final long MIN_ARRIVAL_TOLERANCE_NS = 100_000_000L;
 
     private Vector3i destroyBlockPos;
     // The block of a break the client may have where Boar has none
@@ -128,6 +133,19 @@ public class BlockBreak extends BaseCheck {
     // The block of a destroy transaction that came before its input with no break, whose start that input must bring
     private Vector3i pendingBlock;
 
+    // The last break that makes the client wait, by Boar's input count and arrival time, or -1
+    private long delayedInput = -1;
+    private long delayedArrivalNs;
+    // The delay that an ABORT_BREAK of this input ended, and the block of that ABORT_BREAK
+    private long abortedDelayedInput = -1;
+    private Vector3i abortedBlock;
+    // The inputs in a row in which the block of the break is air
+    private int airInputs;
+    // Whether the client may have waited out a delay at the block of the break since the break started
+    private boolean mayHaveWaited;
+    // Whether the progress started with a completion of its block
+    private boolean brokeHere;
+
     public BlockBreak(final BoarPlayer player) {
         super(player);
     }
@@ -170,8 +188,12 @@ public class BlockBreak extends BaseCheck {
         if (actionType == DROP_ITEM) {
             return true;
         } else if (actionType == ABORT_BREAK) {
+            // GameMode::stopDestroyBlock (0x109353c34) also ends the delay.
             this.reset();
             this.droppedBlock = null;
+            this.abortedDelayedInput = this.delayedInput;
+            this.abortedBlock = action.getBlockPosition();
+            this.delayedInput = -1;
             return true;
         }
 
@@ -220,7 +242,27 @@ public class BlockBreak extends BaseCheck {
         if (actionType == BLOCK_CONTINUE_DESTROY && blockPosition.equals(this.destroyBlockPos)) {
             return mines;
         }
-        return this.starts(blockPosition, actionType == START_BREAK) && mines;
+        // In legacy mode a move to another block is an ABORT_BREAK at the old block and a START_BREAK at the new one, in the same input
+        // (ClientGameModeMessenger::sendChangeContinueDestroyBlock 0x1041dfd58), and a move keeps the delay. A server authoritative client sends a move as
+        // BLOCK_CONTINUE_DESTROY, so there the two are a release and a press.
+        final boolean legacyMove = actionType == START_BREAK && this.abortedDelayedInput >= 0 && player.gameContent.breakMode() == GameContent.BreakMode.LEGACY
+                && !blockPosition.equals(this.abortedBlock);
+        if (legacyMove) {
+            this.delayedInput = this.abortedDelayedInput;
+            this.abortedDelayedInput = -1;
+        }
+        // GameMode::continueDestroyBlock waits for the delay before it moves to another block (0x109353204); startDestroyBlock does not.
+        final boolean move = actionType == BLOCK_CONTINUE_DESTROY || legacyMove;
+        if (reaches && move && this.inDelay()) {
+            this.fail(actionType + " in the break delay: inputs=" + (player.tick - this.delayedInput) + " ms="
+                    + (player.inputArrivalNs - this.delayedArrivalNs) / 1_000_000L + " block=" + blockPosition);
+            if (!player.disableMitigations()) {
+                player.ghostBlocks.restoreCorrectBlock(blockPosition);
+                this.keepsDropped(blockPosition, 0, 0, 0, player.inputArrivalNs);
+                return false;
+            }
+        }
+        return this.starts(blockPosition, actionType == START_BREAK, move) && mines;
     }
 
     // Drops this action, and keeps its block when it starts a break
@@ -305,7 +347,7 @@ public class BlockBreak extends BaseCheck {
     // A start, or a move of the break to another block. Neither adds progress: GameMode::startDestroyBlock (0x109352568) and a move in continueDestroyBlock (0x109353244)
     // set the time of the last step to the time of this tick.
     // A start or move at the block of a dropped break goes on with that break.
-    private boolean starts(final Vector3i position, final boolean click) {
+    private boolean starts(final Vector3i position, final boolean click, final boolean move) {
         this.clicked = click;
         this.startedInInput = true;
         if (this.destroyBlockPos != null && !this.destroyBlockPos.equals(position)) {
@@ -314,7 +356,8 @@ public class BlockBreak extends BaseCheck {
         if (this.progress == null || !position.equals(this.destroyBlockPos)) {
             final boolean dropped = position.equals(this.droppedBlock);
             this.destroyBlockPos = position;
-            this.newProgress();
+            this.airInputs = 0;
+            this.newProgress(!move, false);
             if (this.miner == null) {
                 this.miner = this.miner();
             }
@@ -322,7 +365,7 @@ public class BlockBreak extends BaseCheck {
                 this.coversDroppedBreak();
             }
         } else {
-            // GameMode::startDestroyBlock keeps the progress of the same block, but the time of the last step is the time of this tick.
+            // GameMode::startDestroyBlock keeps the progress of the same block.
             this.progress.restart(this.stepped, this.attackMayFail(position));
         }
         this.droppedBlock = null;
@@ -338,8 +381,15 @@ public class BlockBreak extends BaseCheck {
             progress += rate;
             maxRate = Math.max(maxRate, rate);
         }
+        // While the client may still be in the delay, each tick counts at least at the rate of this one.
+        if (this.mayBeInDelay()) {
+            final float rate = this.rate();
+            progress = Math.max(progress, rate * this.droppedTicks);
+            maxRate = Math.max(maxRate, rate);
+        }
         this.progress.cover(progress, maxRate, this.droppedTicks);
         this.progressStartNs = this.droppedStartNs;
+        this.mayHaveWaited = true;
     }
 
     // Whether Block::attack may fail on a click on this block: RedStoneOreBlock::attack (0x109d33544), LecternBlock::attack (0x109cf2758), DragonEggBlock::attack
@@ -370,8 +420,7 @@ public class BlockBreak extends BaseCheck {
         // With server authoritative block breaking BLOCK_PREDICT_DESTROY is the completion, and the client sends no transaction on its own.
         if (player.gameContent.breakMode() == GameContent.BreakMode.SERVER_AUTHORITATIVE) {
             this.fail("destroy transaction before its input with server authoritative block breaking: block=" + position);
-            player.ghostBlocks.restoreCorrectBlock(position);
-            return false;
+            return this.refuse(position);
         }
         return this.completes(position, "destroy transaction before its input", true);
     }
@@ -393,7 +442,7 @@ public class BlockBreak extends BaseCheck {
         this.fail("destroy transaction with no break of the block in the next input: block=" + block);
     }
 
-    // A completion of the block that breaks, which the client makes one of in a tick. Boar's world loses the block only once the break could have completed.
+    // A completion of the block that breaks, which the client makes one of in a tick. Boar's world loses the block of each completion that reaches the server.
     // As in GameMode::continueDestroyBlock (0x10935305c), the break then goes on at the same block with no progress, for a block that comes back while the button is held.
     // A destroy transaction before its input comes before the step and the actions of its tick.
     private boolean completes(final Vector3i position, final String path, final boolean early) {
@@ -411,16 +460,17 @@ public class BlockBreak extends BaseCheck {
         boolean startsNext = false;
         if (!second && !position.equals(this.destroyBlockPos) && this.keepsBreakOf(position)) {
             if (early && !creative && this.breaksAtStart(position, this.miner())) {
-                // GameMode::startDestroyBlock (0x109352568) puts its START_BREAK in the input of its tick and then breaks a block of no hardness at once, so the transaction of that break comes before its start. Boar takes the start now, and
+                // GameMode::startDestroyBlock (0x109352568) puts its START_BREAK in the input of its tick and then breaks a block of no hardness at once, also while
+                // the client waits after a break, so the transaction of that break comes before its start. Boar takes the start now, and
                 // reports the transaction when the input does not bring it.
                 startsNext = true;
                 this.pendingBlock = position;
-                this.starts(position, true);
+                this.starts(position, true, false);
             } else if (creative || unseen || position.equals(this.droppedBlock)) {
                 // In creative GameMode::continueDestroyBlock moves a held break to the next block with no message, and in legacy mode the message before its completion
                 // is empty too (ClientGameModeMessenger's slot at +0x40, 0x1041dfeb0). So may the client have moved its break to this block before it left creative.
                 // A completion at the block of a dropped break goes on with that break.
-                this.starts(position, false);
+                this.starts(position, false, true);
             }
         }
         if (second) {
@@ -433,19 +483,49 @@ public class BlockBreak extends BaseCheck {
             this.outOfReachBlock = null;
         }
         if (second || !position.equals(this.destroyBlockPos)) {
+            return this.refuse(position);
+        }
+        final boolean instant = startsNext || this.breaksAtStart(position);
+        final float lastRate = early ? this.nextRate() : this.progress.lastRate();
+        final boolean done = early ? this.progress.completesAfterStep(lastRate, this.mayHaveWaited && this.mayBeInDelay()) : this.progress.completes();
+        if (!creative && !unseen && !instant && !done) {
+            this.fail(path + " too early: progress=" + this.progress.progress() + " ticks=" + this.progress.steps() + " block=" + position);
+            this.newProgress(true, true);
+            return this.refuse(position);
+        }
+        // The client shows air where the server may keep the block, so Boar keeps the gaps of breaks the server refused within the ghost block limit.
+        if (player.ghostBlocks.exceedsRefusedBreaks() && !player.disableMitigations()) {
+            this.newProgress(true, true);
             player.ghostBlocks.restoreCorrectBlock(position);
             return false;
         }
-        final boolean instant = startsNext || this.breaksAtStart(position);
-        final boolean done = early ? this.progress.completesAfterStep(this.nextRate()) : this.progress.completes();
-        if (!creative && !unseen && !instant && !done) {
-            this.fail(path + " too early: progress=" + this.progress.progress() + " ticks=" + this.progress.steps() + " block=" + position);
+        // The client waits after a break at less than a full step, and after a click on a block of no hardness: continueDestroyBlock and startDestroyBlock set the end
+        // of the wait (GameMode +0x90) from its length (+0xa0). Creative breaks wait too, but not while the player moves, so Boar skips them.
+        if (!creative && (instant || lastRate < BreakProgress.COMPLETE)) {
+            this.delayedInput = early ? player.tick + 1 : player.tick;
+            this.delayedArrivalNs = early ? System.nanoTime() : player.inputArrivalNs;
         } else {
-            player.compensatedWorld.updateBlock(position, 0, player.gameContent.blocks().airId());
+            this.delayedInput = -1;
         }
         this.droppedBlock = null;
-        this.newProgress();
+        this.breakInWorld(position);
+        this.newProgress(true, true);
         return true;
+    }
+
+    // A completion Boar refuses. With mitigations off it still reaches the server, so Boar's world loses the block as for an accepted break.
+    private boolean refuse(final Vector3i position) {
+        if (player.disableMitigations()) {
+            this.breakInWorld(position);
+            return true;
+        }
+        player.ghostBlocks.restoreCorrectBlock(position);
+        return false;
+    }
+
+    private void breakInWorld(final Vector3i position) {
+        player.ghostBlocks.onClientBreak(position, player.compensatedWorld.getRawBlockAt(position.getX(), position.getY(), position.getZ(), 0));
+        player.compensatedWorld.updateBlock(position, 0, player.gameContent.blocks().airId());
     }
 
     // GameMode::startDestroyBlock (0x109352568) breaks the block in the tick of the click, with no step, when its hardness is 0 or less and getDestroyProgress, which
@@ -470,8 +550,28 @@ public class BlockBreak extends BaseCheck {
         return false;
     }
 
-    // Once per input, before its actions: the step of this input's tick for the block that breaks. GameMode::continueDestroyBlock makes no step while the block is air,
-    // and the step after it covers each tick since the last one.
+    // Whether the client is surely still in the delay of the last break. The arrival times have the connection's jitter as tolerance, so a lag spike that brings
+    // the inputs of the delay at once counts by its inputs.
+    private boolean inDelay() {
+        if (this.delayedInput < 0 || player.actorGameType.gameType == GameType.CREATIVE) {
+            return false;
+        }
+        final long tolerance = Math.max(MIN_ARRIVAL_TOLERANCE_NS, player.followerArrivalClock.jitterNs());
+        return player.tick - this.delayedInput < BREAK_DELAY_TICKS && player.inputArrivalNs - this.delayedArrivalNs < BREAK_DELAY_NS - tolerance;
+    }
+
+    // Whether the client may still be in the delay of the last break: within its ticks, one more for a client tick that runs late, or within its time.
+    private boolean mayBeInDelay() {
+        if (this.delayedInput < 0 || player.actorGameType.gameType == GameType.CREATIVE) {
+            return false;
+        }
+        return player.tick - this.delayedInput <= BREAK_DELAY_TICKS + 1 || player.inputArrivalNs - this.delayedArrivalNs < BREAK_DELAY_NS + MIN_ARRIVAL_TOLERANCE_NS;
+    }
+
+    // Once per input, before its actions: the step of this input's tick for the block that breaks. GameMode::continueDestroyBlock (0x10935305c) makes no step while the
+    // block is air or while it waits after a break, and the step after that covers each tick since its last one at the rate of its own tick. Where the wait may have
+    // ended, Boar takes the larger of a step of this tick and that one step, for a break that started with a completion or a click: a move waits for the end of the
+    // delay first.
     private void beginInput() {
         this.beginInput(false);
     }
@@ -504,6 +604,8 @@ public class BlockBreak extends BaseCheck {
         // A destroy transaction that came before this input is the completion of its tick.
         this.completed = this.earlyInput == player.tick;
         this.clicked = this.stepped = false;
+        this.abortedDelayedInput = -1;
+        this.abortedBlock = null;
         if (this.progress == null) {
             this.miner = this.lastMiner = null;
             return;
@@ -514,16 +616,34 @@ public class BlockBreak extends BaseCheck {
             return;
         }
         if (player.compensatedWorld.getBlockState(this.destroyBlockPos, 0).isAir()) {
+            // The client ends a break whose block is gone once its ray hits nothing (ClientInstance::stopDestroying 0x101f8b948) or another block, which it moves to
+            // once the delay is over. One input of tolerance, for the input that comes with the block's removal. A block that went away during its break may still
+            // be there for the client, which then goes on with the break, also in the ticks Boar had air there.
+            if (++this.airInputs > 1 && !this.mayBeInDelay()) {
+                if (!this.brokeHere) {
+                    this.keepsDropped(this.destroyBlockPos, this.progress.progress() + this.airInputs * this.progress.maxRate(), this.progress.maxRate(), this.progress.ticks() + 1,
+                            this.progressStartNs);
+                }
+                this.reset();
+                return;
+            }
+            this.progress.skip();
+            return;
+        }
+        this.airInputs = 0;
+        if (this.inDelay()) {
             this.progress.skip();
         } else {
-            this.progress.step(this.rate());
+            this.progress.step(this.rate(), this.mayHaveWaited && this.mayBeInDelay());
             this.stepped = true;
         }
     }
 
-    private void newProgress() {
+    private void newProgress(final boolean mayWait, final boolean broke) {
         this.progress = new BreakProgress();
         this.progressStartNs = player.inputArrivalNs;
+        this.mayHaveWaited = mayWait;
+        this.brokeHere = broke;
     }
 
     /**
@@ -591,6 +711,7 @@ public class BlockBreak extends BaseCheck {
     private void reset() {
         this.destroyBlockPos = null;
         this.progress = null;
+        this.airInputs = 0;
     }
 
     // The larger of the block's rates with the two states the client may have read

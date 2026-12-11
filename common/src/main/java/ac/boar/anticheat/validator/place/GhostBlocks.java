@@ -35,6 +35,8 @@ public final class GhostBlocks {
 
     private final Map<Vector3i, Integer> unansweredPlacements = new ConcurrentHashMap<>();
     private final Map<Vector3i, Integer> pendingServerUpdates = new ConcurrentHashMap<>();
+    // Breaks the server has not answered, and breaks it refused whose block the client has not got back yet
+    private final Map<Vector3i, PendingBreak> pendingBreaks = new ConcurrentHashMap<>();
 
     // Read on the inbound thread and updated by server block updates on the outbound thread, so every use holds this map's lock.
     private final Map<Vector3i, ChainedPlacement> clientPlacedBlocks = new HashMap<>();
@@ -160,10 +162,24 @@ public final class GhostBlocks {
         }
     }
 
+    public void onClientBreak(final Vector3i position, final int preBreakRuntimeId) {
+        this.pendingBreaks.put(key(position), new PendingBreak(preBreakRuntimeId));
+    }
+
+    // Whether the client shows as many gaps of refused breaks as the ghost block chain limit. Only refused breaks count: a server need not answer a break it allows.
+    public boolean exceedsRefusedBreaks() {
+        final int maxChain = Boar.getConfig().maxGhostBlockChain();
+        return maxChain >= 0 && this.pendingBreaks.values().stream().filter(pending -> pending.refused).count() >= Math.max(1, maxChain);
+    }
+
     // The server refused a placement when it sends back the block that was there before it, or, for a spot placed on twice before any answer, the block before the second placement.
     public void onServerUpdateSent(Vector3i position, int layer, int runtimeId) {
         final Vector3i key = key(position);
         this.pendingServerUpdates.merge(key, 1, Integer::sum);
+        if (layer == 0) {
+            // The server refused a break when it sends back the block that was there before it.
+            this.pendingBreaks.computeIfPresent(key, (pos, pending) -> pending.preBreakRuntimeId == runtimeId ? pending.refuse() : null);
+        }
         if (layer != 0 || Boar.getConfig().maxGhostBlockChain() < 0) {
             return;
         }
@@ -202,6 +218,7 @@ public final class GhostBlocks {
         this.pendingServerUpdates.computeIfPresent(key, (pos, count) -> count > 1 ? count - 1 : null);
         if (layer == 0) {
             this.unansweredPlacements.remove(key);
+            this.pendingBreaks.computeIfPresent(key, (pos, pending) -> pending.refused ? null : pending);
         }
     }
 
@@ -217,6 +234,7 @@ public final class GhostBlocks {
     public void tick() {
         this.unansweredPlacements.replaceAll((pos, ticks) -> ticks - 1);
         this.unansweredPlacements.values().removeIf(ticks -> ticks <= 0);
+        this.pendingBreaks.values().removeIf(pending -> --pending.remainingTicks <= 0);
 
         synchronized (this.clientPlacedBlocks) {
             this.clientPlacedBlocks.values().removeIf(placement -> {
@@ -237,6 +255,7 @@ public final class GhostBlocks {
 
     public void clearPlacements() {
         this.unansweredPlacements.clear();
+        this.pendingBreaks.clear();
         synchronized (this.clientPlacedBlocks) {
             this.clientPlacedBlocks.clear();
         }
@@ -253,6 +272,21 @@ public final class GhostBlocks {
         packet.setMessage(message);
         packet.setXuid("");
         player.getConnection().sendPacket(packet);
+    }
+
+    private static final class PendingBreak {
+        private final int preBreakRuntimeId;
+        private volatile boolean refused;
+        private volatile int remainingTicks = PLACEMENT_LIFETIME;
+
+        private PendingBreak(final int preBreakRuntimeId) {
+            this.preBreakRuntimeId = preBreakRuntimeId;
+        }
+
+        private PendingBreak refuse() {
+            this.refused = true;
+            return this;
+        }
     }
 
     // A client placement, linked to the placement it was clicked against (its parent) and to the placements clicked against it.

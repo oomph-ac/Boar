@@ -14,22 +14,35 @@ public final class BreakProgress {
 
     private float progress;
     private float maxRate;
+    private float lastRate;
     private int steps;
     private int skipped;
     private int ticks;
     // The progress, rates and steps before the last step
-    private float progressBeforeStep, maxRateBeforeStep;
+    private float progressBeforeStep, maxRateBeforeStep, lastRateBeforeStep;
     private int stepsBeforeStep;
+    // The progress and steps at the last start, from which a step that covers the break counts
+    private float startProgress;
+    private int startSteps;
 
     // The step of one client tick, which also covers the ticks skipped since the last step, at this tick's rate
     public void step(final float rate) {
+        this.step(rate, false);
+    }
+
+    // As above, or with coversTheBreak, the larger of that and one step that covers each tick since the last start at this tick's rate, for a client that may have made
+    // no step since
+    public void step(final float rate, final boolean coversTheBreak) {
         this.progressBeforeStep = this.progress;
         this.maxRateBeforeStep = this.maxRate;
+        this.lastRateBeforeStep = this.lastRate;
         this.stepsBeforeStep = this.steps;
         // GameMode::continueDestroyBlock (0x10935305c) counts the ticks on the break's own clock, which GameMode::tick (0x109357a30) moves on by exactly 50 ms each tick
         // (the timer's tick, 0x10937597c).
-        this.progress += rate * (this.skipped + 1);
+        final int ticks = this.skipped + 1;
+        this.progress = coversTheBreak ? Math.max(this.progress + rate * ticks, this.startProgress + rate * (this.steps - this.startSteps + ticks)) : this.progress + rate * ticks;
         this.maxRate = Math.max(this.maxRate, rate);
+        this.lastRate = rate;
         this.steps += this.skipped + 1;
         this.skipped = 0;
         this.ticks++;
@@ -51,17 +64,22 @@ public final class BreakProgress {
         if (undoStep) {
             this.progress = this.progressBeforeStep;
             this.maxRate = this.maxRateBeforeStep;
+            this.lastRate = this.lastRateBeforeStep;
             this.steps = this.stepsBeforeStep;
         }
         this.skipped = 0;
+        this.startProgress = this.progress;
+        this.startSteps = this.steps;
     }
 
-    // The break the client may have had for this many ticks where Boar had none, with this progress and fastest rate
+    // The break the client may have had for this many ticks where Boar had none, with this progress and fastest rate. A step that covers the break counts from here.
     public void cover(final float progress, final float maxRate, final int ticks) {
         this.progress = progress;
-        this.maxRate = maxRate;
+        this.maxRate = this.lastRate = maxRate;
         this.steps = this.ticks = ticks;
         this.skipped = 0;
+        this.startProgress = progress;
+        this.startSteps = ticks;
     }
 
     // Whether the client could have completed the break by its last step
@@ -73,15 +91,23 @@ public final class BreakProgress {
     }
 
     // Whether the client could have completed the break by one more step at this rate, for a completion that comes before the input of its tick
-    public boolean completesAfterStep(final float rate) {
+    public boolean completesAfterStep(final float rate, final boolean coversTheBreak) {
         final BreakProgress next = new BreakProgress();
         next.progress = this.progress;
         next.maxRate = this.maxRate;
+        next.lastRate = this.lastRate;
         next.steps = this.steps;
         next.skipped = this.skipped;
         next.ticks = this.ticks;
-        next.step(rate);
+        next.startProgress = this.startProgress;
+        next.startSteps = this.startSteps;
+        next.step(rate, coversTheBreak);
         return next.completes();
+    }
+
+    // The rate of the last step
+    public float lastRate() {
+        return this.lastRate;
     }
 
     public float maxRate() {
