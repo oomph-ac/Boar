@@ -131,8 +131,9 @@ public class MathUtil {
     }
 
     public static Vec3 getInputVector(final Vec3 movementInput, float speed, float yaw) {
+        // DefaultMoveSystems::horizontalMovement (105144790) moves nothing for an input shorter than 0.01.
         float d = movementInput.lengthSquared();
-        if (d < 1.0E-7) {
+        if (d < 1.0E-4F) {
             return Vec3.ZERO;
         } else {
             Vec3 lv = (d > 1.0 ? movementInput.normalize() : movementInput).multiply(speed);
