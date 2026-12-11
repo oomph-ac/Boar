@@ -82,6 +82,10 @@ public class TeleportHandler {
 
     protected void processImmobile(BoarPlayer player) {
         player.clearMovementForImmobileInput();
+        // The client does not move, and its velocity is zero, so a run of inputs whose velocity Boar bounds starts at rest after this one, however long a loading screen lasts.
+        startRun(player, Vec3.ZERO);
+        player.boundTick = player.tick;
+        player.boundY = player.boundMinY = player.boundLength = 0;
     }
 
     // The client does not move the player in a column it lacks, and keeps its velocity for the tick after the column arrives: InitialTickFilterSystem::validChunkFilterTickEntity
@@ -102,7 +106,7 @@ public class TeleportHandler {
 
     // An exempt input writes the claimed position into the player's state, and the claimed velocity, which Boar never checked, only within what the client can reach this tick.
     protected void processExempted(BoarPlayer player) {
-        final Vec3 velocity = boundExemptVelocity(player);
+        final Vec3 velocity = boundExemptVelocity(player, null);
         player.setPos(player.claim.position().clone());
         player.nativeOriginY = player.claim.nativeOriginY();
         // The client moved by itself, so its box no longer comes from a server position.
@@ -123,12 +127,12 @@ public class TeleportHandler {
         player.bestPossibility = Vector.NONE;
     }
 
-    // The claimed velocity within the bound of the input in its run: y between the bound's lowest and highest, and the horizontal length at most the bound's. The run's next input starts from it.
-    private static Vec3 boundExemptVelocity(final BoarPlayer player) {
+    // The claimed velocity within the bound of the input in its run: y between the bound's lowest and highest, and the horizontal length at most the bound's. Boar's own velocity for the input, if it has one, is within the bound. The run's next input starts from it.
+    public static Vec3 boundExemptVelocity(final BoarPlayer player, final Vec3 own) {
         if (player.boundTick != player.tick) {
             player.boundTick = player.tick;
             player.boundInputs++;
-            bound(player);
+            bound(player, own);
         }
         final Vec3 claimed = player.claim.delta();
         final float claimedLength = claimed.horizontalLength();
@@ -138,7 +142,7 @@ public class TeleportHandler {
     }
 
     // The first input of a run reaches 0.5 above and below the velocity the run starts from, Boar's or the server's, and its horizontal length plus 0.5. A later input reaches the last input's bounded velocity after the gravity, drag and friction of the medium Boar sees the player in, the air's where it sees none (0.08, 0.98, and 0.91 or 0.91 times the friction of the block under the feet), with the push of its own tick, so a lift, a fall or a speed is not held over the run. Each input also reaches the largest lift of its own tick.
-    private static void bound(final BoarPlayer player) {
+    private static void bound(final BoarPlayer player, final Vec3 own) {
         final boolean first = player.boundInputs == 1;
         final Vec3 velocity = player.boundVelocity;
         final float length = velocity.horizontalLength();
@@ -254,9 +258,16 @@ public class TeleportHandler {
                 lift = bubbles(player, inside, lift);
             }
         }
+        if (own != null) {
+            maxY = Math.max(maxY, own.y);
+            minY = Math.min(minY, own.y);
+        }
         liftFrom = Math.max(liftFrom, lift);
         if (liftFrom != Float.MAX_VALUE) {
             maxLength = Math.max(0, maxLength - 0.28F * Math.max(0, MathUtil.clamp(player.claim.delta().y, minY, maxY) - liftFrom));
+        }
+        if (own != null) {
+            maxLength = Math.max(maxLength, own.horizontalLength());
         }
         player.boundY = maxY;
         player.boundMinY = minY;

@@ -11,6 +11,7 @@ import ac.boar.anticheat.data.PlayerItemInUse;
 import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
+import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.UncertainRunner;
@@ -103,10 +104,10 @@ public class LegacyAuthInputPackets {
         }
 
         if (player.disableMitigations()) {
-            // The client stays where it claims. The next tick takes the claimed velocity only up to Boar's after an input Boar checked, so a claimed speed or lift does not carry on, and whole after one it did not, where Boar's prediction may be wrong.
+            // The client stays where it claims. The next tick takes the claimed velocity only up to Boar's after an input Boar checked, and only within what the client can reach this tick after one it did not, so a claimed speed or lift does not carry on.
             final Prediction prediction = (Prediction) player.getCheckHolder().get(Prediction.class);
             final boolean checked = prediction != null && prediction.checkedThisTick();
-            final Vec3 velocity = checked ? capped(player.claim.delta(), player.stateVector.velocity, player.getPosAcceptanceThreshold() + extraOffset) : player.claim.delta().clone();
+            final Vec3 velocity = checked ? capped(player.claim.delta(), player.stateVector.velocity, player.getPosAcceptanceThreshold() + extraOffset) : TeleportHandler.boundExemptVelocity(player, player.stateVector.velocity);
             if (velocity.distanceTo(player.claim.delta()) > 0) {
                 player.getMovementTrace().log("post: capped claimed velocity " + player.claim.delta() + " to " + velocity);
             }
