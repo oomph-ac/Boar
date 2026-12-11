@@ -4,6 +4,7 @@ dependencies {
     annotationProcessor(libs.lombok)
 
     compileOnlyApi(libs.protocol)
+    testImplementation(libs.protocol)
 
     compileOnly(libs.guava)
 

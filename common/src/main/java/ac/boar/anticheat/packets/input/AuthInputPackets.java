@@ -83,6 +83,10 @@ public class AuthInputPackets extends TeleportHandler {
                     reach.invalidatePending();
                 }
                 Boar.debug(player.getSession().name() + ": [movement-debug] cancelled auth-input reason=timer tick=" + player.tick + " packetTick=" + packet.getTick() + " pos=" + packet.getPosition() + " delta=" + packet.getDelta(), Boar.DebugMessage.WARNING);
+                if (player.blockBreak != null) {
+                    player.blockBreak.onCancelledInput(packet);
+                    player.blockBreak.endInput();
+                }
                 return;
             }
         }
@@ -94,13 +98,16 @@ public class AuthInputPackets extends TeleportHandler {
 
         // A break adds its block action before the destroy transaction (GameMode::startDestroyBlock, then destroyBlock) and before the item stack request for the tool
         // (ServerAuthClientGameModeMessenger::sendTryDestroyBlock).
-        if (player.serverBreakBlockValidator != null) {
-            player.serverBreakBlockValidator.handle(packet);
+        if (player.blockBreak != null) {
+            player.blockBreak.handle(packet);
         }
         PlayerInventoryPackets.onInputTransaction(player, context, packet);
         PlayerInventoryPackets.onInputRequest(player, context, packet);
 
         this.systems.tick(new InputTick(player, packet, prediction, reach));
+        if (player.blockBreak != null) {
+            player.blockBreak.endInput();
+        }
     }
 
     // What one input's tick works on, for the systems below.

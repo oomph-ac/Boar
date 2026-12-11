@@ -8,7 +8,7 @@ import ac.boar.anticheat.check.impl.prediction.Prediction;
 import ac.boar.anticheat.check.impl.reach.Reach;
 import ac.boar.anticheat.check.impl.timer.Timer;
 import ac.boar.anticheat.check.impl.velocity.Velocity;
-import ac.boar.anticheat.validator.blockbreak.ServerBreakBlockValidator;
+import ac.boar.anticheat.validator.blockbreak.BlockBreak;
 
 public final class BoarDefaultChecks {
 
@@ -20,7 +20,7 @@ public final class BoarDefaultChecks {
 
         registry.register(Reach.class, Reach::new);
         registry.register(Inventory.class, Inventory::new);
-        registry.register(ServerBreakBlockValidator.class, ServerBreakBlockValidator::new);
+        registry.register(BlockBreak.class, BlockBreak::new);
 
         registry.register(DebugOffsetA.class, DebugOffsetA::new);
         registry.register(Prediction.class, Prediction::new);

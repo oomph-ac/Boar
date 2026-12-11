@@ -22,6 +22,8 @@ public class GeyserEffectProvider implements EffectProvider {
             Effect effect = switch (type) {
                 case SPEED -> Effect.SPEED;
                 case SLOWNESS -> Effect.SLOWNESS;
+                case HASTE -> Effect.HASTE;
+                case MINING_FATIGUE -> Effect.MINING_FATIGUE;
                 case JUMP_BOOST -> Effect.JUMP_BOOST;
                 case LEVITATION -> Effect.LEVITATION;
                 case CONDUIT_POWER -> Effect.CONDUIT_POWER;

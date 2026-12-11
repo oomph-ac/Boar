@@ -212,6 +212,62 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
     }
 
     @Override
+    public float destroyTime(BoarPlayer player, ItemData held) {
+        if (this.isVanilla()) {
+            BedrockBlockTable table = BedrockBlockTable.forProtocol(player.getSession().protocolVersion());
+            int index = ownIndex(table, this.intermediaryId);
+            return index < 0 ? this.destroyTime() : table.hardness(index);
+        }
+        if (this.intermediaryId >= BedrockPalette.UNKNOWN_ID) {
+            return this.destroyTime();
+        }
+        String name = held == null || held.getDefinition() == null || UnknownItem.is(held) ? null : held.getDefinition().getIdentifier();
+        return BedrockPalette.customDestroyTime(this.intermediaryId, name);
+    }
+
+    @Override
+    public List<String> tags(BoarPlayer player) {
+        if (this.isVanilla()) {
+            BedrockBlockTable table = BedrockBlockTable.forProtocol(player.getSession().protocolVersion());
+            int index = ownIndex(table, this.intermediaryId);
+            return index < 0 ? null : table.tags(index);
+        }
+        return this.intermediaryId < BedrockPalette.UNKNOWN_ID ? BedrockPalette.customTags(this.intermediaryId) : null;
+    }
+
+    @Override
+    public String name(BoarPlayer player) {
+        if (this.isVanilla()) {
+            return TABLE.name(this.intermediaryId);
+        }
+        Block type = this.intermediaryId < BedrockPalette.UNKNOWN_ID ? BedrockPalette.customType(this.intermediaryId) : null;
+        return type == null ? null : type.toString();
+    }
+
+    @Override
+    public Boolean requiresCorrectToolForDrops(BoarPlayer player) {
+        if (!this.isVanilla()) {
+            return null;
+        }
+        BedrockBlockTable table = BedrockBlockTable.forProtocol(player.getSession().protocolVersion());
+        int index = ownIndex(table, this.intermediaryId);
+        return index < 0 ? null : table.requiresCorrectToolForDrops(index);
+    }
+
+    @Override
+    public boolean hasBedrockMining(BoarPlayer player) {
+        if (this.isVanilla()) {
+            return ownIndex(BedrockBlockTable.forProtocol(player.getSession().protocolVersion()), this.intermediaryId) >= 0;
+        }
+        return this.intermediaryId < BedrockPalette.UNKNOWN_ID;
+    }
+
+    // The palette index of a shared ID in a protocol's table, or -1 when the player's version has no table or no block of that name
+    private static int ownIndex(BedrockBlockTable table, int shared) {
+        return table == null ? -1 : BedrockBlockUnion.get().fromShared(table.protocol(), shared);
+    }
+
+    @Override
     public boolean isReplaceable(BoarPlayer player) {
         if (this.isVanilla()) {
             return REPLACEABLE.get(this.intermediaryId);

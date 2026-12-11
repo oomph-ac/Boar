@@ -807,7 +807,7 @@ public final class FollowerHistory {
             this.count = Math.min(this.count + 1, JITTER_SAMPLES);
         }
 
-        private long jitterNs() {
+        public long jitterNs() {
             if (this.count < 2) {
                 return 0;
             }

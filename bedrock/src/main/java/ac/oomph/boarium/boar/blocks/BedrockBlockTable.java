@@ -36,6 +36,7 @@ public final class BedrockBlockTable {
 
     public static final int CAN_CONTAIN_LIQUID_SOURCE = 1;
     public static final int SOLID = 2;
+    public static final int REQUIRES_CORRECT_TOOL_FOR_DROPS = 4;
 
     private static final byte TAG_BYTE = 1;
     private static final byte TAG_INT = 3;
@@ -121,7 +122,7 @@ public final class BedrockBlockTable {
                 throw new IOException("Palette entry " + i + " uses missing shape " + (int) stateShape[i]);
             }
             flags[i] = in.readByte();
-            if ((flags[i] & ~(CAN_CONTAIN_LIQUID_SOURCE | SOLID)) != 0) {
+            if ((flags[i] & ~(CAN_CONTAIN_LIQUID_SOURCE | SOLID | REQUIRES_CORRECT_TOOL_FOR_DROPS)) != 0) {
                 throw new IOException("Palette entry " + i + " has unknown flags " + flags[i]);
             }
             hardness[i] = in.readFloat();
@@ -449,6 +450,11 @@ public final class BedrockBlockTable {
 
     public boolean isSolid(int index) {
         return (flags[index] & SOLID) != 0;
+    }
+
+    // Whether a break of the state divides by 100 instead of 30 without a tool that can harvest it (PlayerDestroy::getDestroyProgress 0x1094bc23c reads it from the block type)
+    public boolean requiresCorrectToolForDrops(int index) {
+        return (flags[index] & REQUIRES_CORRECT_TOOL_FOR_DROPS) != 0;
     }
 
     // -1 for blocks such as bedrock and barrier that mining never breaks; liquids have 100 instead

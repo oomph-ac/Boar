@@ -460,6 +460,16 @@ public final class BedrockPalette {
         return CUSTOM_IDS.mining(id).destroyTime();
     }
 
+    // The destroy time of a custom ID with the held item of this name, or with any item for a null name
+    static float customDestroyTime(int id, String held) {
+        return CUSTOM_IDS.mining(id).destroyTimeWith(held);
+    }
+
+    // The tags of a custom ID, or null when no custom block has it
+    static List<String> customTags(int id) {
+        return CUSTOM_IDS.tags(id);
+    }
+
     // Whether a player holding the item of this name can mine the state of a custom ID
     static boolean customCanBeMined(int id, String held) {
         return CUSTOM_IDS.mining(id).canBeMinedWith(held);
@@ -898,6 +908,12 @@ public final class BedrockPalette {
             Assigned assigned = this.assigned;
             int i = assigned.blockOf(id);
             return i < 0 ? CustomComponents.DEFAULT_MINING : assigned.blocks()[i].components().mining(id - assigned.starts()[i]);
+        }
+
+        List<String> tags(int id) {
+            Assigned assigned = this.assigned;
+            int i = assigned.blockOf(id);
+            return i < 0 ? null : assigned.blocks()[i].components().tags(id - assigned.starts()[i]);
         }
 
         // Boar's block of the custom block with this custom ID, or null

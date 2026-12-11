@@ -17,6 +17,8 @@ final class BedrockEffects implements EffectProvider {
         return switch (id) {
             case 1 -> Effect.SPEED;
             case 2 -> Effect.SLOWNESS;
+            case 3 -> Effect.HASTE;
+            case 4 -> Effect.MINING_FATIGUE;
             case 8 -> Effect.JUMP_BOOST;
             case 24 -> Effect.LEVITATION;
             case 26 -> Effect.CONDUIT_POWER;

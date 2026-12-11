@@ -38,7 +38,7 @@ import ac.boar.anticheat.util.MovementTrace;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Mutable;
 import ac.boar.anticheat.util.math.Vec3;
-import ac.boar.anticheat.validator.blockbreak.ServerBreakBlockValidator;
+import ac.boar.anticheat.validator.blockbreak.BlockBreak;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import ac.boar.api.anticheat.model.MessageRecipient;
 import ac.boar.api.anticheat.model.NetworkSession;
@@ -143,7 +143,7 @@ public final class BoarPlayer extends PlayerData {
     public final CompensatedInventory compensatedInventory = new CompensatedInventory(this);
 
     // Validation
-    public ServerBreakBlockValidator serverBreakBlockValidator;
+    public BlockBreak blockBreak;
     public final ItemTransactionValidator transactionValidator = new ItemTransactionValidator(this);
 
     @Getter

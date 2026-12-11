@@ -17,7 +17,11 @@ public class PlayerEffectPackets {
         }
 
         if (packet.getRuntimeEntityId() == player.runtimeEntityId) {
-            player.sendLatencyStack(new MobEffectAck(effect, packet.getEvent(), packet.getAmplifier(), packet.getDuration()));
+            final MobEffectAck ack = new MobEffectAck(effect, packet.getEvent(), packet.getAmplifier(), packet.getDuration());
+            if (effect == Effect.HASTE || effect == Effect.CONDUIT_POWER || effect == Effect.MINING_FATIGUE) {
+                player.mobEffects.unacknowledgedBreakEffects.add(ack);
+            }
+            player.sendLatencyStack(ack);
         } else if (effect == Effect.JUMP_BOOST) {
             final EntityCache horse = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
             if (horse != null && horse.getVehicleType() == VehicleType.HORSE) {
@@ -41,6 +45,7 @@ public class PlayerEffectPackets {
             }
             return;
         }
+        player.mobEffects.unacknowledgedBreakEffects.remove(ack);
         if (ack.event() == MobEffectPacket.Event.ADD || ack.event() == MobEffectPacket.Event.MODIFY) {
             if (ack.effect().equals(Effect.SPEED) || ack.effect().equals(Effect.SLOWNESS)) {
                 player.clientNeedsMovementSpeedAttributeUpdate = true;

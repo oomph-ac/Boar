@@ -3,6 +3,8 @@ package ac.boar.anticheat.data.effect;
 public enum Effect {
     SPEED,
     SLOWNESS,
+    HASTE,
+    MINING_FATIGUE,
     JUMP_BOOST,
     LEVITATION,
     CONDUIT_POWER,

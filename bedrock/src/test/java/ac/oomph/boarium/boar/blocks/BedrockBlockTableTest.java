@@ -302,6 +302,32 @@ class BedrockBlockTableTest {
         assertEquals(fingerprint, fingerprint(table.paletteSize(), table::name, table::states, table::networkHash));
     }
 
+    // The dump's requiresCorrectToolForDrops, which the client reads from the block type for a break
+    @Test
+    void readsWhichBlocksNeedATool() {
+        BedrockBlockTable table = BedrockBlockTable.load();
+        assertTrue(table.requiresCorrectToolForDrops(table.firstIndex("minecraft:stone")));
+        assertTrue(table.requiresCorrectToolForDrops(table.firstIndex("minecraft:obsidian")));
+        assertTrue(table.requiresCorrectToolForDrops(table.firstIndex("minecraft:web")));
+        assertFalse(table.requiresCorrectToolForDrops(table.firstIndex("minecraft:dirt")));
+        assertFalse(table.requiresCorrectToolForDrops(table.firstIndex("minecraft:oak_planks")));
+    }
+
+    // A block that needs a tool breaks at full speed only with a tool whose tag it has, so each such block that mining breaks has one of the tags the break reads.
+    @Test
+    void givesEachBlockThatNeedsAToolAToolTag() {
+        List<String> toolTags = List.of("minecraft:is_pickaxe_item_destructible", "minecraft:is_axe_item_destructible", "minecraft:is_shovel_item_destructible",
+                "minecraft:is_hoe_item_destructible", "minecraft:is_sword_item_destructible", "minecraft:is_shears_item_destructible", "minecraft:is_mace_item_destructible");
+        for (int protocol : BedrockBlockTable.VERSIONS.keySet()) {
+            BedrockBlockTable table = BedrockBlockTable.forProtocol(protocol);
+            for (int i = 0; i < table.paletteSize(); i++) {
+                if (table.requiresCorrectToolForDrops(i) && table.hardness(i) >= 0) {
+                    assertTrue(table.tags(i).stream().anyMatch(toolTags::contains), BedrockBlockTable.version(protocol) + " " + table.name(i));
+                }
+            }
+        }
+    }
+
     @Test
     void rejectsOtherData() throws IOException {
         assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream("not a table".getBytes(StandardCharsets.UTF_8))));
@@ -331,7 +357,7 @@ class BedrockBlockTableTest {
         }
         int defaults = 4 + 2 * blocks;
         byte[] unknownFlag = data.clone();
-        unknownFlag[data.length - tags - defaults - 9] = 4;
+        unknownFlag[data.length - tags - defaults - 9] = 8;
         assertThrows(IOException.class, () -> BedrockBlockTable.load(new ByteArrayInputStream(gzip(unknownFlag))));
 
         // The last block's default set to palette entry 0, which is another block's

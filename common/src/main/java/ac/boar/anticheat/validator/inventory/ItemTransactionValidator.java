@@ -224,7 +224,7 @@ public final class ItemTransactionValidator {
 
                     // The client breaks the block with this transaction when it does not use server authoritative block breaking (GameMode::destroyBlock).
                     case 2 -> {
-                        if (player.serverBreakBlockValidator != null && !player.serverBreakBlockValidator.destroyBlock(position)) {
+                        if (player.blockBreak != null && !player.blockBreak.destroyBlock(position)) {
                             this.shouldDropPacket = true;
                         }
                         return true;

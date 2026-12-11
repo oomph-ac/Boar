@@ -42,6 +42,31 @@ public interface BoarBlockState {
         return this.destroyTime() >= 0;
     }
 
+    // The seconds PlayerDestroy::getDestroyProgress takes to mine this state with the held item in the player's game, below 0 when it cannot be mined. When Boar cannot tell which of a block's item times names the held item, the least of them.
+    default float destroyTime(BoarPlayer player, ItemData held) {
+        return this.destroyTime();
+    }
+
+    // The block's tags in the player's client version, such as "minecraft:is_pickaxe_item_destructible", or null when Boar does not have them
+    default List<String> tags(BoarPlayer player) {
+        return null;
+    }
+
+    // The block's name in the player's game, such as "minecraft:web", or null when Boar does not have it
+    default String name(BoarPlayer player) {
+        return null;
+    }
+
+    // Whether the break divides by 100 instead of 30 without a tool that can harvest the block, or null when Boar does not know
+    default Boolean requiresCorrectToolForDrops(BoarPlayer player) {
+        return null;
+    }
+
+    // Whether destroyTime, tags, name and requiresCorrectToolForDrops give what the player's Bedrock client reads
+    default boolean hasBedrockMining(BoarPlayer player) {
+        return false;
+    }
+
     void onSteppedOn(BoarPlayer player, Vector3i vector3i);
 
     boolean blocksMotion(BoarPlayer player);

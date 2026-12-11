@@ -14,6 +14,8 @@ class BedrockEffectsTest {
     private static final Map<Integer, Effect> BY_ID = Map.ofEntries(
             Map.entry(1, Effect.SPEED),
             Map.entry(2, Effect.SLOWNESS),
+            Map.entry(3, Effect.HASTE),
+            Map.entry(4, Effect.MINING_FATIGUE),
             Map.entry(8, Effect.JUMP_BOOST),
             Map.entry(24, Effect.LEVITATION),
             Map.entry(26, Effect.CONDUIT_POWER),
@@ -36,8 +38,8 @@ class BedrockEffectsTest {
 
     @Test
     void givesNullForAnEffectBoarDoesNotHave() {
-        // Haste, which Boar does not have
-        assertNull(BedrockEffects.INSTANCE.byId(3));
+        // Nausea, which Boar does not have
+        assertNull(BedrockEffects.INSTANCE.byId(9));
         // Breath of the nautilus, the highest Bedrock ID in Geyser 2.11.3
         assertNull(BedrockEffects.INSTANCE.byId(37));
         assertNull(BedrockEffects.INSTANCE.byId(0));

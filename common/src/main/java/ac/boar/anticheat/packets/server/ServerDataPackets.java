@@ -22,7 +22,7 @@ import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.DimensionUtil;
 import ac.boar.anticheat.util.VanillaOffsetUtil;
 import ac.boar.anticheat.util.math.Vec3;
-import ac.boar.anticheat.validator.blockbreak.ServerBreakBlockValidator;
+import ac.boar.anticheat.validator.blockbreak.BlockBreak;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.AbilityLayer;
@@ -85,7 +85,7 @@ public class ServerDataPackets {
 
         start.setAuthoritativeMovementMode(AuthoritativeMovementMode.SERVER_WITH_REWIND);
         start.setRewindHistorySize(Boar.getConfig().rewindHistory());
-        player.serverBreakBlockValidator = (ServerBreakBlockValidator) player.getCheckHolder().get(ServerBreakBlockValidator.class);
+        player.blockBreak = (BlockBreak) player.getCheckHolder().get(BlockBreak.class);
 
         player.sendLatencyStack(new GameTypeAck(start.getPlayerGameType()));
     }

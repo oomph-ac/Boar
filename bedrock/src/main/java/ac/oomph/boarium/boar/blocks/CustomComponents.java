@@ -421,6 +421,33 @@ final class CustomComponents {
             }
             return maybe || this.destroyTime >= 0;
         }
+
+        /**
+         * The seconds PlayerDestroy::getDestroyProgress (0x1094bc23c) takes with the held item of this name: those of the first item_specific_speeds entry that names it, else the state's.
+         * Where Boar cannot tell whether an entry names the item, or for a null name, the least seconds of 0 or more that the client may take, else the state's.
+         */
+        float destroyTimeWith(String held) {
+            float least = Float.NaN;
+            for (ItemDestroyTime item : this.itemDestroyTimes) {
+                Boolean matches = held == null ? null : item.item().matches(held);
+                if (matches == null) {
+                    least = leastMineable(least, item.destroyTime());
+                } else if (matches) {
+                    return orElse(leastMineable(least, item.destroyTime()), item.destroyTime());
+                }
+            }
+            return orElse(leastMineable(least, this.destroyTime), this.destroyTime);
+        }
+
+        private static float orElse(float mineable, float own) {
+            return Float.isNaN(mineable) ? own : mineable;
+        }
+
+        // The lesser of two seconds of 0 or more, NaN when neither is
+        private static float leastMineable(float a, float b) {
+            boolean aMineable = a >= 0, bMineable = b >= 0;
+            return aMineable && bMineable ? Math.min(a, b) : aMineable ? a : bMineable ? b : Float.NaN;
+        }
     }
 
     // The seconds to mine a state with an item

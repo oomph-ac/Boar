@@ -33,7 +33,7 @@ import java.util.zip.GZIPOutputStream;
  * magic "BNBT", format version, protocol, source version (UTF), block version;
  * strings (count, UTF each);
  * shapes (count; per shape: box count u8, then minX, minY, minZ, maxX, maxY, maxZ as floats per box), in order of first use by palette index, each with the dump's boxes in the dump's order;
- * palette entries in runtime ID order (count; per entry: name, network hash, state count u8, then per state: key, NBT tag type u8 (1 byte, 3 int, 8 string), value; then shape u16, flags u8, hardness and friction as floats);
+ * palette entries in runtime ID order (count; per entry: name, network hash, state count u8, then per state: key, NBT tag type u8 (1 byte, 3 int, 8 string), value; then shape u16, flags u8 (1 can contain a liquid source, 2 solid, 4 requires the correct tool for drops), hardness and friction as floats);
  * default states (count; per block name, in palette order: the palette index of its default state, u16);
  * block tags (count; per block name, in palette order: tag count u8, then each tag).
  * A name, key, string value or tag is a u16 string index.
@@ -44,6 +44,7 @@ public final class BedrockBlockGenerator {
 
     private static final int CAN_CONTAIN_LIQUID_SOURCE = 1;
     private static final int SOLID = 2;
+    private static final int REQUIRES_CORRECT_TOOL_FOR_DROPS = 4;
 
     // The printed numbers readFloat did not read as printed, with the float it read instead
     private final Map<String, Float> restored = new TreeMap<>();
@@ -89,7 +90,7 @@ public final class BedrockBlockGenerator {
         System.out.println("Wrote " + out + " (" + Files.size(out) + " bytes)");
     }
 
-    private record DumpState(String name, int hash, float[] boxes, boolean canContainLiquidSource, float hardness, float friction, boolean solid) {
+    private record DumpState(String name, int hash, float[] boxes, boolean canContainLiquidSource, float hardness, float friction, boolean solid, boolean requiresCorrectToolForDrops) {
     }
 
     private byte[] build(Path palettePath, Path dumpPath, Path typesPath) throws IOException {
@@ -201,7 +202,7 @@ public final class BedrockBlockGenerator {
             }
             DumpState state = joined[i];
             data.writeShort(stateShapes[i]);
-            data.writeByte((state.canContainLiquidSource ? CAN_CONTAIN_LIQUID_SOURCE : 0) | (state.solid ? SOLID : 0));
+            data.writeByte((state.canContainLiquidSource ? CAN_CONTAIN_LIQUID_SOURCE : 0) | (state.solid ? SOLID : 0) | (state.requiresCorrectToolForDrops ? REQUIRES_CORRECT_TOOL_FOR_DROPS : 0));
             data.writeFloat(state.hardness);
             data.writeFloat(state.friction);
         }
@@ -301,6 +302,7 @@ public final class BedrockBlockGenerator {
                 Float hardness = null;
                 Float friction = null;
                 Boolean solid = null;
+                Boolean requiresCorrectToolForDrops = null;
                 json.beginObject();
                 while (json.hasNext()) {
                     switch (json.nextName()) {
@@ -311,14 +313,15 @@ public final class BedrockBlockGenerator {
                         case "hardness" -> hardness = readFloat(json);
                         case "friction" -> friction = readFloat(json);
                         case "isSolid" -> solid = json.nextBoolean();
+                        case "requiresCorrectToolForDrops" -> requiresCorrectToolForDrops = json.nextBoolean();
                         default -> json.skipValue();
                     }
                 }
                 json.endObject();
                 int n = states.size();
-                require(name != null && hash != null && boxes != null && canContainLiquidSource != null && hardness != null && friction != null && solid != null, "Dump state " + n + " " + name + " lacks a field");
+                require(name != null && hash != null && boxes != null && canContainLiquidSource != null && hardness != null && friction != null && solid != null && requiresCorrectToolForDrops != null, "Dump state " + n + " " + name + " lacks a field");
                 require(hash >= 0 && hash <= 0xFFFFFFFFL, "Dump state " + n + " " + name + " has the hash " + hash + ", outside 32 bits");
-                states.add(new DumpState(name, (int) (long) hash, boxes, canContainLiquidSource, hardness, friction, solid));
+                states.add(new DumpState(name, (int) (long) hash, boxes, canContainLiquidSource, hardness, friction, solid, requiresCorrectToolForDrops));
             }
             json.endArray();
             require(json.peek() == JsonToken.END_DOCUMENT, path + " has data after its array");

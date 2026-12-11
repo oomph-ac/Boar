@@ -113,6 +113,31 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
     }
 
     @Override
+    public float destroyTime(BoarPlayer player, ItemData held) {
+        return delegate.destroyTime(player, held);
+    }
+
+    @Override
+    public List<String> tags(BoarPlayer player) {
+        return delegate.tags(player);
+    }
+
+    @Override
+    public String name(BoarPlayer player) {
+        return delegate.name(player);
+    }
+
+    @Override
+    public Boolean requiresCorrectToolForDrops(BoarPlayer player) {
+        return delegate.requiresCorrectToolForDrops(player);
+    }
+
+    @Override
+    public boolean hasBedrockMining(BoarPlayer player) {
+        return delegate.hasBedrockMining(player);
+    }
+
+    @Override
     public Vector3i getPosition() {
         return delegate.getPosition();
     }

@@ -51,6 +51,26 @@ public interface BoarBlockStateDelegate {
         return this.destroyTime() >= 0;
     }
 
+    default float destroyTime(BoarPlayer player, ItemData held) {
+        return this.destroyTime();
+    }
+
+    default List<String> tags(BoarPlayer player) {
+        return null;
+    }
+
+    default String name(BoarPlayer player) {
+        return null;
+    }
+
+    default Boolean requiresCorrectToolForDrops(BoarPlayer player) {
+        return null;
+    }
+
+    default boolean hasBedrockMining(BoarPlayer player) {
+        return false;
+    }
+
     // True if placing a block against this one replaces it (tall grass, snow layer, etc.) instead of going next to it
     default boolean isReplaceable(BoarPlayer player) {
         return false;
