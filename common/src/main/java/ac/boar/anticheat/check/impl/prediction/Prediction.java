@@ -24,9 +24,11 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     private final Check correction;
 
     private long lastFlagTick = Long.MIN_VALUE;
-    private long failedTick = Long.MIN_VALUE;
     private int suppressedFails;
     private float suppressedMaxPosDiff;
+
+    // The tick of the last input whose offset Boar checked, or that it flagged
+    private long checkedTick = Long.MIN_VALUE;
 
     public Prediction(BoarPlayer player) {
         super(player);
@@ -39,6 +41,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         if (player.tick < 10 || !this.shouldDoFail()) {
             return;
         }
+        this.checkedTick = player.tick;
 
         final float positionUlp = player.getPositionUlp();
         final float acceptanceThreshold = player.getPosAcceptanceThreshold() + positionUlp;
@@ -114,7 +117,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     }
 
     private void flag(final float posDiff, final String failureInfo) {
-        this.failedTick = player.tick;
+        this.checkedTick = player.tick;
         final String consoleTrace;
         if (Boar.getConfig().debugMode() && Boar.getInstance().getPlatform().developerDebug()) {
             consoleTrace = player.getMovementTrace().dump(failureInfo);
@@ -207,9 +210,9 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         return true;
     }
 
-    // Whether this input failed, here or at a claim in or into an unloaded chunk, also when the flag itself is on cooldown.
-    public boolean failedThisTick() {
-        return this.failedTick == player.tick;
+    // Whether Boar checked this input's offset, so a claim past its prediction is flagged.
+    public boolean checkedThisTick() {
+        return this.checkedTick == player.tick;
     }
 
     public boolean shouldDoFail() {

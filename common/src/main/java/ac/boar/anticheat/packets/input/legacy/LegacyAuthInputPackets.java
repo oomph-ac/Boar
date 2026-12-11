@@ -103,14 +103,12 @@ public class LegacyAuthInputPackets {
         }
 
         if (player.disableMitigations()) {
-            // The client stays where it claims. A claim that fails gives the next tick its velocity only up to Boar's, so speed or lift does not carry past the flag,
-            // and a client moving slower than Boar on the ground plane is back in step at once.
-            // The margin takes the extra offset too, as a glide faster than Boar by that much passes.
+            // The client stays where it claims. The next tick takes the claimed velocity only up to Boar's after an input Boar checked, so a claimed speed or lift does not carry on, and whole after one it did not, where Boar's prediction may be wrong.
             final Prediction prediction = (Prediction) player.getCheckHolder().get(Prediction.class);
-            final boolean failed = prediction != null && prediction.failedThisTick();
-            final Vec3 velocity = failed ? capped(player.claim.delta(), player.stateVector.velocity, player.getPosAcceptanceThreshold() + extraOffset) : player.claim.delta().clone();
-            if (failed) {
-                player.getMovementTrace().log("post: capped claimed velocity " + player.claim.delta() + " to " + velocity + " for a failed claim");
+            final boolean checked = prediction != null && prediction.checkedThisTick();
+            final Vec3 velocity = checked ? capped(player.claim.delta(), player.stateVector.velocity, player.getPosAcceptanceThreshold() + extraOffset) : player.claim.delta().clone();
+            if (velocity.distanceTo(player.claim.delta()) > 0) {
+                player.getMovementTrace().log("post: capped claimed velocity " + player.claim.delta() + " to " + velocity);
             }
             player.stateVector.velocity = velocity;
             player.lastTickFinalVelocity = velocity.clone();
@@ -164,13 +162,12 @@ public class LegacyAuthInputPackets {
         correctInputData(player, packet);
     }
 
-    // The claimed velocity with its horizontal length at most the predicted one's, keeping its direction, and its y at most the predicted y, each plus the margin.
-    // A faster fall is the client's.
+    // The claimed velocity with its horizontal length at most the predicted one's plus the margin, keeping its direction, and its y within the margin of the predicted y.
     public static Vec3 capped(final Vec3 claimed, final Vec3 predicted, final float margin) {
         final float claimedLength = (float) Math.sqrt(claimed.x * claimed.x + claimed.z * claimed.z);
         final float maxLength = (float) Math.sqrt(predicted.x * predicted.x + predicted.z * predicted.z) + margin;
         final float scale = claimedLength > maxLength ? maxLength / claimedLength : 1;
-        return new Vec3(claimed.x * scale, Math.min(claimed.y, predicted.y + margin), claimed.z * scale);
+        return new Vec3(claimed.x * scale, MathUtil.clamp(claimed.y, predicted.y - margin, predicted.y + margin), claimed.z * scale);
     }
 
     public static void correctInputData(final BoarPlayer player, final PlayerAuthInputPacket packet) {
