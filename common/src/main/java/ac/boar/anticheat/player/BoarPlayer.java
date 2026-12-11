@@ -57,7 +57,6 @@ import org.cloudburstmc.math.TrigMath;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
 import ac.boar.protocol.BoarConnection;
-import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
@@ -392,7 +391,7 @@ public final class BoarPlayer extends PlayerData {
             this.fault("exempt permission check", e);
         }
 
-        return this.abilities.abilities.contains(Ability.MAY_FLY) || this.abilities.isFlying() || this.abilities.isWasFlying();
+        return this.abilities.isFlying() || this.abilities.isWasFlying();
     }
 
     public void fault(String place, Throwable cause) {
