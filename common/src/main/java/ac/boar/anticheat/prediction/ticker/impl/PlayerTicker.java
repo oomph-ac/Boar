@@ -84,7 +84,7 @@ public class PlayerTicker extends LivingTicker {
 
     @Override
     public void aiStep() {
-        if (player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.input.has(PlayerAuthInputData.SNEAKING) /*&& this.isAffectedByFluids()*/) {
+        if (player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.input.has(PlayerAuthInputData.SNEAKING) && !player.abilities.travelsFlying() /*&& this.isAffectedByFluids()*/) {
             player.stateVector.velocity.y -= 0.04F;
             player.getMovementTrace().log("water: sneak sink, y velocity -0.04");
         }
@@ -94,7 +94,9 @@ public class PlayerTicker extends LivingTicker {
 
     @Override
     protected void travel(final Vec3 input) {
-        this.swimControl();
+        if (!player.abilities.travelsFlying()) {
+            this.swimControl();
+        }
         super.travel(input);
     }
 

@@ -166,7 +166,7 @@ public class LegacyAuthInputPackets {
 
     // The claimed velocity with its horizontal length at most the predicted one's, keeping its direction, and its y at most the predicted y, each plus the margin.
     // A faster fall is the client's.
-    private static Vec3 capped(final Vec3 claimed, final Vec3 predicted, final float margin) {
+    public static Vec3 capped(final Vec3 claimed, final Vec3 predicted, final float margin) {
         final float claimedLength = (float) Math.sqrt(claimed.x * claimed.x + claimed.z * claimed.z);
         final float maxLength = (float) Math.sqrt(predicted.x * predicted.x + predicted.z * predicted.z) + margin;
         final float scale = claimedLength > maxLength ? maxLength / claimedLength : 1;
@@ -307,6 +307,7 @@ public class LegacyAuthInputPackets {
     // Removes the refused flags from packetInputData, so the server does not get them.
     public static void processInputData(final BoarPlayer player, final ClientClaim claim, final Set<PlayerAuthInputData> packetInputData) {
         final Set<PlayerAuthInputData> refused = EnumSet.noneOf(PlayerAuthInputData.class);
+        player.abilities.startInput();
         player.tickRain();
         if (!player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
             player.sinceTridentUse = 0;
@@ -365,11 +366,18 @@ public class LegacyAuthInputPackets {
                 case STOP_SNEAKING -> player.actorDataFlag.set(EntityFlag.SNEAKING, false);
 
                 case START_FLYING -> {
-                    if (player.abilities.abilities.contains(Ability.MAY_FLY) || player.abilities.isFlying()) {
+                    // FlyTriggerSystem::doIntentTick (1051a67d4) starts a flight only with MAY_FLY and no vehicle, and doActionTick (1051a6934) puts it in the base layer.
+                    if (player.abilities.abilities.contains(Ability.MAY_FLY) && player.getVehicleData() == null) {
+                        player.abilities.toggleFlight(true);
                         player.abilities.setBase(Ability.FLYING, true);
+                    } else if (!player.disableMitigations()) {
+                        refused.add(input);
                     }
                 }
-                case STOP_FLYING -> player.abilities.setBase(Ability.FLYING, false);
+                case STOP_FLYING -> {
+                    player.abilities.toggleFlight(false);
+                    player.abilities.setBase(Ability.FLYING, false);
+                }
 
                 case STOP_SPIN_ATTACK -> {
                     if (player.dirtySpinStop) {

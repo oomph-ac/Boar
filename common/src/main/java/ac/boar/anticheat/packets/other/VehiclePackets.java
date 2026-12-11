@@ -12,6 +12,7 @@ import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.InteractPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
@@ -245,6 +246,8 @@ public class VehiclePackets {
         }
 
         player.setVehicleData(data);
+        // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
+        player.abilities.setBase(Ability.FLYING, false);
         data.boatTakeover = BoatTakeoverTransition.arm(player, data, cache);
     }
 }

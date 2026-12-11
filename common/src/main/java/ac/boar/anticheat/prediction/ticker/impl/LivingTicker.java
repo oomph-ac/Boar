@@ -14,6 +14,7 @@ import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
+import ac.boar.anticheat.prediction.engine.impl.FlyingPredictionEngine;
 import ac.boar.anticheat.prediction.engine.impl.GlidingPredictionEngine;
 import ac.boar.anticheat.prediction.engine.impl.GroundAndAirPredictionEngine;
 import ac.boar.anticheat.prediction.engine.impl.fluid.LavaPredictionEngine;
@@ -24,14 +25,31 @@ import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.block.Blocks;
 import org.cloudburstmc.math.GenericMath;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
+import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 import java.util.List;
 
 public class LivingTicker extends EntityTicker {
+    // The flight's friction override of this tick, from the vertical control
+    private float frictionOverride = 1;
+
     public LivingTicker(BoarPlayer player) {
         super(player);
+    }
+
+    // LocalPlayer::aiStep (1037b74fc): a flight that ends the tick on the ground stops in the base layer, unless the player is in creative with MAY_FLY.
+    public static void stopFlightOnLanding(final BoarPlayer player) {
+        if (!player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || player.abilities.layered(Ability.FLYING) != Boolean.TRUE) {
+            return;
+        }
+        if (player.actorGameType.gameType == GameType.CREATIVE && player.abilities.layered(Ability.MAY_FLY) == Boolean.TRUE) {
+            return;
+        }
+        player.getMovementTrace().log("flying: landed, flight stopped");
+        player.abilities.setBase(Ability.FLYING, false);
     }
 
     @Override
@@ -87,6 +105,9 @@ public class LivingTicker extends EntityTicker {
         player.stateVector.velocity.y = Math.abs(player.stateVector.velocity.y) < 1.0E-8 ? 0 : player.stateVector.velocity.y;
         player.stateVector.velocity.z = Math.abs(player.stateVector.velocity.z) < 1.0E-8 ? 0 : player.stateVector.velocity.z;
 
+        this.frictionOverride = player.abilities.controlsFlying() ? this.controlVerticalFlySpeed() : 1;
+        final boolean flying = player.abilities.travelsFlying();
+
         final Vec3 input = this.applyInput(player.input.moveVector());
 
         // Stop invalid grounded gliding before the jump and travel calculations use it.
@@ -98,7 +119,10 @@ public class LivingTicker extends EntityTicker {
 
         boolean inAscendable = player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING);
         boolean onAscendable = player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.OVER_SCAFFOLDING);
-        if (inAscendable && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
+        // A flying player goes up and down with the vertical control only, so it gets no jump and no climb.
+        if (flying) {
+            player.getMovementTrace().log("flying: no jump or climb");
+        } else if (inAscendable && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
             if (player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK)) {
                 player.getMovementTrace().log("ascendable: y velocity set to 0.15");
                 player.stateVector.velocity.y = 0.15F;
@@ -116,7 +140,7 @@ public class LivingTicker extends EntityTicker {
 
         player.scaffoldDescend = false;
         BoarBlockState state = player.compensatedWorld.getBlockState(player.getOnPos(1F), 0);
-        if (descending) {
+        if (descending && !flying) {
             if (state.is(Blocks.POWDER_SNOW) ||  player.getInBlockState().is(Blocks.POWDER_SNOW)) {
                 player.getMovementTrace().log("descend: powder snow, y velocity set to -0.15");
                 player.stateVector.velocity.y = -0.15F;
@@ -216,8 +240,11 @@ public class LivingTicker extends EntityTicker {
         return moveVector.multiply(0.98F);
     }
 
+    // The travel type, in the order of doTravelTypeSensingSystem (105201618): flight, water, lava, gliding, then ground or air.
     protected void travel(final Vec3 input) {
-        if (player.selectedFluid != Fluid.EMPTY) {
+        if (player.abilities.travelsFlying()) {
+            this.travelFlying(input);
+        } else if (player.selectedFluid != Fluid.EMPTY) {
             this.travelInFluid(input);
         } else if (player.actorDataFlag.has(EntityFlag.GLIDING)) {
 //            if (this.onClimbable()) {
@@ -233,6 +260,48 @@ public class LivingTicker extends EntityTicker {
         } else {
             travelInAir(input);
         }
+    }
+
+    private void travelFlying(final Vec3 input) {
+        final FlyingPredictionEngine engine = new FlyingPredictionEngine(player, input, this.frictionOverride);
+        player.getMovementTrace().log("engine: Flying, velIn=" + player.stateVector.velocity);
+        player.stateVector.velocity = engine.travel(player.stateVector.velocity);
+        this.doSelfMove(player.stateVector.velocity.clone());
+        engine.finalizeMovement();
+        player.getMovementTrace().log("engine: Flying, velAfterFinalize=" + player.stateVector.velocity);
+    }
+
+    // VerticalFlySpeedControlSystem::doFlySpeedControlSystem (105ab9608), with the input before the travel. Returns the friction override of a tick without a move key
+    // (FrictionModifierOverrideComponent), or 1.
+    private float controlVerticalFlySpeed() {
+        final Vec3 move = player.input.moveVector();
+        final boolean up = player.input.has(PlayerAuthInputData.WANT_UP), down = player.input.has(PlayerAuthInputData.WANT_DOWN);
+        final boolean upSlow = player.input.has(PlayerAuthInputData.WANT_UP_SLOW), downSlow = player.input.has(PlayerAuthInputData.WANT_DOWN_SLOW);
+        float override = 1;
+        if (Math.max(Math.abs(move.x), Math.abs(move.z)) < 0.01F) {
+            final boolean creative = player.actorGameType.gameType == GameType.CREATIVE;
+            override = creative ? 0.375F : 0.75F;
+            if (creative && !up && !down && !upSlow && !downSlow) {
+                player.stateVector.velocity.y *= 0.375F;
+            }
+        }
+        if (up && down) {
+            player.stateVector.velocity.y = 0;
+        } else {
+            float factor = up ? 0.15F : 0;
+            if (upSlow) {
+                factor += 0.05F;
+            }
+            if (down) {
+                factor += -0.22F;
+            }
+            if (downSlow) {
+                factor += -0.15F;
+            }
+            player.stateVector.velocity.y += player.abilities.getVerticalFlySpeed() * factor;
+        }
+        player.getMovementTrace().log("flying: vertical control override=" + override + " vel=" + player.stateVector.velocity);
+        return override;
     }
 
     private void travelInAir(final Vec3 input) {

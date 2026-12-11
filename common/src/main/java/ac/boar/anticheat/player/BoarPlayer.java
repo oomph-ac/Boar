@@ -384,14 +384,11 @@ public final class BoarPlayer extends PlayerData {
 
     public boolean isMovementExempted() {
         try {
-            if (this.session.hasPermission("boar.exempt")) {
-                return true;
-            }
+            return this.session.hasPermission("boar.exempt");
         } catch (Exception e) {
             this.fault("exempt permission check", e);
+            return false;
         }
-
-        return this.abilities.isFlying() || this.abilities.isWasFlying();
     }
 
     public void fault(String place, Throwable cause) {

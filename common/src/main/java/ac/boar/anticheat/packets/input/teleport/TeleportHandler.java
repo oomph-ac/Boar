@@ -1,6 +1,7 @@
 package ac.boar.anticheat.packets.input.teleport;
 
 import ac.boar.anticheat.data.input.PredictionData;
+import ac.boar.anticheat.packets.input.legacy.LegacyAuthInputPackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
@@ -12,6 +13,7 @@ import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 
 public class TeleportHandler {
+    private static final float EXEMPT_VELOCITY_MARGIN = 0.5F;
     protected boolean processTeleport(final BoarPlayer player) {
         final TeleportUtil teleports = player.getTeleportUtil();
         final TeleportData data = teleports.takeAcceptedTeleport();
@@ -72,7 +74,12 @@ public class TeleportHandler {
         }
     }
 
+    // An exempt input writes the claimed position into the player's state, and the claimed velocity, which Boar never checked, only up to its own velocity
+    // before the input, or the server's velocity of this input, plus about the lift of a jump. So a speed or a lift the client claims here does not carry
+    // into the next input Boar predicts.
     protected void processExempted(BoarPlayer player) {
+        final Vec3 base = player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.stateVector.velocity;
+        final Vec3 velocity = LegacyAuthInputPackets.capped(player.claim.delta(), base, EXEMPT_VELOCITY_MARGIN);
         player.setPos(player.claim.position().clone());
         player.nativeOriginY = player.claim.nativeOriginY();
         // The client moved by itself, so its box no longer comes from a server position.
@@ -85,8 +92,11 @@ public class TeleportHandler {
         player.certainVelocity = null;
 
         // This is fine, we only need tick end and use before and after to calculate ground.
-        player.predictionResult = new PredictionData(Vec3.ZERO, player.stateVector.velocity.y < 0 && player.claim.verticalCollision() ? new Vec3(0, 1, 0) : Vec3.ZERO, player.claim.delta());
-        player.stateVector.velocity = player.claim.delta().clone();
+        player.predictionResult = new PredictionData(Vec3.ZERO, player.stateVector.velocity.y < 0 && player.claim.verticalCollision() ? new Vec3(0, 1, 0) : Vec3.ZERO, velocity.clone());
+        if (velocity.distanceTo(player.claim.delta()) > 0) {
+            player.getMovementTrace().log("exempt: capped claimed velocity " + player.claim.delta() + " to " + velocity);
+        }
+        player.stateVector.velocity = velocity;
 
         player.bestPossibility = Vector.NONE;
     }

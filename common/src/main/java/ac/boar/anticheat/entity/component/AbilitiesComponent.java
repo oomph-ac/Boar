@@ -27,9 +27,50 @@ public final class AbilitiesComponent {
     private float flySpeed = 0.05F, verticalFlySpeed = 1.0F;
     @Getter
     private boolean wasFlying;
+    // The flight the vertical control reads: the flight at the start of the input, flipped by a toggle in it (FlyTriggerSystem::doIntentTick 1051a67d4).
+    private boolean controlFlying;
+    // The flight of the last input's travel and of this one's
+    private boolean previousTravelFlying, travelFlying;
+    // Set while FlightRetry runs the tick again with the last input's flight
+    private Boolean retryFlying;
+    // Whether the last change of the flight was the client's own, from a toggle or a landing
+    private boolean changedByClient;
 
     public boolean isFlying() {
         return this.abilities.contains(Ability.FLYING);
+    }
+
+    public void startInput() {
+        this.controlFlying = this.isFlying();
+    }
+
+    public void toggleFlight(final boolean flying) {
+        this.controlFlying = flying;
+    }
+
+    public void startTravel() {
+        this.previousTravelFlying = this.travelFlying;
+        this.travelFlying = this.isFlying();
+    }
+
+    public boolean travelsFlying() {
+        return this.retryFlying != null ? this.retryFlying : this.travelFlying;
+    }
+
+    public boolean controlsFlying() {
+        return this.retryFlying != null ? this.retryFlying : this.controlFlying;
+    }
+
+    public boolean flightChanged() {
+        return this.travelFlying != this.previousTravelFlying && this.changedByClient;
+    }
+
+    public boolean previousTravelFlying() {
+        return this.previousTravelFlying;
+    }
+
+    public void retryFlying(final Boolean flying) {
+        this.retryFlying = flying;
     }
 
     public void flying(boolean flying) {
@@ -72,7 +113,7 @@ public final class AbilitiesComponent {
             this.flySpeeds[i] = layer.getFlySpeed();
             this.verticalFlySpeeds[i] = layer.getVerticalFlySpeed();
         }
-        this.resolve();
+        this.resolve(false);
     }
 
     // The client's own change to an ability, which goes in the base layer (AbilitiesRequestVisitor 1051ebb50).
@@ -88,7 +129,7 @@ public final class AbilitiesComponent {
         } else {
             this.on[base].remove(ability);
         }
-        this.resolve();
+        this.resolve(true);
     }
 
     // The ability as the highest layer that sets it has it, or null when no layer sets it (LayeredAbilities::getAbility 109438300).
@@ -103,7 +144,7 @@ public final class AbilitiesComponent {
 
     // Each ability of the movement from the highest layer that sets it. One that no layer sets keeps its last value (UpdateAbilitiesSystemImpl::tickUpdateAbilitiesSystem 10520ed44,
     // InheritFromVisitor 1047e76ec).
-    private void resolve() {
+    private void resolve(final boolean byClient) {
         final boolean flying = this.isFlying();
         for (final Ability ability : Ability.values()) {
             for (int i = LAYERS - 1; i >= 0; i--) {
@@ -127,6 +168,9 @@ public final class AbilitiesComponent {
             }
         }
         this.wasFlying |= flying;
+        if (this.isFlying() != flying) {
+            this.changedByClient = byClient;
+        }
     }
 
     @SuppressWarnings("unchecked")
