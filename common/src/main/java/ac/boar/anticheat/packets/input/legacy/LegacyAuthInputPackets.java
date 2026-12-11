@@ -364,8 +364,12 @@ public class LegacyAuthInputPackets {
                 case START_SNEAKING -> player.actorDataFlag.set(EntityFlag.SNEAKING, true);
                 case STOP_SNEAKING -> player.actorDataFlag.set(EntityFlag.SNEAKING, false);
 
-                case START_FLYING -> player.abilities.setFlying(player.abilities.abilities.contains(Ability.MAY_FLY) || player.abilities.abilities.contains(Ability.FLYING));
-                case STOP_FLYING -> player.abilities.setFlying(false);
+                case START_FLYING -> {
+                    if (player.abilities.abilities.contains(Ability.MAY_FLY) || player.abilities.isFlying()) {
+                        player.abilities.setBase(Ability.FLYING, true);
+                    }
+                }
+                case STOP_FLYING -> player.abilities.setBase(Ability.FLYING, false);
 
                 case STOP_SPIN_ATTACK -> {
                     if (player.dirtySpinStop) {

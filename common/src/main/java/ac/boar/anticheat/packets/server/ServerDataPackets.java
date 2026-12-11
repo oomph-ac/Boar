@@ -24,8 +24,6 @@ import ac.boar.anticheat.util.VanillaOffsetUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.validator.blockbreak.BlockBreak;
 import ac.boar.protocol.BoarPacketContext;
-import org.cloudburstmc.protocol.bedrock.data.Ability;
-import org.cloudburstmc.protocol.bedrock.data.AbilityLayer;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
 import org.cloudburstmc.protocol.bedrock.data.AuthoritativeMovementMode;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
@@ -383,30 +381,7 @@ public class ServerDataPackets {
     }
 
     public static void applyUpdateAbilities(final BoarPlayer player, final UpdateAbilitiesAck ack) {
-        // A later layer of a type replaces an earlier one, and the map goes through the types in the order of their numbers on the wire.
-        final Map<AbilityLayer.Type, AbilityLayer> layers = new EnumMap<>(AbilityLayer.Type.class);
-        for (final AbilityLayer layer : ack.layers()) {
-            layers.put(layer.getLayerType(), layer);
-        }
-
-        // The client takes each ability from the highest layer that sets it, also when that layer sets it off, and the client's movement keeps the last value of an ability that no layer sets.
-        boolean setsFlying = false;
-        boolean setsMayFly = false;
-        for (final AbilityLayer layer : layers.values()) {
-            for (final Ability ability : layer.getAbilitiesSet()) {
-                if (layer.getAbilityValues().contains(ability)) {
-                    player.abilities.abilities.add(ability);
-                } else {
-                    player.abilities.abilities.remove(ability);
-                }
-            }
-            setsFlying |= layer.getAbilitiesSet().contains(Ability.FLYING);
-            setsMayFly |= layer.getAbilitiesSet().contains(Ability.MAY_FLY);
-        }
-        // A packet that sets neither FLYING nor MAY_FLY leaves the flight as it is. A FLYING kept from an earlier packet does not make a player who has stopped flying fly again.
-        if (setsFlying || setsMayFly) {
-            player.abilities.setFlying(setsFlying && player.abilities.abilities.contains(Ability.FLYING) || player.abilities.abilities.contains(Ability.MAY_FLY) && player.abilities.isFlying());
-        }
+        player.abilities.apply(ack.layers());
     }
 
     public static void applyPlayerMetadata(final BoarPlayer player, final PlayerMetadataAck ack) {
