@@ -54,9 +54,10 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
             player.stateVector.velocity.y = 0.2F;
         }
 
-        // MobMovementFriction::tickNormalFriction<Ground/Air> (105b713bc, 105b738f4)
+        // MobMovementFriction::tickNormalFriction<Ground/Air> (105b713bc, 105b738f4), which zeroes a horizontal velocity of at most FLT_EPSILON instead of the multiply.
         float g = this.prevSlipperiness * this.frictionOverride * 0.91F;
-        player.stateVector.velocity = player.stateVector.velocity.multiply(g, 1, g);
+        player.stateVector.velocity.x *= Math.abs(player.stateVector.velocity.x) > Math.ulp(1.0F) ? g : 0;
+        player.stateVector.velocity.z *= Math.abs(player.stateVector.velocity.z) > Math.ulp(1.0F) ? g : 0;
     }
 
     private Vec3 halfRelativeMovementCalculate(Vec3 vec3, float f) {
