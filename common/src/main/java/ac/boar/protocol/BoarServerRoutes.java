@@ -49,6 +49,7 @@ import org.cloudburstmc.protocol.bedrock.packet.SubChunkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateAbilitiesPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockPacket;
+import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockSyncedPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdatePlayerGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateSubChunkBlocksPacket;
 import org.cloudburstmc.protocol.bedrock.packet.TrimDataPacket;
@@ -160,6 +161,10 @@ public final class BoarServerRoutes {
                 .always("world", ServerChunkPackets::onSubChunk)
                 .always("checks", PacketCheckRunner::toClient);
         server(UpdateBlockPacket.class)
+                .always("world", ServerChunkPackets::onBlockUpdate)
+                .always("checks", PacketCheckRunner::toClient);
+        // A route is found by the packet's own class, and UpdateBlockSyncedPacket extends UpdateBlockPacket.
+        server(UpdateBlockSyncedPacket.class)
                 .always("world", ServerChunkPackets::onBlockUpdate)
                 .always("checks", PacketCheckRunner::toClient);
         server(UpdateSubChunkBlocksPacket.class)
