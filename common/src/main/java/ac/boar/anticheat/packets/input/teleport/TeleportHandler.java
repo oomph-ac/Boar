@@ -1,19 +1,39 @@
 package ac.boar.anticheat.packets.input.teleport;
 
+import ac.boar.anticheat.data.Fluid;
+import ac.boar.anticheat.data.block.BoarBlockState;
+import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.input.PredictionData;
-import ac.boar.anticheat.packets.input.legacy.LegacyAuthInputPackets;
+import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
+import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
 import ac.boar.anticheat.prediction.ticker.impl.PlayerTicker;
 import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.teleport.data.TeleportData;
+import ac.boar.anticheat.util.MathUtil;
+import ac.boar.anticheat.util.block.specific.PowderSnowBlock;
 import ac.boar.anticheat.util.reach.PositionInterpolator;
+import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
+import ac.boar.mappings.block.BlockMappings;
+import ac.boar.mappings.block.Blocks;
+import ac.boar.mappings.block.Properties;
+import org.cloudburstmc.math.GenericMath;
+import org.cloudburstmc.math.vector.Vector3i;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
+
+import java.util.function.Predicate;
 
 public class TeleportHandler {
+    // About the lift of a jump, and the reach of a tick's walk
     private static final float EXEMPT_VELOCITY_MARGIN = 0.5F;
+    // So that a box built from a claimed centre does not reach into a wall it touches
+    private static final float GROUND_PROBE_INSET = 1.0E-4F;
+
     protected boolean processTeleport(final BoarPlayer player) {
         final TeleportUtil teleports = player.getTeleportUtil();
         final TeleportData data = teleports.takeAcceptedTeleport();
@@ -54,6 +74,12 @@ public class TeleportHandler {
         return skipTravel;
     }
 
+    // A run of inputs whose claimed velocity Boar bounds, from this velocity
+    protected static void startRun(final BoarPlayer player, final Vec3 velocity) {
+        player.boundVelocity = velocity.clone();
+        player.boundInputs = 0;
+    }
+
     protected void processImmobile(BoarPlayer player) {
         player.clearMovementForImmobileInput();
     }
@@ -74,12 +100,9 @@ public class TeleportHandler {
         }
     }
 
-    // An exempt input writes the claimed position into the player's state, and the claimed velocity, which Boar never checked, only up to its own velocity
-    // before the input, or the server's velocity of this input, plus about the lift of a jump. So a speed or a lift the client claims here does not carry
-    // into the next input Boar predicts.
+    // An exempt input writes the claimed position into the player's state, and the claimed velocity, which Boar never checked, only within what the client can reach this tick.
     protected void processExempted(BoarPlayer player) {
-        final Vec3 base = player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.stateVector.velocity;
-        final Vec3 velocity = LegacyAuthInputPackets.capped(player.claim.delta(), base, EXEMPT_VELOCITY_MARGIN);
+        final Vec3 velocity = boundExemptVelocity(player);
         player.setPos(player.claim.position().clone());
         player.nativeOriginY = player.claim.nativeOriginY();
         // The client moved by itself, so its box no longer comes from a server position.
@@ -91,7 +114,6 @@ public class TeleportHandler {
         // Clear velocity out manually since we haven't handled em.
         player.certainVelocity = null;
 
-        // This is fine, we only need tick end and use before and after to calculate ground.
         player.predictionResult = new PredictionData(Vec3.ZERO, player.stateVector.velocity.y < 0 && player.claim.verticalCollision() ? new Vec3(0, 1, 0) : Vec3.ZERO, velocity.clone());
         if (velocity.distanceTo(player.claim.delta()) > 0) {
             player.getMovementTrace().log("exempt: capped claimed velocity " + player.claim.delta() + " to " + velocity);
@@ -99,5 +121,229 @@ public class TeleportHandler {
         player.stateVector.velocity = velocity;
 
         player.bestPossibility = Vector.NONE;
+    }
+
+    // The claimed velocity within the bound of the input in its run: y between the bound's lowest and highest, and the horizontal length at most the bound's. The run's next input starts from it.
+    private static Vec3 boundExemptVelocity(final BoarPlayer player) {
+        if (player.boundTick != player.tick) {
+            player.boundTick = player.tick;
+            player.boundInputs++;
+            bound(player);
+        }
+        final Vec3 claimed = player.claim.delta();
+        final float claimedLength = claimed.horizontalLength();
+        final float scale = claimedLength > player.boundLength ? player.boundLength / claimedLength : 1;
+        player.boundVelocity = new Vec3(claimed.x * scale, MathUtil.clamp(claimed.y, player.boundMinY, player.boundY), claimed.z * scale);
+        return player.boundVelocity.clone();
+    }
+
+    // The first input of a run reaches 0.5 above and below the velocity the run starts from, Boar's or the server's, and its horizontal length plus 0.5. A later input reaches the last input's bounded velocity after the gravity, drag and friction of the medium Boar sees the player in, the air's where it sees none (0.08, 0.98, and 0.91 or 0.91 times the friction of the block under the feet), with the push of its own tick, so a lift, a fall or a speed is not held over the run. Each input also reaches the largest lift of its own tick.
+    private static void bound(final BoarPlayer player) {
+        final boolean first = player.boundInputs == 1;
+        final Vec3 velocity = player.boundVelocity;
+        final float length = velocity.horizontalLength();
+        final Vec3 start = player.prevClaim.position(), end = player.claim.position();
+        final Box startBox = player.dimensions.getBoxAt(start), endBox = player.dimensions.getBoxAt(end);
+        final boolean groundAtStart = groundUnder(player, start.x, start.y, start.z);
+        final boolean gliding = player.actorDataFlag.has(EntityFlag.GLIDING);
+        final boolean water = touches(player, startBox, Fluid.WATER) || touches(player, endBox, Fluid.WATER);
+        final boolean lava = touches(player, startBox, Fluid.LAVA) || touches(player, endBox, Fluid.LAVA);
+        float maxY, minY, maxLength;
+        // The y above which a glide's lift costs it horizontal speed
+        float liftFrom = Float.MAX_VALUE;
+        // The highest lift of the tick that is not a glide's: a glide's lift costs it horizontal speed only above it. A landing on a block stops a glide's fall with its speed.
+        float lift = player.claim.verticalCollision() && (groundUnder(player, end.x, end.y, end.z) || bounceUnder(player)) ? 0 : Float.NEGATIVE_INFINITY;
+        if (first) {
+            maxY = velocity.y + EXEMPT_VELOCITY_MARGIN;
+            minY = velocity.y - EXEMPT_VELOCITY_MARGIN;
+            maxLength = length + EXEMPT_VELOCITY_MARGIN;
+        } else {
+            maxY = minY = (velocity.y - 0.08F) * 0.98F;
+            float friction = friction(player, groundAtStart, start);
+            // The push of the tick: on the ground the walk at the speed attribute (with Speed and the sprint) on the block's friction, and a sprint jump's 0.2 for a jump that rose or met a ceiling, and in the air the sprint's 0.026.
+            final boolean jumped = player.input.has(PlayerAuthInputData.START_JUMPING) && player.actorDataFlag.has(EntityFlag.SPRINTING) && (end.y > start.y || ceilingOver(player, start.x, start.y, start.z));
+            final float ratio = 0.54600006F / friction;
+            final float push = groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
+            final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
+            if (levitation != null) {
+                // After the move the levitation moves the velocity a fifth of the way to 0.05 for each level, then the drag.
+                lift = Math.max(lift, (velocity.y + (0.05F * (levitation.getAmplifier() + 1) - velocity.y) * 0.2F) * 0.98F);
+            }
+            if (water) {
+                // A swim up adds 0.04, or the swim control at most 0.085 of the way to 1 with no gravity, and the water keeps 0.8 of the velocity, or 0.9 of the horizontal in a sprint.
+                maxY = Math.max(maxY, (velocity.y + Math.max(0.04F, 0.085F * Math.max(0, 1 - velocity.y))) * 0.8F);
+                friction = Math.max(friction, 0.9F);
+            }
+            if (lava) {
+                // A swim up adds 0.04, and the lava keeps half the velocity.
+                maxY = Math.max(maxY, (velocity.y + 0.04F) * 0.5F);
+            }
+            if (gliding) {
+                // The glide's gravity is g × (0.25 + 0.75 × sin²) at the pitch's sine, a fall turns at most a tenth of itself into lift and into horizontal speed, and a pitch up turns 0.04 × sin of the horizontal speed into 3.2 times that lift, before the drag of 0.98 and 0.99. So the lift reaches at most 0.128 × sin × speed − 0.675 × g × sin² at its best pitch, and costs at least 0.28 of itself in horizontal speed. It has no walk.
+                final float gravity = player.getEffectiveGravity(velocity);
+                final float level = velocity.y - 0.25F * gravity;
+                final float noLift = level < 0 ? 0.9F * level : level;
+                final float sin = Math.min(1, 0.128F * length / (1.35F * gravity));
+                maxY = Math.max(maxY, (noLift + 0.128F * sin * length - 0.675F * gravity * sin * sin) * 0.98F);
+                // The client's float order can land within 1e-5 of this
+                minY -= 1.0E-5F;
+                maxLength = (length + 0.1F * Math.max(0, gravity - velocity.y)) * 0.99F + 1.0E-5F;
+                liftFrom = noLift * 0.98F;
+            } else {
+                maxLength = Math.max(EXEMPT_VELOCITY_MARGIN, (length + push) * friction);
+            }
+        }
+        // A landing, a cobweb, powder snow or a ladder can stop a fall within the tick, so a velocity that does not rise is the client's.
+        maxY = Math.max(maxY, 0);
+        // A ceiling can stop a rise within the tick, so a velocity that does not fall is the client's.
+        minY = Math.min(minY, 0);
+        if (groundAtStart) {
+            lift = Math.max(lift, player.getJumpPower());
+        }
+        // Boar accepts the sideways collision this claim or the last one reports
+        final boolean collided = player.claim.horizontalCollision() || player.prevClaim.horizontalCollision();
+        final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING);
+        final boolean climbable = climbs(player, start) || climbs(player, end);
+        // MobMovementClimb::tickAutoClimbingMob (105b3bc3c) sets the velocity to 0.2 after the move for a wall climber, or on a climbable block or powder snow it can walk on at the feet, when the move collided sideways. MobJumpSystem::doMobJumpSystem (104af4e4c) sets it to 0.2 before the move for a wall climber, or on a climbable block or powder snow it can walk on at the feet, with the jump held.
+        if ((collided || jumping) && (climbable || player.actorDataFlag.has(EntityFlag.WALL_CLIMBING))) {
+            lift = Math.max(lift, 0.2F);
+        }
+        // MobJumpSystem::doMobJumpSystem (104af4e4c) sets the velocity to 0.15 in scaffolding, with the jump or the ascend held.
+        final boolean ascends = jumping || player.input.has(PlayerAuthInputData.ASCEND_BLOCK);
+        if (ascends && (player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING) || player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK) || anyIn(player, startBox, pos -> isScaffolding(player, pos)) || anyIn(player, endBox, pos -> isScaffolding(player, pos)))) {
+            lift = Math.max(lift, 0.15F);
+        }
+        if ((water || lava) && collided) {
+            // MobMovementClimbOutOfLiquid::climbOutOfLiquid (105b3cd8c) sets the velocity to 0.3 for a hop out of a liquid at a wall.
+            lift = Math.max(lift, 0.3F);
+        }
+        if (player.abilities.abilities.contains(Ability.MAY_FLY) || player.abilities.isFlying()) {
+            // VerticalFlySpeedControlSystem::doFlySpeedControlSystem (105ab9608) adds at most 0.2 times the vertical fly speed a tick up, and 0.37 times it down, and the flight keeps 0.6 of the velocity, so the velocity stays within 0.3 times the vertical fly speed up and 0.56 times it down.
+            lift = Math.max(lift, 0.3F * player.abilities.getVerticalFlySpeed());
+            minY = Math.min(minY, -0.56F * player.abilities.getVerticalFlySpeed());
+        }
+        maxY = Math.max(maxY, lift);
+        if (player.dirtyRiptide && player.input.has(PlayerAuthInputData.START_SPIN_ATTACK)) {
+            final float launch = LivingTicker.riptideStrength(player) + 0.08F;
+            maxY = Math.max(maxY, velocity.y + launch);
+            minY = Math.min(minY, velocity.y - launch);
+            maxLength = Math.max(maxLength, length + launch);
+            liftFrom = Float.MAX_VALUE;
+        }
+        if (gliding && player.movementEffects.glideBoostTicks > 0) {
+            // A firework moves the glide's velocity halfway to 1.5 along the look and adds 0.1 along it, before the drag, so it reaches at most half the velocity plus 0.85 each way.
+            maxY = Math.max(maxY, 0.5F * maxY + 0.85F);
+            minY = Math.min(minY, 0.5F * minY - 0.85F);
+            maxLength = Math.max(maxLength, 0.5F * maxLength + 0.85F);
+            liftFrom = Float.MAX_VALUE;
+        }
+        if (bounceUnder(player)) {
+            // The bounce turns the fall the input starts with back up: on the run's first input a fall at most 0.5 under the velocity the run starts from, and after it the last input's.
+            lift = Math.max(lift, first ? EXEMPT_VELOCITY_MARGIN - velocity.y : -velocity.y);
+        }
+        maxY = Math.max(maxY, lift);
+        // The client moves down by its fall before the gravity and the drag, and a landing only stops it, so it falls at most its drop in the tick plus the gravity, within the float error of both feet heights.
+        minY = Math.max(minY, -(Math.max(0, start.y - end.y) + 0.08F + feetError(player, start.y) + feetError(player, end.y)));
+        // EntityInsideSystem::tickInsideBubbleColumnBlock (105154a44, 105154ab0) moves the velocity after the move and the drag once for each bubble column in the box.
+        final Box inside = endBox.contract(1.0E-3F);
+        if (anyIn(player, inside, pos -> player.compensatedWorld.getBlockState(pos, 0).is(Blocks.BUBBLE_COLUMN))) {
+            // The client rises by its velocity before the gravity and the drag, and a ceiling stops it with no velocity left, so the columns push a velocity of at most the rise, within the float error of both feet heights, or a lift of the tick.
+            maxY = bubbles(player, inside, first ? maxY : Math.max(Math.min(maxY, Math.max(0, end.y - start.y) + feetError(player, start.y) + feetError(player, end.y)), lift));
+            minY = bubbles(player, inside, minY);
+            if (lift != Float.NEGATIVE_INFINITY) {
+                lift = bubbles(player, inside, lift);
+            }
+        }
+        liftFrom = Math.max(liftFrom, lift);
+        if (liftFrom != Float.MAX_VALUE) {
+            maxLength = Math.max(0, maxLength - 0.28F * Math.max(0, MathUtil.clamp(player.claim.delta().y, minY, maxY) - liftFrom));
+        }
+        player.boundY = maxY;
+        player.boundMinY = minY;
+        player.boundLength = maxLength;
+    }
+
+    // The horizontal friction at the end of the tick: 0.91 times the friction of the block under the feet on the ground, and 0.91 in the air.
+    private static float friction(final BoarPlayer player, final boolean onGround, final Vec3 feet) {
+        return onGround ? player.compensatedWorld.getBlockState(feet.down(0.1F).toVector3i(), 0).getFriction() * 0.91F : 0.91F;
+    }
+
+    // The float error of a feet height taken from the eye height
+    private static float feetError(final BoarPlayer player, final float y) {
+        return 4 * Math.ulp(y + player.getYOffset());
+    }
+
+    // A block right under the box with its feet here, within the float error of a feet height taken from the eye height.
+    private static boolean groundUnder(final BoarPlayer player, final float x, final float y, final float z) {
+        final Box box = player.dimensions.getBoxAt(x, y, z).contract(GROUND_PROBE_INSET, 0, GROUND_PROBE_INSET);
+        return !player.compensatedWorld.noCollision(new Box(box.minX, y - feetError(player, y), box.minZ, box.maxX, y, box.maxZ));
+    }
+
+    private static boolean anyIn(final BoarPlayer player, final Box box, final Predicate<Vector3i> match) {
+        for (int x = GenericMath.floor(box.minX); x <= GenericMath.floor(box.maxX); x++) {
+            for (int y = GenericMath.floor(box.minY); y <= GenericMath.floor(box.maxY); y++) {
+                for (int z = GenericMath.floor(box.minZ); z <= GenericMath.floor(box.maxZ); z++) {
+                    if (match.test(Vector3i.from(x, y, z))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean touches(final BoarPlayer player, final Box box, final Fluid fluid) {
+        return anyIn(player, box, pos -> player.compensatedWorld.getFluidState(pos).fluid() == fluid);
+    }
+
+    // A block right over the box with its feet here, within the float error of the feet height, and no block in the box
+    private static boolean ceilingOver(final BoarPlayer player, final float x, final float y, final float z) {
+        final Box box = player.dimensions.getBoxAt(x, y, z).contract(GROUND_PROBE_INSET, 0, GROUND_PROBE_INSET);
+        final float error = feetError(player, y);
+        return player.compensatedWorld.noCollision(new Box(box.minX, box.minY + error, box.minZ, box.maxX, box.maxY - error, box.maxZ))
+                && !player.compensatedWorld.noCollision(new Box(box.minX, box.maxY, box.minZ, box.maxX, box.maxY + error, box.maxZ));
+    }
+
+    private static boolean isScaffolding(final BoarPlayer player, final Vector3i pos) {
+        return player.compensatedWorld.getBlockState(pos, 0).is(Blocks.SCAFFOLDING);
+    }
+
+    // A climbable block at the feet, or powder snow the player can walk on
+    private static boolean climbs(final BoarPlayer player, final Vec3 feet) {
+        final BoarBlockState state = player.compensatedWorld.getBlockState(feet.toVector3i(), 0);
+        return BlockMappings.get().getClimbableBlocks().contains(state.block()) || state.is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player);
+    }
+
+    // The y after each bubble column in the box: up by 0.1 to at most 1.8 under air, or by 0.06 to 0.7, and down by 0.03 to at least -0.9 under air, or -0.3
+    private static float bubbles(final BoarPlayer player, final Box box, float y) {
+        for (int x = GenericMath.floor(box.minX); x <= GenericMath.floor(box.maxX); x++) {
+            for (int j = GenericMath.floor(box.minY); j <= GenericMath.floor(box.maxY); j++) {
+                for (int z = GenericMath.floor(box.minZ); z <= GenericMath.floor(box.maxZ); z++) {
+                    final BoarBlockState state = player.compensatedWorld.getBlockState(x, j, z, 0);
+                    if (!state.is(Blocks.BUBBLE_COLUMN)) {
+                        continue;
+                    }
+                    final boolean air = player.compensatedWorld.getBlockState(x, j + 1, z, 0).isAir();
+                    y = state.get(Properties.DRAG) ? Math.max(air ? -0.9F : -0.3F, y - 0.03F) : Math.min(air ? 1.8F : 0.7F, y + (air ? 0.1F : 0.06F));
+                }
+            }
+        }
+        return y;
+    }
+
+    // A block that bounces (a slime block or a bed) under the corners of the claimed box
+    private static boolean bounceUnder(final BoarPlayer player) {
+        final Vec3 feet = player.claim.position();
+        final float half = player.dimensions.width() / 2;
+        final int y = GenericMath.floor(feet.y - 0.1F);
+        for (final float dx : new float[] {-half, half}) {
+            for (final float dz : new float[] {-half, half}) {
+                final float bounciness = player.compensatedWorld.getBlockState(GenericMath.floor(feet.x + dx), y, GenericMath.floor(feet.z + dz), 0).getBlockBounciness();
+                if (Math.abs(bounciness) > Math.ulp(1.0F) && bounciness != -1.0F) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

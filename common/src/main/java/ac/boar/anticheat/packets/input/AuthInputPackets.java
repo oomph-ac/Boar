@@ -13,6 +13,7 @@ import ac.boar.anticheat.check.impl.timer.Timer;
 import ac.boar.anticheat.packets.input.legacy.LegacyAuthInputPackets;
 import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
 import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
@@ -319,6 +320,10 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean path(final InputTick tick) {
         final BoarPlayer player = tick.player;
         final PlayerAuthInputPacket packet = tick.packet;
+        // A run of inputs whose claimed velocity Boar bounds starts from this input's velocity after an input Boar did not bound, and again at a velocity from the server.
+        if (player.certainVelocity != null || player.boundTick != player.tick - 1) {
+            startRun(player, player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.stateVector.velocity);
+        }
         if (player.getVehicleData() != null) {
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
@@ -389,8 +394,12 @@ public class AuthInputPackets extends TeleportHandler {
     }
 
     private boolean flightLanding(final InputTick tick) {
+        final BoarPlayer player = tick.player;
         if (tick.runner != null) {
-            LivingTicker.stopFlightOnLanding(tick.player);
+            LivingTicker.stopFlightOnLanding(player, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
+        } else if (!player.isPassenger()) {
+            // Boar did not move the player, so the landing is the claim's: a vertical collision on a move down.
+            LivingTicker.stopFlightOnLanding(player, player.claim.verticalCollision() && player.claim.position().y < player.prevClaim.position().y);
         }
         return true;
     }

@@ -168,7 +168,7 @@ public class LegacyAuthInputPackets {
     }
 
     // The claimed velocity with its horizontal length at most the predicted one's plus the margin, keeping its direction, and its y within the margin of the predicted y.
-    public static Vec3 capped(final Vec3 claimed, final Vec3 predicted, final float margin) {
+    private static Vec3 capped(final Vec3 claimed, final Vec3 predicted, final float margin) {
         final float claimedLength = (float) Math.sqrt(claimed.x * claimed.x + claimed.z * claimed.z);
         final float maxLength = (float) Math.sqrt(predicted.x * predicted.x + predicted.z * predicted.z) + margin;
         final float scale = claimedLength > maxLength ? maxLength / claimedLength : 1;

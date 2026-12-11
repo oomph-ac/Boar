@@ -41,8 +41,8 @@ public class LivingTicker extends EntityTicker {
     }
 
     // LocalPlayer::aiStep (1037b74fc): a flight that ends the tick on the ground stops in the base layer, unless the player is in creative with MAY_FLY.
-    public static void stopFlightOnLanding(final BoarPlayer player) {
-        if (!player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || player.abilities.layered(Ability.FLYING) != Boolean.TRUE) {
+    public static void stopFlightOnLanding(final BoarPlayer player, final boolean onGround) {
+        if (!onGround || player.abilities.layered(Ability.FLYING) != Boolean.TRUE) {
             return;
         }
         if (player.actorGameType.gameType == GameType.CREATIVE && player.abilities.layered(Ability.MAY_FLY) == Boolean.TRUE) {
@@ -50,6 +50,12 @@ public class LivingTicker extends EntityTicker {
         }
         player.getMovementTrace().log("flying: landed, flight stopped");
         player.abilities.setBase(Ability.FLYING, false);
+    }
+
+    // SpinAttackSystem::_tickSpinAttackAction: the length of the riptide launch.
+    public static float riptideStrength(final BoarPlayer player) {
+        final int level = CompensatedInventory.getEnchantments(player.riptideItem).get(Enchantment.RIPTIDE);
+        return ((float) level + 1.0F) * 0.25F * 3.0F;
     }
 
     @Override
@@ -61,7 +67,6 @@ public class LivingTicker extends EntityTicker {
             // System.out.println("Trying to riptide.");
 
             // SpinAttackSystem::_tickSpinAttackAction
-            final int level = CompensatedInventory.getEnchantments(player.riptideItem).get(Enchantment.RIPTIDE);
             final float yawIndex = player.actorRotation.yaw * MathUtil.DEGREE_TO_RAD * 10430.378F;
             final float pitchIndex = player.actorRotation.pitch * MathUtil.DEGREE_TO_RAD * 10430.378F;
             final float cosPitch = MathUtil.sin(pitchIndex + 16384.0F);
@@ -77,7 +82,7 @@ public class LivingTicker extends EntityTicker {
                 dirZ = z / length;
             }
 
-            final float strength = ((float) level + 1.0F) * 0.25F * 3.0F;
+            final float strength = riptideStrength(player);
             float pushY = strength * dirY;
             // No 1.2 block lift like Java. On the ground the client only changes the Y push.
             if (player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
