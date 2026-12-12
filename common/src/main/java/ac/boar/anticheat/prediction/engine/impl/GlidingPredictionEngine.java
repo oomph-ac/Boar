@@ -25,7 +25,7 @@ public class GlidingPredictionEngine extends PredictionEngine {
         float cosOfLeanAngle = TrigMath.cos(leanAngle);
         float liftForce = cosOfLeanAngle * (Math.min((float) GenericMath.sqrt(lookAngle.lengthSquared()) * 2.5F, 1.0F) * cosOfLeanAngle);
 
-        movement.y -= (liftForce * 0.75F - 1.0F) * -player.getEffectiveGravity(movement);
+        movement.y -= (liftForce * 0.75F - 1.0F) * -player.getGlideGravity();
         if (movement.y < 0.0 && lookHorLength > 0.0) {
             float convert = movement.y * -0.1F * liftForce;
             movement = movement.add(lookAngle.x * convert / lookHorLength, convert, lookAngle.z * convert / lookHorLength);

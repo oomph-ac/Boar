@@ -193,7 +193,7 @@ public class TeleportHandler {
             }
             if (gliding) {
                 // The glide's gravity is g × (0.25 + 0.75 × sin²) at the pitch's sine, a fall turns at most a tenth of itself into lift and into horizontal speed, and a pitch up turns 0.04 × sin of the horizontal speed into 3.2 times that lift, before the drag of 0.98 and 0.99. So the lift reaches at most 0.128 × sin × speed − 0.675 × g × sin² at its best pitch, and costs at least 0.28 of itself in horizontal speed. It has no walk.
-                final float gravity = player.getEffectiveGravity(velocity);
+                final float gravity = player.getGlideGravity();
                 final float level = velocity.y - 0.25F * gravity;
                 final float noLift = level < 0 ? 0.9F * level : level;
                 final float sin = Math.min(1, 0.128F * length / (1.35F * gravity));

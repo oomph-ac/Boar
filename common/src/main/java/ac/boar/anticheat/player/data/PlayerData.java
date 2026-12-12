@@ -315,6 +315,11 @@ public class PlayerData {
         return this.getEffectiveGravity(this.stateVector.velocity);
     }
 
+    // doGlideMoveSystem (1051ce3fc) takes the gravity of Slow Falling whatever the direction of the velocity.
+    public final float getGlideGravity() {
+        return this.hasEffect(Effect.SLOW_FALLING) ? Math.min(GRAVITY, 0.01F) : GRAVITY;
+    }
+
     public float getSpeed() {
         AttributeInstance movementAttr = this.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
         return this.clientNeedsMovementSpeedAttributeUpdate ?
