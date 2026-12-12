@@ -85,7 +85,10 @@ public final class Reach extends BaseCheck implements PacketCheck {
         this.cancel(context);
         ReferenceCountUtil.retain(packet);
         if (this.pending.size() == MAX_PENDING_ATTACKS) {
-            this.resolveInvalid(this.pending.removeFirst());
+            // A third attack before the next input: the oldest is checked now, with the look of the last input, and never sent on with mitigations on.
+            final PendingAttack evicted = this.pending.removeFirst();
+            this.check(evicted, Boar.getConfig().toleranceReach());
+            this.resolveInvalid(evicted);
         }
         this.pending.add(new PendingAttack(
                 packet,
@@ -116,13 +119,9 @@ public final class Reach extends BaseCheck implements PacketCheck {
         // we can still mitigate for these hits though to prevent bypasses
         final float tolerance = Boar.getConfig().toleranceReach();
         for (PendingAttack attack : this.pending) {
-            final ReachUtil.Result result = ReachUtil.calculateReach(player, attack.attackerPositions, attack.entity, attack.entityPositionsAtAttack, tolerance);
+            final ReachUtil.Result result = this.check(attack, tolerance);
             final float reach = result.distance();
-            final boolean mitigateOnly = attack.hasPosDrift || player.getTeleportUtil().isTeleporting() || player.getTeleportUtil().correctedWithin(CORRECTION_MITIGATION_ONLY_TICKS);
             if (reach > tolerance) {
-                if (!mitigateOnly && reach != Float.MAX_VALUE) {
-                    this.fail("distance=" + reach);
-                }
                 this.resolveInvalid(attack);
             } else if (result.obstruction() != null) {
                 // only ever mitigate for this since we don't have frame-precise data to be 10000% certain
@@ -135,6 +134,17 @@ public final class Reach extends BaseCheck implements PacketCheck {
         }
 
         this.pending.clear();
+    }
+
+    // Fails the attack when it is out of reach, unless Boar's own position may be off.
+    private ReachUtil.Result check(PendingAttack attack, float tolerance) {
+        final ReachUtil.Result result = ReachUtil.calculateReach(player, attack.attackerPositions, attack.entity, attack.entityPositionsAtAttack, tolerance);
+        final float reach = result.distance();
+        final boolean mitigateOnly = attack.hasPosDrift || player.getTeleportUtil().isTeleporting() || player.getTeleportUtil().correctedWithin(CORRECTION_MITIGATION_ONLY_TICKS);
+        if (reach > tolerance && !mitigateOnly && reach != Float.MAX_VALUE) {
+            this.fail("distance=" + reach);
+        }
+        return result;
     }
 
     private void resolveInvalid(PendingAttack attack) {
