@@ -87,6 +87,11 @@ public class BedrockCollision {
         }
     }
     
+    // A feet height Boar takes from the claimed eye height can be up to four float steps of that height under the client's.
+    private static float claimedFeetError(final BoarPlayer player, final float y) {
+        return y == player.claim.position().y || y == player.prevClaim.position().y ? 4 * Math.ulp(y + player.getYOffset()) : 0;
+    }
+
     public static List<Box> buildThinBarsShape(boolean north, boolean east, boolean south, boolean west) {
         if (!north && !east && !south && !west) {
             return List.of(new Box(0.4375F, 0, 0.4375F, 0.5625F, 1, 0.5625F));
@@ -123,7 +128,8 @@ public class BedrockCollision {
 
         if (state.is(Blocks.POWDER_SNOW)) {
             boolean leatherBoostOn = BoarItemStack.of(player.getSession(), player.compensatedInventory.armorContainer.getBacking(3).getData()).is(Items.LEATHER_BOOTS);
-            if (leatherBoostOn && player.stateVector.position.y > vector3i.getY() + 1 - 1.0E-5f && !(player.input.has(PlayerAuthInputData.SNEAKING)|| player.input.has(PlayerAuthInputData.DESCEND_BLOCK))) {
+            // PowderSnowBlock::getCollisionShape (109d2e484) holds the player from FLT_EPSILON under the block's top.
+            if (leatherBoostOn && player.stateVector.position.y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, player.stateVector.position.y)) && !(player.input.has(PlayerAuthInputData.SNEAKING)|| player.input.has(PlayerAuthInputData.DESCEND_BLOCK))) {
                 return SOLID_SHAPE;
             }
         }
@@ -232,7 +238,8 @@ public class BedrockCollision {
         }
 
         if (state.is(Blocks.SCAFFOLDING)) {
-            boolean above = player.aabbShape.boundingBox.minY > vector3i.getY() + 1 - 1.0E-5F;
+            // ScaffoldingBlock::getCollisionShape (109d46560) takes the box as above the block from 1e-6 under its top.
+            boolean above = player.aabbShape.boundingBox.minY >= vector3i.getY() + 1 - Math.max(1.0E-6F, claimedFeetError(player, player.aabbShape.boundingBox.minY));
             if (above && !player.input.has(PlayerAuthInputData.WANT_DOWN)) {
                 return SCAFFOLDING_NORMAL_SHAPE;
             } else {
