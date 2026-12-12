@@ -100,10 +100,14 @@ public final class FollowerEnvelope {
     private Entry latestMove;
     // When the last move could have been stamped (the period counts from it). Before the first move: the reset time.
     private long lastMoveLoNs, lastMoveHiNs;
-    // The client's smoothed time between moves, as ranges in ms: the value it smooths from, the value it smooths to, and its step count.
-    private long oldLoMs, oldHiMs, targetLoMs, targetHiMs;
-    private int counter = FollowerHistory.SMOOTH_STEPS;
-    private boolean havePeriod;
+    // The times between moves since the last reset, as ranges in ms, with the tick each came in. Only the last few that can still change the delay are kept.
+    private record Period(long loMs, long hiMs, long tick) {}
+
+    // Most periods kept. Without ticks (the actor is far) none finishes its blend, so past this the oldest two are joined into one that covers both.
+    private static final int MAX_PERIODS = 8;
+
+    private final List<Period> periods = new ArrayList<>();
+    private long ticks;
 
     private PositionSet target, shown, render;
     private YawRange targetYaw, shownYaw;
@@ -130,9 +134,7 @@ public final class FollowerEnvelope {
         this.latestMove = null;
         this.lastMoveLoNs = nowLowerNs;
         this.lastMoveHiNs = nowNs;
-        this.havePeriod = false;
-        this.oldLoMs = this.oldHiMs = this.targetLoMs = this.targetHiMs = 0;
-        this.counter = FollowerHistory.SMOOTH_STEPS;
+        this.periods.clear();
         this.setPoint(x, y, z, yaw);
         this.remainingMask = 1;
         this.earliestFrom = this.latestFrom = null;
@@ -204,15 +206,47 @@ public final class FollowerEnvelope {
         }
     }
 
-    // The client's period smoother: a new period value restarts a 3-step blend from the old value. We can't tell from ranges whether the client's
-    // value changed, so every move restarts our count, and selectTarget covers every count from ours up to the finished blend.
+    // The client's smoother restarts a 3-step blend only when the time between moves changes, from the value it was blending to
+    // (PredictedMovementSystem::_updateRuntimeData 0x104bad5bc). A period whose range meets the last one may be the same value, so the client may not have restarted.
     private void setPeriod(final long loMs, final long hiMs) {
-        this.oldLoMs = this.havePeriod ? this.targetLoMs : 0;
-        this.oldHiMs = this.havePeriod ? this.targetHiMs : 0;
-        this.targetLoMs = loMs;
-        this.targetHiMs = hiMs;
-        this.counter = 0;
-        this.havePeriod = true;
+        this.periods.add(new Period(loMs, hiMs, this.ticks));
+        // A period 3 ticks old has finished its blend, so the one before it no longer counts.
+        while (this.periods.size() > 2 && this.ticks - this.periods.get(1).tick >= FollowerHistory.SMOOTH_STEPS) {
+            this.periods.remove(0);
+        }
+        if (this.periods.size() > MAX_PERIODS) {
+            final Period first = this.periods.remove(0), second = this.periods.get(0);
+            this.periods.set(0, new Period(Math.min(first.loMs, second.loMs), Math.max(first.hiMs, second.hiMs), second.tick));
+        }
+    }
+
+    // The shortest and the longest delay the client can use now. Its last restart can be at any recent period whose range meets every later one;
+    // it then blends from the period before (0 before the first), with a count from ticks since that period (the client got it no later than we did) up to finished.
+    private long[] delayRange() {
+        if (this.periods.isEmpty()) {
+            return new long[]{BASE_DELAY_MS, BASE_DELAY_MS};
+        }
+        // The smoother gives old + trunc(count/3 * (target - old)).
+        long delayLo = Long.MAX_VALUE, delayHi = Long.MIN_VALUE;
+        long meetLo = Long.MIN_VALUE, meetHi = Long.MAX_VALUE;
+        for (int i = this.periods.size() - 1; i >= 0; i--) {
+            final Period period = this.periods.get(i);
+            meetLo = Math.max(meetLo, period.loMs);
+            meetHi = Math.min(meetHi, period.hiMs);
+            if (meetLo > meetHi) {
+                break;
+            }
+            final long oldLo = i > 0 ? this.periods.get(i - 1).loMs : 0, oldHi = i > 0 ? this.periods.get(i - 1).hiMs : 0;
+            final long since = Math.min(this.ticks - period.tick, FollowerHistory.SMOOTH_STEPS);
+            for (int count = (int) since; count <= FollowerHistory.SMOOTH_STEPS; count++) {
+                delayLo = Math.min(delayLo, delayMs(FollowerHistory.smoothed(count, oldLo, meetLo)));
+                delayHi = Math.max(delayHi, delayMs(FollowerHistory.smoothed(count, oldHi, meetHi)));
+            }
+            if (since == FollowerHistory.SMOOTH_STEPS) {
+                break;
+            }
+        }
+        return new long[]{delayLo, delayHi};
     }
 
     private static long delayMs(final long periodMs) {
@@ -261,18 +295,9 @@ public final class FollowerEnvelope {
     }
 
     private void selectTarget(final long nowLowerNs, final long nowNs) {
-        this.counter = Math.min(this.counter + 1, FollowerHistory.SMOOTH_STEPS);
-        long delayLo = BASE_DELAY_MS, delayHi = BASE_DELAY_MS;
-        if (this.havePeriod) {
-            // The smoother gives old + trunc(count/3 * (target - old)). That grows with both old and target, so the ends of the range come from the
-            // ends of the inputs. The client's count can be anywhere from ours (restarted at the last move) up to finished, so take every count.
-            delayLo = Long.MAX_VALUE;
-            delayHi = Long.MIN_VALUE;
-            for (int count = this.counter; count <= FollowerHistory.SMOOTH_STEPS; count++) {
-                delayLo = Math.min(delayLo, delayMs(FollowerHistory.smoothed(count, this.oldLoMs, this.targetLoMs)));
-                delayHi = Math.max(delayHi, delayMs(FollowerHistory.smoothed(count, this.oldHiMs, this.targetHiMs)));
-            }
-        }
+        this.ticks++;
+        final long[] delay = this.delayRange();
+        final long delayLo = delay[0], delayHi = delay[1];
         this.assumedNow = nowLowerNs == Long.MIN_VALUE;
         final long lowNs = this.assumedNow ? nowNs - ASSUMED_NOW_SPAN_NS : nowLowerNs;
         final long queryLoNs = lowNs - delayHi * FollowerHistory.NANOS_PER_MS, queryHiNs = nowNs - delayLo * FollowerHistory.NANOS_PER_MS;
