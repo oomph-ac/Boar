@@ -35,12 +35,39 @@ public final class PositionSet {
     }
 
     // A path through these points, in order. Each point is (x, y, z, ...). The shape holds every point on the path.
+    // On an axis where the path turns back, its pieces would reach past its points, so that axis is cut loose: the shape then spans the points'
+    // range on it, at every place the other axes allow.
     public static PositionSet path(final List<float[]> points) {
         final float[] first = points.get(0), last = points.get(points.size() - 1);
         final PositionSet set = new PositionSet((first[0] + last[0]) * .5F, (first[1] + last[1]) * .5F, (first[2] + last[2]) * .5F);
+        final float[] min = {first[0], first[1], first[2]}, max = {first[0], first[1], first[2]}, travel = new float[3];
         for (int i = 1; i < points.size(); i++) {
             final float[] a = points.get(i - 1), b = points.get(i);
             set.add((b[0] - a[0]) * .5F, (b[1] - a[1]) * .5F, (b[2] - a[2]) * .5F);
+            for (int axis = 0; axis < 3; axis++) {
+                min[axis] = Math.min(min[axis], b[axis]);
+                max[axis] = Math.max(max[axis], b[axis]);
+                travel[axis] += Math.abs(b[axis] - a[axis]);
+            }
+        }
+        final float slack = slack(first[0], first[1], first[2]) * points.size();
+        for (int axis = 0; axis < 3; axis++) {
+            if (travel[axis] > max[axis] - min[axis] + slack) {
+                for (final float[] piece : set.pieces) {
+                    piece[axis] = 0;
+                }
+                set.pieces.removeIf(piece -> piece[0] == 0 && piece[1] == 0 && piece[2] == 0);
+                final float[] piece = new float[3];
+                piece[axis] = (max[axis] - min[axis]) * .5F;
+                set.add(piece[0], piece[1], piece[2]);
+                if (axis == 0) {
+                    set.cx = (min[0] + max[0]) * .5F;
+                } else if (axis == 1) {
+                    set.cy = (min[1] + max[1]) * .5F;
+                } else {
+                    set.cz = (min[2] + max[2]) * .5F;
+                }
+            }
         }
         set.reduce();
         return set;
