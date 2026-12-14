@@ -45,7 +45,7 @@ public final class FollowerEnvelope {
     private static final class Entry {
         long sequence, loNs, hiNs;
         float x, y, z, yaw;
-        boolean onGround, validStart;
+        boolean onGround, validStart, move, first;
     }
 
     // One pick of the client's entry pair.
@@ -217,9 +217,11 @@ public final class FollowerEnvelope {
         entry.z = z;
         entry.yaw = yaw;
         entry.onGround = onGround;
+        entry.move = move;
         // This mirrors FollowerHistory.addMotionEntry: a motion entry before any move is not a valid start.
         // Here it is always true, because addMotion only runs after a move (see addMotion).
         entry.validStart = move || this.latestMove != null;
+        entry.first = move && this.latestMove == null;
         if (move) {
             // The client's own control-end entry does not count for the period: the period runs from the reset time to the first server move.
             if (updatePeriod) {
@@ -706,6 +708,18 @@ public final class FollowerEnvelope {
 
     public PositionSet shownSet() {
         return this.shown;
+    }
+
+    // The place of every entry the client can still pick, or null when a move among them other than the first is off the ground.
+    public List<float[]> groundEntries() {
+        final List<float[]> places = new ArrayList<>();
+        for (final Entry entry : this.entries) {
+            if (entry.move && !entry.onGround && !entry.first) {
+                return null;
+            }
+            places.add(new float[]{entry.x, entry.y, entry.z});
+        }
+        return places;
     }
 
     public YawRange shownYaw() {

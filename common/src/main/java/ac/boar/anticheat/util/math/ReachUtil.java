@@ -97,6 +97,35 @@ public class ReachUtil {
         return ownHit ? new Result((float) Math.sqrt(distanceSq), null) : Result.MISS;
     }
 
+    // For a look that gave MISS: how near the attack's eyes came to any place the client can show the target, or MISS when that may be within
+    // tolerance. The places are the target's own two boxes, setBoxes and the actor's box anywhere in the hull of its moves, each grown by BOX_EXPANSION.
+    // The distance can be less than the true one.
+    public static Result missDistance(
+            final BoarPlayer player,
+            final Pair<Vec3, Vec3> attackPositions,
+            final EntityCache entity,
+            final Pair<Vec3, Vec3> prevTickEntityPositions,
+            final List<Box> setBoxes,
+            final MoveHull moves,
+            final float tolerance
+    ) {
+        final Box[] boxes = targetBoxes(entity, prevTickEntityPositions, setBoxes);
+        float closest = Float.MAX_VALUE;
+        for (int step = 0; step <= STEPS; step++) {
+            final Vec3 eye = getEyePosition(player, attackPositions, step * STEPS_INC);
+            for (final Box box : boxes) {
+                closest = Math.min(closest, (float) Math.sqrt(closestSquared(box, eye)));
+            }
+            if (closest > tolerance) {
+                closest = Math.min(closest, moves.distanceAtLeast(eye, tolerance, BOX_EXPANSION));
+            }
+            if (closest <= tolerance) {
+                return Result.MISS;
+            }
+        }
+        return new Result(closest, null);
+    }
+
     private record Hit(float distanceSq, Vec3 start, Vec3 hit) {}
 
     private static Box[] targetBoxes(final EntityCache entity, final Pair<Vec3, Vec3> prevTickEntityPositions, final List<Box> shownBoxes) {
@@ -110,6 +139,13 @@ public class ReachUtil {
             }
         }
         return boxes.toArray(new Box[0]);
+    }
+
+    private static float closestSquared(final Box box, final Vec3 eye) {
+        final float x = MathUtil.clamp(eye.x, box.minX, box.maxX) - eye.x;
+        final float y = MathUtil.clamp(eye.y, box.minY, box.maxY) - eye.y;
+        final float z = MathUtil.clamp(eye.z, box.minZ, box.maxZ) - eye.z;
+        return x * x + y * y + z * z;
     }
 
     @Nullable

@@ -12,6 +12,7 @@ import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionSet;
 import ac.boar.anticheat.util.math.Box;
+import ac.boar.anticheat.util.math.MoveHull;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.util.reach.PositionInterpolator;
 import ac.boar.mappings.entity.EntityDefinition;
@@ -224,14 +225,38 @@ public final class EntityCache {
         return first.x == second.x && first.y == second.y && first.z == second.z;
     }
 
-    // Where the client can have this actor after Boar's last tick, from its server moves, or null for a player, while Boar does not trust the set,
-    // or while the client controls this vehicle. The client's pick tests the box its last tick gave the actor, not where it draws it between ticks.
-    public PositionSet shownSet() {
+    // Where the client can have this actor after Boar's last tick, from its server moves. trusted: the set Boar trusts for hits, or null while Boar does not
+    // trust the set. all: every place the client can have it while its stamps and clock are in Boar's windows, or null. moves: the actor's box among the
+    // moves it can blend between, for a client outside those windows, or null. all and moves are null for an actor with a server hitbox.
+    public record Shown(PositionSet trusted, PositionSet all, MoveHull moves) {}
+
+    // Null for a player and for a vehicle the client steers or the player rides. Only moves for an actor Boar did not tick this input.
+    // The client's pick tests the box its last tick gave the actor, not where it draws it between ticks.
+    public Shown shown() {
+        return this.shown(true);
+    }
+
+    // As shown(), with only the moves: cheap enough for every attack.
+    public Shown shownMovesOnly() {
+        return this.shown(false);
+    }
+
+    private Shown shown(final boolean sets) {
         final PredictedMovementComponent movement = this.predictedMovement;
-        if (movement == null || movement.untrustedReason(this.player.tick) != null || this.followerHistory != null && this.followerHistory.isLocallyPredicted()) {
+        final boolean ridden = this.player.getVehicleData() != null && this.player.getVehicleData().vehicleRuntimeId == this.runtimeId;
+        if (movement == null || ridden || this.followerHistory != null && this.followerHistory.isLocallyPredicted()) {
             return null;
         }
-        return movement.envelope().shownSet().copy();
+        final boolean hitbox = this.metadata.containsKey(EntityDataTypes.HITBOX);
+        final List<float[]> ground = hitbox ? null : movement.groundMoves(this.player.tick);
+        final MoveHull moves = ground == null ? null
+                : new MoveHull(ground, this.dimensions.width() / 2.0F, -this.yOffset, -this.yOffset + this.dimensions.height());
+        if (!sets || !movement.ticked(this.player.tick)) {
+            return new Shown(null, null, moves);
+        }
+        final PositionSet shown = movement.envelope().shownSet().copy();
+        final PositionSet trusted = movement.untrustedReason(this.player.tick) == null ? shown : null;
+        return new Shown(trusted, hitbox ? null : shown, moves);
     }
 
     // The boxes of the actor at every place in this set, as boxes along it.
