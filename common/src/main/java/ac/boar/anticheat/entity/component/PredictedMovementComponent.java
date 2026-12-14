@@ -4,6 +4,9 @@ import ac.boar.anticheat.entity.TypeInfo;
 import ac.boar.anticheat.prediction.vehicle.FollowerEnvelope;
 import ac.boar.anticheat.prediction.vehicle.PositionSet;
 
+import java.util.ArrayDeque;
+import java.util.List;
+
 // The server moves of a remote actor that is not a player, and the places the client can show the actor at (PredictedMovementComponent::tickNextPosition
 // 0x1047ff9f0).
 public final class PredictedMovementComponent {
@@ -25,6 +28,11 @@ public final class PredictedMovementComponent {
     private static final long BATCH_SPAN_NS = 2 * TICK_NS + 2 * JITTER_CAP_NS;
     // How far the set may still reach back past a guard's place.
     private static final float GUARD_SLACK = 0.1F;
+    // How long a move still bounds where a client can show the actor, by the input its answer came after. Downlink jitter changes the client's own time
+    // between moves, and with it the delay, so it can still blend from moves older than HISTORY_TICKS.
+    private static final int RECENT_TICKS = 2 * HISTORY_TICKS;
+    // Most recent moves kept. Past it the oldest go, and the moves give no miss report for RECENT_TICKS inputs.
+    private static final int MAX_RECENT = 4 * RECENT_TICKS;
     // Ticks the set is not trusted after a tick Boar skipped, a clock slip or a late guard's end: the old shown set still weighs (2/3)^n in the blend,
     // and 10 ticks leave less than 2 percent of it.
     private static final int SETTLE_TICKS = 10;
@@ -52,6 +60,15 @@ public final class PredictedMovementComponent {
     private long batchTick = Long.MIN_VALUE, batchFirstSentNs;
     private float batchFromX, batchFromY, batchFromZ;
     private long lastTick = Long.MIN_VALUE;
+    // The moves answered within RECENT_TICKS inputs of the newest move, oldest first, and at most MAX_RECENT. Ticks also drop those answered more than
+    // RECENT_TICKS inputs ago, all but the last.
+    private final ArrayDeque<Recent> recent = new ArrayDeque<>();
+    // The answer tick of the newest move when the cap last dropped one.
+    private long recentCutTick = Long.MIN_VALUE;
+    private boolean anyMove;
+
+    // onGround: on the ground, or the actor's first move, which the client never picks as the upper entry of a pair.
+    private record Recent(long tick, float x, float y, float z, boolean onGround) {}
 
     // A place, the direction back from it to where the actor was before, and the ticks it can still matter.
     private static final class Guard {
@@ -138,6 +155,15 @@ public final class PredictedMovementComponent {
         this.latestZ = z;
         this.latestSentNs = sentNs;
         this.moves++;
+        this.recent.addLast(new Recent(answerTick, x, y, z, onGround || !this.anyMove));
+        this.anyMove = true;
+        while (this.recent.size() > 1 && this.recent.peekFirst().tick < answerTick - RECENT_TICKS) {
+            this.recent.removeFirst();
+        }
+        if (this.recent.size() > MAX_RECENT) {
+            this.recent.removeFirst();
+            this.recentCutTick = answerTick;
+        }
     }
 
     public void addMotion(final long sentNs, final long answerTick, final boolean onGround) {
@@ -186,6 +212,9 @@ public final class PredictedMovementComponent {
         if (this.late.ticks > 0) {
             this.late.ticks--;
         }
+        while (this.recent.size() > 1 && this.recent.peekFirst().tick < tick - RECENT_TICKS) {
+            this.recent.removeFirst();
+        }
         this.envelope.tick(nowNs, nowNs);
         // The set stopped reaching back past where the actor was when the late answers ended, and for a few ticks after that it still reaches back
         // further than the client's.
@@ -198,6 +227,24 @@ public final class PredictedMovementComponent {
     public float latestMoveDistanceSquared(final float x, final float y, final float z) {
         final float dx = this.latestX - x, dy = this.latestY - y, dz = this.latestZ - z;
         return dx * dx + dy * dy + dz * dz;
+    }
+
+    // The moves a client can blend the actor between, past the envelope's timings: the moves the envelope can still pick and the moves answered within
+    // RECENT_TICKS inputs. Null while any of them is off the ground: the client can then pick two of them with a step below 0 and show the actor behind
+    // both (tickNextPosition 0x1047fff08). On the ground every target it picks is one of them. Null too for RECENT_TICKS inputs after the cap dropped
+    // a move. tick: the player's input.
+    public List<float[]> groundMoves(final long tick) {
+        final List<float[]> moves = this.envelope.groundEntries();
+        if (moves == null || this.recentCutTick != Long.MIN_VALUE && tick - this.recentCutTick <= RECENT_TICKS) {
+            return null;
+        }
+        for (final Recent move : this.recent) {
+            if (!move.onGround()) {
+                return null;
+            }
+            moves.add(new float[]{move.x(), move.y(), move.z()});
+        }
+        return moves;
     }
 
     // True when this tick's set is from this input: the component was ticked for it.
