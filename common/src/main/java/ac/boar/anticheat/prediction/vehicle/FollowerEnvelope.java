@@ -6,15 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Every place (and yaw) the client can be showing a vehicle the server moves, as a set. Checks use this set as their limit:
- * the boat takeover (UncertainRunner), the boat top retry (BoatTopRetry) and the horse mount (HorseTicker.mountNear).
+ * Every place (and yaw) the client can be showing an actor the server moves, as a set. Checks use this set as their limit.
  * <p>
- * Why a set: the client shows the vehicle a little in the past, on a clock we never see. So we run the client's interpolation
- * for every timing our send and arrival times allow. The set can be bigger than what the client shows. It holds every place the client shows while
- * the two windows below hold, but for the picks not covered below.
+ * Why a set: the client shows the actor a little in the past, on a clock we never see. So we run the client's interpolation
+ * for every timing our send and arrival times allow. The set can be bigger than what the client shows. It holds every place the client shows while the
+ * client's stamps and clock are inside the two windows below and its time between moves is ours, but for the picks not covered below. Downlink
+ * jitter changes the client's time between moves.
  * <p>
  * Client model (PredictedMovementComponent::tickNextPosition 0x1047ff9f0, HistoryCache::addHistory 0x1047fef70):
- * - Each server move is an entry, stamped with the client's clock when it handled the packet.
+ * - Each server move is an entry, stamped with the client's clock when the packet arrived (LegacyClientNetworkHandler::handle 0x1030d5cc0).
  * - Each tick: delay = 100 ms * clamp(smoothed time between moves / 50 ms, 1, 8). lookup = now - delay, but no earlier than the stamp of its last
  *   lower entry.
  * - The target is the point on the entry line at the lookup time (the newer entry itself when it is on the ground).
@@ -29,13 +29,15 @@ import java.util.List;
  * - The client's "now" for input k: from when we sent the newest latency packet whose reply came before input k (LatencyUtil.nowLowerBoundNs),
  *   to when input k reached us. The client handles packets after a frame's ticks (Minecraft::update 0x108ca1f94),
  *   so that reply was handled in an earlier frame.
+ * With send periods (sendPeriods), the caller gives both windows on a clock of its own, and the time between moves is the time between our sends.
  * Not covered: the clocks drifting apart over a few seconds, a client that handles packets out of order, and two of the client's picks off the
  * ground after a pick reached its upper entry: the pair again, with the lookup between the two stamps, and the two entries it holds, with the lookup
  * not past the first stamp. Both targets lie behind the reached entry, which the set takes as that client's target, so the client can show the actor
  * outside the set.
  */
 public final class FollowerEnvelope {
-    private static final long BASE_DELAY_MS = 100, MAX_DELAY_MS = 800;
+    public static final long MAX_DELAY_MS = 800;
+    private static final long BASE_DELAY_MS = 100;
     // Before any latency reply came back we have no lower limit for the client's "now". We then use 1 second before the input arrived,
     // and mark the result as assumed (assumedNow). Checks do not trust an assumed set.
     private static final long ASSUMED_NOW_SPAN_NS = 1_000_000_000L;
@@ -115,8 +117,8 @@ public final class FollowerEnvelope {
     private final List<Entry> entries = new ArrayList<>();
     private long nextSequence;
     private Entry latestMove;
-    // When the last move could have been stamped (the period counts from it). Before the first move: the reset time.
-    private long lastMoveLoNs, lastMoveHiNs;
+    // When the last move could have been stamped (the period counts from it), and when we sent it. Before the first move: the reset time.
+    private long lastMoveLoNs, lastMoveHiNs, lastMoveSentNs;
     // The times between moves since the last reset, as ranges in ms, with the tick each came in. Only the last few that can still change the delay are kept.
     private record Period(long loMs, long hiMs, long tick) {}
 
@@ -148,19 +150,22 @@ public final class FollowerEnvelope {
     private long tickedSequence;
     // True when every timing has settled and its delay no longer changes, so it picks nothing until a new entry comes.
     private boolean settled;
+    // True when the time between moves is the time between our sends, not between the stamp windows.
+    private final boolean sendPeriods;
 
-    public FollowerEnvelope(final long nowNs, final float x, final float y, final float z, final float yaw) {
+    public FollowerEnvelope(final long nowNs, final float x, final float y, final float z, final float yaw, final boolean sendPeriods) {
+        this.sendPeriods = sendPeriods;
         this.reset(nowNs, nowNs, x, y, z, yaw);
     }
 
     // The client controls the vehicle: nothing is in doubt. The move period starts over from this tick.
     // nowLowerNs and nowNs (here and below): the earliest and the latest the client's "now" can be (the second window above).
-    // FollowerHistory passes the same two values, but its own methods take them the other way round (nowNs, nowLowerNs).
     public void reset(final long nowLowerNs, final long nowNs, final float x, final float y, final float z, final float yaw) {
         this.entries.clear();
         this.latestMove = null;
         this.lastMoveLoNs = nowLowerNs;
         this.lastMoveHiNs = nowNs;
+        this.lastMoveSentNs = nowLowerNs;
         this.periods.clear();
         this.setPoint(x, y, z, yaw);
         this.remainingMask = 1;
@@ -187,26 +192,21 @@ public final class FollowerEnvelope {
             final boolean onGround) {
         this.setPoint(x, y, z, yaw);
         this.remainingMask = 1;
-        this.addEntry(nowLowerNs, nowNs, x, y, z, yaw, true, onGround, false);
+        this.addEntry(nowLowerNs, nowNs, nowLowerNs, x, y, z, yaw, true, onGround, false);
     }
 
-    // addMove and addMotion never run while locally predicted. Only FollowerHistory.addMove/addMotion call them, and the acks skip those for a
-    // locally predicted history (ServerEntityPackets.applyFollowerMove and applyFollowerMotion).
-    // Only boats are reset (BoarPlayer.tickFollowerHistories, BoatTicker.mountActor).
-    public void addMove(final long sentNs, final long replyNs, final float x, final float y, final float z, final float yaw, final boolean onGround) {
-        this.addEntry(sentNs, replyNs, x, y, z, yaw, true, onGround, true);
+    // sentNs: when we sent the move. loNs and hiNs: the earliest and the latest the client's stamp of it can be (the first window above).
+    public void addMove(final long sentNs, final long loNs, final long hiNs, final float x, final float y, final float z, final float yaw, final boolean onGround) {
+        this.addEntry(loNs, hiNs, sentNs, x, y, z, yaw, true, onGround, true);
     }
 
     // A motion entry (SetActorMotion and the like) copies the newest move's position and does not change the move period.
-    // latestMove is never null here. The history is made on a move ack, which then adds that move (ServerEntityPackets.applyFollowerMove).
-    // Only reset clears latestMove, and while the history is locally predicted the motion ack adds nothing. That ends only in resumeRemoteTick,
-    // which adds the control-end entry as a move first.
-    public void addMotion(final long sentNs, final long replyNs, final boolean onGround) {
+    public void addMotion(final long sentNs, final long loNs, final long hiNs, final boolean onGround) {
         final Entry move = this.latestMove;
-        this.addEntry(sentNs, replyNs, move.x, move.y, move.z, move.yaw, false, onGround, false);
+        this.addEntry(loNs, hiNs, sentNs, move.x, move.y, move.z, move.yaw, false, onGround, false);
     }
 
-    private void addEntry(final long loNs, final long hiNs, final float x, final float y, final float z, final float yaw, final boolean move,
+    private void addEntry(final long loNs, final long hiNs, final long sentNs, final float x, final float y, final float z, final float yaw, final boolean move,
             final boolean onGround, final boolean updatePeriod) {
         final Entry entry = new Entry();
         entry.sequence = this.nextSequence++;
@@ -223,11 +223,18 @@ public final class FollowerEnvelope {
         if (move) {
             // The client's own control-end entry does not count for the period: the period runs from the reset time to the first server move.
             if (updatePeriod) {
-                // Time since the last move: both stamps can be anywhere in their windows.
-                this.setPeriod(Math.max(0L, (loNs - this.lastMoveHiNs) / FollowerHistory.NANOS_PER_MS),
-                        Math.max(0L, (hiNs - this.lastMoveLoNs) / FollowerHistory.NANOS_PER_MS));
+                if (this.sendPeriods) {
+                    // The time between our sends. The client's own time between moves also has the downlink jitter in it, which this leaves out.
+                    final long gapMs = Math.max(0L, (sentNs - this.lastMoveSentNs) / FollowerHistory.NANOS_PER_MS);
+                    this.setPeriod(gapMs, gapMs);
+                } else {
+                    // Time since the last move: both stamps can be anywhere in their windows.
+                    this.setPeriod(Math.max(0L, (loNs - this.lastMoveHiNs) / FollowerHistory.NANOS_PER_MS),
+                            Math.max(0L, (hiNs - this.lastMoveLoNs) / FollowerHistory.NANOS_PER_MS));
+                }
                 this.lastMoveLoNs = loNs;
                 this.lastMoveHiNs = entry.hiNs;
+                this.lastMoveSentNs = sentNs;
             }
             this.latestMove = entry;
         }
@@ -291,12 +298,24 @@ public final class FollowerEnvelope {
         return delays;
     }
 
+    // The longest delay the client can use now.
+    public long longestDelayMs() {
+        return this.delayRange()[1];
+    }
+
     private static long delayMs(final long periodMs) {
         return Math.max(BASE_DELAY_MS, Math.min(MAX_DELAY_MS, 2 * periodMs));
     }
 
     // One client tick: keep the shown set (collision uses it), take the interpolation step, then pick the next target set.
     public void tick(final long nowLowerNs, final long nowNs) {
+        // Nothing can move: every timing has settled, no entry came since, and the client has no steps left.
+        if (this.settled && this.tickedSequence == this.nextSequence && this.remainingMask == 1 && this.sideTarget == null
+                && this.shown.samePoint(this.render)) {
+            this.ticks++;
+            this.assumedNow = nowLowerNs == Long.MIN_VALUE;
+            return;
+        }
         this.render = this.shown.copy();
         this.advance();
         this.selectTarget(nowLowerNs, nowNs);
@@ -404,6 +423,10 @@ public final class FollowerEnvelope {
         if (!ahead && (earliest == null || earliest.keeps()) && (latest == null || latest.keeps())) {
             return;
         }
+        // No timing picks before its last lower entry again, so the entries before both are done with, as the client drops them.
+        final long doneBefore = this.earliestFrom == null || this.latestFrom == null ? Long.MIN_VALUE
+                : Math.min(this.earliestFrom.sequence, this.latestFrom.sequence);
+        this.entries.removeIf(entry -> entry.sequence < doneBefore);
 
         // Each timing's lookup grows with "now" and shrinks with every stamp. So the targets this tick can pick are the piece of the entry
         // line between (earliest lookup, latest stamps) and (latest lookup, earliest stamps). A backwards step (alpha < 0) lies before the lower entry.

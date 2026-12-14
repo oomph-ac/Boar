@@ -11,6 +11,10 @@ import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 public class ReachUtil {
     private static final int STEPS = 10;
     private static final float STEPS_INC = 1f / STEPS;
@@ -19,61 +23,93 @@ public class ReachUtil {
     private static final float BOX_EXPANSION = 0.1F;
 
     private static final int MAX_OBSTRUCTION_STEPS = 32;
+    // The target's own boxes come first in targetBoxes: at its place at the attack and now.
+    private static final int OWN_BOXES = 2;
 
     public record Result(float distance, @Nullable Vector3i obstruction) {
         public static final Result MISS = new Result(Float.MAX_VALUE, null);
     }
 
+    // shownBoxes: where the client can show the target, as Boar trusts it, or null. A shown box can pass a hit but never fail one: a look that misses the
+    // target's own two boxes and hits no box within tolerance gives MISS.
     public static Result calculateReach(
             final BoarPlayer player,
             final Pair<Vec3, Vec3> attackPositions,
             final EntityCache entity,
             final Pair<Vec3, Vec3> prevTickEntityPositions,
+            final List<Box> shownBoxes,
             final float tolerance
     ) {
         final float toleranceSq = tolerance * tolerance;
-        final Box[] boxes = targetBoxes(entity, prevTickEntityPositions);
+        final Box[] boxes = targetBoxes(entity, prevTickEntityPositions, shownBoxes);
         float distanceSq = Float.MAX_VALUE;
-        float obstructedSq = Float.MAX_VALUE;
-        Vector3i obstruction = null;
+        boolean ownHit = false;
+        // The hits within reach the block test looks at: every one on the target's own two boxes, and the nearest on each shown box.
+        final List<Hit> hits = new ArrayList<>();
+        final Hit[] nearestOnBox = new Hit[boxes.length];
 
         // don't add by STEPS_INC because otherwise you get fucked up the ass and never run partialTicks=1 which causes FPs on certain hits
         for (int step = 0; step <= STEPS; step++) {
             final Vec3 reachStart = getEyePosition(player, attackPositions, step * STEPS_INC);
-            for (final Box box : boxes) {
-                final Vec3 hit = calculateHitResult(player, box, reachStart);
+            for (int i = 0; i < boxes.length; i++) {
+                final Vec3 hit = calculateHitResult(player, boxes[i], reachStart);
                 if (hit == null) {
                     continue;
                 }
 
                 final float hitDistanceSq = hit.squaredDistanceTo(reachStart);
-                if (hitDistanceSq <= toleranceSq) {
+                if (hitDistanceSq == 0) {
                     // the eye is inside the target box, so no blocks should be in between
-                    final Vector3i blocker = hitDistanceSq > 0 ? findObstruction(player, reachStart, hit) : null;
-                    if (blocker == null) {
-                        return new Result((float) Math.sqrt(hitDistanceSq), null);
-                    }
-                    if (hitDistanceSq < obstructedSq) {
-                        obstructedSq = hitDistanceSq;
-                        obstruction = blocker;
+                    return new Result(0, null);
+                }
+                if (hitDistanceSq <= toleranceSq) {
+                    final Hit candidate = new Hit(hitDistanceSq, reachStart, hit);
+                    if (i < OWN_BOXES) {
+                        hits.add(candidate);
+                    } else if (nearestOnBox[i] == null || hitDistanceSq < nearestOnBox[i].distanceSq) {
+                        nearestOnBox[i] = candidate;
                     }
                 }
                 distanceSq = Math.min(distanceSq, hitDistanceSq);
+                ownHit |= i < OWN_BOXES;
             }
         }
 
-        if (obstruction != null) {
-            return new Result((float) Math.sqrt(obstructedSq), obstruction);
+        for (final Hit hit : nearestOnBox) {
+            if (hit != null) {
+                hits.add(hit);
+            }
         }
-        return distanceSq == Float.MAX_VALUE ? Result.MISS : new Result((float) Math.sqrt(distanceSq), null);
+        hits.sort(Comparator.comparingDouble(Hit::distanceSq));
+        Vector3i obstruction = null;
+        for (final Hit hit : hits) {
+            final Vector3i blocker = findObstruction(player, hit.start, hit.hit);
+            if (blocker == null) {
+                return new Result((float) Math.sqrt(hit.distanceSq), null);
+            }
+            if (obstruction == null) {
+                obstruction = blocker;
+            }
+        }
+        if (obstruction != null) {
+            return new Result((float) Math.sqrt(hits.getFirst().distanceSq), obstruction);
+        }
+        return ownHit ? new Result((float) Math.sqrt(distanceSq), null) : Result.MISS;
     }
 
-    private static Box[] targetBoxes(final EntityCache entity, final Pair<Vec3, Vec3> prevTickEntityPositions) {
+    private record Hit(float distanceSq, Vec3 start, Vec3 hit) {}
+
+    private static Box[] targetBoxes(final EntityCache entity, final Pair<Vec3, Vec3> prevTickEntityPositions, final List<Box> shownBoxes) {
         final CachedEntityState entityState = entity.getCurrent();
-        return new Box[] {
-                entityState.calculateBoundingBox(prevTickEntityPositions.b()).expand(BOX_EXPANSION),
-                entityState.getBoundingBox().expand(BOX_EXPANSION)
-        };
+        final List<Box> boxes = new ArrayList<>();
+        boxes.add(entityState.calculateBoundingBox(prevTickEntityPositions.b()).expand(BOX_EXPANSION));
+        boxes.add(entityState.getBoundingBox().expand(BOX_EXPANSION));
+        if (shownBoxes != null) {
+            for (final Box box : shownBoxes) {
+                boxes.add(box.expand(BOX_EXPANSION));
+            }
+        }
+        return boxes.toArray(new Box[0]);
     }
 
     @Nullable

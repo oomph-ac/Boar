@@ -12,6 +12,7 @@ import ac.boar.anticheat.ack.types.VehicleMotionAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld;
 import ac.boar.anticheat.data.block.BoarBlockState;
+import ac.boar.anticheat.entity.component.PredictedMovementComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -85,10 +86,10 @@ public class ServerEntityPackets {
             }
 
             // AddActor puts one move and its motion into the movement history.
-            if (keepsHistory(entity)) {
+            if (keepsMoves(entity)) {
                 this.setWire(entity, packet.getPosition().getX(), packet.getPosition().getY(), packet.getPosition().getZ(), packet.getRotation().getX(),
                         packet.getRotation().getY(), packet.getHeadRotation());
-                this.queueHistoryMove(player, entity, false, true, false);
+                this.queueHistoryMove(player, entity, false, true, false, false);
                 player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), false, entity));
             }
         }
@@ -103,7 +104,7 @@ public class ServerEntityPackets {
 
     public void onMotionHints(final BoarPlayer player, final BoarPacketContext context, final MotionPredictionHintsPacket packet) {
         final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
-        if (entity != null && keepsHistory(entity)) {
+        if (entity != null && keepsMoves(entity)) {
             player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), packet.isOnGround(), entity));
         }
     }
@@ -148,12 +149,12 @@ public class ServerEntityPackets {
         this.queuePositionUpdate(player, entity, posX, posY, posZ, pitch, yaw, headYaw, true, true, teleport, forceMoveLocal,
                 EntityMovementFlags.isDeltaForceCompletion(packet, protocolVersion), onGround);
 
-        if (keepsHistory(entity)) {
+        if (keepsMoves(entity)) {
             // Remember the last values the server sent. A delta move only changes the fields it has.
             this.setWire(entity, posX != null ? posX : entity.getWireX(), posY != null ? posY : entity.getWireY(),
                     posZ != null ? posZ : entity.getWireZ(), pitch != null ? pitch : entity.getWirePitch(), yaw != null ? yaw : entity.getWireYaw(),
                     headYaw != null ? headYaw : entity.getWireHeadYaw());
-            this.queueHistoryMove(player, entity, onGround, false, ordinaryMove);
+            this.queueHistoryMove(player, entity, onGround, false, ordinaryMove, teleport);
         }
     }
 
@@ -167,10 +168,10 @@ public class ServerEntityPackets {
                     final boolean ordinaryMove = !packet.isTeleported() && !packet.isForceMove();
                     this.queuePositionUpdate(player, entity, packet.getPosition(), rotation, true, true, packet.isTeleported(),
                             packet.isForceMove(), packet.isForceCompletion(), packet.isOnGround());
-                    if (keepsHistory(entity)) {
+                    if (keepsMoves(entity)) {
                         this.setWire(entity, packet.getPosition().getX(), packet.getPosition().getY(), packet.getPosition().getZ(), rotation.getX(),
                                 rotation.getY(), rotation.getZ());
-                        this.queueHistoryMove(player, entity, packet.isOnGround(), false, ordinaryMove);
+                        this.queueHistoryMove(player, entity, packet.isOnGround(), false, ordinaryMove, packet.isTeleported());
                     }
                 });
     }
@@ -182,7 +183,7 @@ public class ServerEntityPackets {
         final EntityCache entity = player.compensatedWorld.getTrackedEntity(packet.getRuntimeEntityId());
         if (entity != null) {
             player.queueAcknowledgment(new VehicleMotionAck(entity, new Vec3(packet.getMotion())));
-            if (keepsHistory(entity)) {
+            if (keepsMoves(entity)) {
                 player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), false, entity));
             }
         }
@@ -203,12 +204,21 @@ public class ServerEntityPackets {
                         false)); // onGround
     }
 
-    // The client keeps a movement history for every entity. We only need it for the ones that can be ridden.
+    // The client gives every actor that is not a player a movement history (VanillaEntityInitializerClient::initDefault 0x100944154). Players get a 3-step interpolation.
+    // Three gates turn it on, and Boar can't see any of them, so it takes their defaults, all on: the mc-enable-predicted-movement-component toggle
+    // (flighting::ConfigurationToggles::_registerToggles 0x104052f48), the enable_movement_prediction feature (_registerFeatures 0x105e847e8),
+    // without which the component is not ticked (0x104bcfdd4) and moves lerp, and the component's byte at +0, which the constructor clears (0x1047ff6ac):
+    // SpatialActorNetworkData::handleServerData 0x1052a27d8 adds a move to the history only while it is 0, or while the actor's byte at +0x334 is set (0x1030d5da8).
+    private static boolean keepsMoves(final EntityCache entity) {
+        return entity.getType() == null || !entity.getType().is(EntityTypes.PLAYER);
+    }
+
+    // The actors that can be ridden also keep a FollowerHistory.
     private static boolean keepsHistory(final EntityCache entity) {
         return entity.getVehicleType() != VehicleType.OTHER;
     }
 
-    // Read only for history moves (queueHistoryMove, and the fields a delta move leaves out), so only actors that keep a history set them.
+    // The latest values the server sent, for queueHistoryMove and the fields a delta move leaves out.
     private void setWire(final EntityCache entity, final float x, final float y, final float z, final float pitch, final float yaw, final float headYaw) {
         entity.setWireX(x);
         entity.setWireY(y);
@@ -219,9 +229,9 @@ public class ServerEntityPackets {
     }
 
     private void queueHistoryMove(final BoarPlayer player, final EntityCache entity, final boolean onGround, final boolean addedActor,
-                                  final boolean ordinaryActorMove) {
+                                  final boolean ordinaryActorMove, final boolean teleport) {
         player.queueAcknowledgment(new FollowerMoveAck(entity, System.nanoTime(), entity.getWireX(), entity.getWireY(), entity.getWireZ(),
-                entity.getWirePitch(), entity.getWireYaw(), entity.getWireHeadYaw(), onGround, addedActor, ordinaryActorMove, false));
+                entity.getWirePitch(), entity.getWireYaw(), entity.getWireHeadYaw(), onGround, addedActor, ordinaryActorMove, teleport, false));
     }
 
     // The platform adapter gives Boar each entity's definition (type, size). Without one, Boar does not track the entity at all:
@@ -543,16 +553,28 @@ public class ServerEntityPackets {
         }
     }
 
-    // A server move of a vehicle the server drives. It feeds FollowerHistory (the best guess) and FollowerEnvelope (the set limit).
-    // The history stamp is estimatedHandleNs, our guess of when the client handled the packet: max(list sent, last input),
-    // moved later toward the reply in replies-alone mode (see LatencyUtil).
-    // acknowledgmentReplyNs (when the latency reply reached us) only goes to FollowerEnvelope, as the upper bound of the stamp.
+    // A server move of an actor that is not a player. Its PredictedMovementComponent takes the move, with the input the client's answer came after.
     public static void applyFollowerMove(final BoarPlayer player, final FollowerMoveAck ack) {
         final EntityCache cache = player.compensatedWorld.getEntity(ack.entity().getRuntimeId());
         if (cache == null || ack.boat() != null && ack.boat() != cache) {
             return;
         }
+        if (cache == ack.entity()) {
+            if (cache.getPredictedMovement() == null) {
+                cache.setPredictedMovement(new PredictedMovementComponent(ack.sentNs(), ack.x(), ack.y(), ack.z(), ack.yaw()));
+            }
+            cache.getPredictedMovement().addMove(ack.sentNs(), player.tick, ack.x(), ack.y(), ack.z(), ack.yaw(),
+                    ack.onGround(), ack.teleport());
+        }
+        if (keepsHistory(cache)) {
+            applyVehicleMove(player, cache, ack);
+        }
+    }
 
+    // A vehicle the server drives also feeds FollowerHistory (the best guess) and its FollowerEnvelope (the set limit of the vehicle checks).
+    // The history stamp is estimatedHandleNs, our guess of when the client handled the packet: max(list sent, last input),
+    // moved later toward the reply in replies-alone mode (see LatencyUtil). acknowledgmentReplyNs only goes to FollowerEnvelope, as the upper bound of the stamp.
+    private static void applyVehicleMove(final BoarPlayer player, final EntityCache cache, final FollowerMoveAck ack) {
         final VehicleData vehicle = player.getVehicleData();
         if (ordinaryMoveOfPlayerBoat(player, vehicle, cache, ack.ordinaryActorMove(), ack.boat(), ack.afterRideClearedInList())) {
             return;
@@ -582,6 +604,9 @@ public class ServerEntityPackets {
     public static void applyFollowerMotion(final BoarPlayer player, final FollowerMotionAck ack) {
         final EntityCache cache = player.compensatedWorld.getEntity(ack.entity().getRuntimeId());
         // ack.entity() is never null (ServerEntityPackets only builds this ack for a non-null entity), so this also rejects a null cache.
+        if (cache == ack.entity() && cache.getPredictedMovement() != null) {
+            cache.getPredictedMovement().addMotion(ack.sentNs(), player.tick, ack.onGround());
+        }
         if (cache != ack.entity() || cache.getFollowerHistory() == null || cache.getFollowerHistory().isLocallyPredicted()) {
             return;
         }

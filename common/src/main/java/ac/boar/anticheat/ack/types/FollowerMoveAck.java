@@ -6,7 +6,7 @@ import ac.boar.anticheat.packets.server.ServerEntityPackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
 
-// A vehicle position for the follower history, in wire coordinates, with the time it was sent.
+// An actor position for its movement history, in wire coordinates, with the time it was sent.
 public record FollowerMoveAck(
         EntityCache entity,
         long sentNs,
@@ -19,11 +19,12 @@ public record FollowerMoveAck(
         boolean onGround,
         boolean addedActor,
         boolean ordinaryActorMove,
+        boolean teleport,
         boolean afterRideClearedInList
 ) implements Acknowledgment {
     public FollowerMoveAck withRideClearedInList() {
         return new FollowerMoveAck(this.entity, this.sentNs, this.x, this.y, this.z, this.pitch, this.yaw, this.headYaw, this.onGround, this.addedActor,
-                this.ordinaryActorMove, true);
+                this.ordinaryActorMove, this.teleport, true);
     }
 
     // The entity when it is a boat, else null. The vehicle type comes from the entity's fixed definition.

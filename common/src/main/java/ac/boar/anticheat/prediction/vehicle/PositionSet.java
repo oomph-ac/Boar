@@ -4,13 +4,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-// The places where the client could be showing a vehicle the server moves. We don't know the client's packet times or clock, so it is a set, not a point.
-// FollowerEnvelope builds these sets (its header has the client sources). Users: the boat takeover (UncertainRunner.boatTakeoverShift and
-// boatTakeoverCenterShift, via FollowerHistory.envelopeControlSet), BoatTopRetry, and the horse mount (HorseTicker.mountNear).
+// The places where the client could be showing an actor the server moves. We don't know the client's packet times or clock, so it is a set, not a point.
 //
 // Model: a center plus "pieces" (short line segments). A point is center + t1*piece1 + t2*piece2 + ..., each t between -1 and 1.
 // (Math name: a zonotope. It is cheap to combine, and the inside test is exact.)
-// - Target: on the vehicle's path between our earliest and latest guess of the client's lookup time. That path is a few pieces (path).
+// - Target: on the actor's path between our earliest and latest guess of the client's lookup time. That path is a few pieces (path).
 // - Shown position: each step moves w = 1/remaining of the way to the target: shown = (1 - w) * shown + w * target (mixInPlace).
 public final class PositionSet {
     // Most pieces we keep. The smallest extra pieces are folded into one box.
@@ -112,6 +110,85 @@ public final class PositionSet {
         return set;
     }
 
+    // Boxes along the longest piece that hold the whole shape, each at most maxSize long, or maxCount boxes when the shape is longer. Each box is the box
+    // around the part of the shape in its slice. Each box is {minX, minY, minZ, maxX, maxY, maxZ}.
+    public List<float[]> cover(final float maxSize, final int maxCount) {
+        float ux = 0, uy = 0, uz = 0;
+        float longest = 0;
+        for (final float[] piece : this.pieces) {
+            final float length = (float) Math.sqrt(lengthSquared(piece));
+            if (length > longest) {
+                longest = length;
+                ux = piece[0] / length;
+                uy = piece[1] / length;
+                uz = piece[2] / length;
+            }
+        }
+        final int n = this.pieces.size();
+        final float[] along = new float[n];
+        float total = 0;
+        for (int i = 0; i < n; i++) {
+            final float[] piece = this.pieces.get(i);
+            along[i] = piece[0] * ux + piece[1] * uy + piece[2] * uz;
+            total += Math.abs(along[i]);
+        }
+        // Float rounding in the sums below.
+        final float slack = slack(this.cx, this.cy, this.cz) + 1.0E-5F * (total + this.length());
+        final float[] center = {this.cx, this.cy, this.cz};
+        final float[] axis = new float[n];
+        final int count = Math.max(1, Math.min(maxCount, (int) Math.ceil(2 * total / maxSize)));
+        final List<float[]> boxes = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            final float from = -total + 2 * total * i / count, to = i == count - 1 ? total : -total + 2 * total * (i + 1) / count;
+            final float[] box = new float[6];
+            for (int a = 0; a < 3; a++) {
+                for (int k = 0; k < n; k++) {
+                    axis[k] = this.pieces.get(k)[a];
+                }
+                box[a + 3] = center[a] + sliceReach(axis, along, from, to) + slack;
+                for (int k = 0; k < n; k++) {
+                    axis[k] = -axis[k];
+                }
+                box[a] = center[a] - sliceReach(axis, along, from, to) - slack;
+            }
+            boxes.add(box);
+        }
+        return boxes;
+    }
+
+    // The most of sum(t_k * axis_k) over t_k in [-1, 1] with sum(t_k * along_k) in [from, to]. Every m gives an upper limit,
+    // sum|axis_k - m * along_k| + max(m * to, m * from), and the least of them is at m = 0 or at some axis_k / along_k.
+    // Very steep ones are left out: they lose float precision.
+    private static float sliceReach(final float[] axis, final float[] along, final float from, final float to) {
+        double best = bound(axis, along, from, to, 0);
+        for (int k = 0; k < axis.length; k++) {
+            if (along[k] != 0) {
+                final double m = (double) axis[k] / along[k];
+                if (Math.abs(m) <= 1.0E3) {
+                    best = Math.min(best, bound(axis, along, from, to, m));
+                }
+            }
+        }
+        return (float) best;
+    }
+
+    private static double bound(final float[] axis, final float[] along, final float from, final float to, final double m) {
+        double sum = Math.max(m * to, m * from);
+        for (int k = 0; k < axis.length; k++) {
+            sum += Math.abs(axis[k] - m * along[k]);
+        }
+        return sum;
+    }
+
+    // True when both are the same single point.
+    public boolean samePoint(final PositionSet other) {
+        return this.pieces.isEmpty() && other.pieces.isEmpty() && this.cx == other.cx && this.cy == other.cy && this.cz == other.cz;
+    }
+
+    private static float lengthSquared(final float[] piece) {
+        return piece[0] * piece[0] + piece[1] * piece[1] + piece[2] * piece[2];
+    }
+
     public float centerX() {
         return this.cx;
     }
@@ -181,6 +258,15 @@ public final class PositionSet {
 
     public float maxY() {
         return this.cy + this.reach(1);
+    }
+
+    // The farthest the shape goes along this direction: the largest dot product of one of its points with (dx, dy, dz).
+    public float support(final float dx, final float dy, final float dz) {
+        float sum = this.cx * dx + this.cy * dy + this.cz * dz;
+        for (final float[] piece : this.pieces) {
+            sum += Math.abs(piece[0] * dx + piece[1] * dy + piece[2] * dz);
+        }
+        return sum;
     }
 
     // Twice the sum of the piece lengths: the longest line through the shape is at most this. For a straight path it is the path length.

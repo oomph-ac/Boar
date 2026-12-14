@@ -31,8 +31,8 @@ public final class LatencyUtil {
     // They do NOT decide ack confirmation or release order.
     // Users: the FollowerMove/Motion handlers stamp FollowerHistory with them (the best-guess vehicle pose for rider seats and boat control).
     // The early guess only feeds FollowerHistory's timing copies (stationary death-exit check).
-    // FollowerEnvelope uses the send time and the reply time as bounds. The one exception: a new FollowerHistory starts its envelope
-    // at estimatedHandleNs (applyFollowerMove in ServerEntityPackets).
+    // FollowerHistory's envelope uses the send time and the reply time as bounds.
+    // The one exception: a new FollowerHistory starts its envelope at estimatedHandleNs.
     //
     // Model (we only see our own times: sends, input arrivals, reply arrivals; never the client's clock):
     // - Base stamp: max(list sent, last input).
@@ -62,6 +62,8 @@ public final class LatencyUtil {
     // on the same ordered stream. So that packet was handled in an earlier frame, and the client's "now" in tick k is at or after its send time.
     private long latestAnsweredSendNs = Long.MIN_VALUE;
     private long answeredAtLastInputNs = Long.MIN_VALUE;
+    // When we sent the oldest latency packet without a reply when the last input came, or Long.MIN_VALUE when none.
+    private long unansweredAtLastInputNs = Long.MIN_VALUE;
 
     // Used only by follower history: our guess of when the client handled this list. Dispatch order still follows the releasing reply.
     public long estimatedHandleNs() {
@@ -88,8 +90,14 @@ public final class LatencyUtil {
         return this.answeredAtLastInputNs;
     }
 
+    // How long the oldest latency packet the client had not answered when the last input came had waited by then, or 0 when none waited.
+    public long answerWaitNs() {
+        return this.unansweredAtLastInputNs == Long.MIN_VALUE ? 0 : this.player.inputArrivalNs - this.unansweredAtLastInputNs;
+    }
+
     public void observeInputArrival(final long ns) {
         this.answeredAtLastInputNs = this.latestAnsweredSendNs;
+        this.unansweredAtLastInputNs = this.pending.isEmpty() ? Long.MIN_VALUE : this.pending.values().iterator().next().ns;
         this.resolveReplies(ns);
         while (!this.lookAheadReplies.isEmpty()) {
             this.lookAheadReplies.pollFirst();
