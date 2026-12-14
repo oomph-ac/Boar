@@ -5,8 +5,10 @@ import ac.boar.anticheat.check.api.BaseCheck;
 import ac.boar.anticheat.check.api.impl.PacketCheck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.vehicle.PositionSet;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.Pair;
+import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.ReachUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.api.anticheat.annotations.CheckInfo;
@@ -29,8 +31,12 @@ public final class Reach extends BaseCheck implements PacketCheck {
 
     private static final int CORRECTION_MITIGATION_ONLY_TICKS = 20;
     private static final int MAX_PENDING_ATTACKS = 2;
+    // Attacks of one input that are checked against the shown set: the two held, and two pushed out. The rest have only the target's own boxes, so a
+    // flood of attacks costs no more than four.
+    private static final int MAX_SHOWN_ATTACKS = MAX_PENDING_ATTACKS + 2;
 
     private final List<PendingAttack> pending = new ArrayList<>();
+    private int attacksThisInput;
     private float buffer = 0f;
 
     public Reach(BoarPlayer player) {
@@ -95,11 +101,13 @@ public final class Reach extends BaseCheck implements PacketCheck {
                 entity,
                 new Pair<>(player.stateVector.prevPosition, player.stateVector.position),
                 new Pair<>(entity.getCurrent().getPrevPos(), entity.getCurrent().getPos()),
+                this.attacksThisInput++ < MAX_SHOWN_ATTACKS ? entity.shownSet() : null,
                 player.stateVector.position.squaredDistanceTo(player.claim.position()) > 0.000001 || player.stateVector.prevPosition.squaredDistanceTo(player.prevClaim.position()) > 0.000001
         ));
     }
 
     public void invalidatePending() {
+        this.attacksThisInput = 0;
         if (this.pending.isEmpty()) {
             return;
         }
@@ -111,6 +119,7 @@ public final class Reach extends BaseCheck implements PacketCheck {
     }
 
     public void validatePending() {
+        this.attacksThisInput = 0;
         if (this.pending.isEmpty()) {
             return;
         }
@@ -138,7 +147,9 @@ public final class Reach extends BaseCheck implements PacketCheck {
 
     // Fails the attack when it is out of reach, unless Boar's own position may be off.
     private ReachUtil.Result check(PendingAttack attack, float tolerance) {
-        final ReachUtil.Result result = ReachUtil.calculateReach(player, attack.attackerPositions, attack.entity, attack.entityPositionsAtAttack, tolerance);
+        final List<Box> shownBoxes = attack.shownSet == null ? null : attack.entity.shownBoxes(attack.shownSet);
+        final ReachUtil.Result result = ReachUtil.calculateReach(player, attack.attackerPositions, attack.entity, attack.entityPositionsAtAttack, shownBoxes,
+                tolerance);
         final float reach = result.distance();
         final boolean mitigateOnly = attack.hasPosDrift || player.getTeleportUtil().isTeleporting() || player.getTeleportUtil().correctedWithin(CORRECTION_MITIGATION_ONLY_TICKS);
         if (reach > tolerance && !mitigateOnly && reach != Float.MAX_VALUE) {
@@ -168,6 +179,8 @@ public final class Reach extends BaseCheck implements PacketCheck {
             EntityCache entity,
             Pair<Vec3, Vec3> attackerPositions,
             Pair<Vec3, Vec3> entityPositionsAtAttack,
+            // Where the client can have the target from its server moves, as of Boar's last tick before the attack. Null: only the target's own boxes count.
+            PositionSet shownSet,
             boolean hasPosDrift
     ) {}
 }

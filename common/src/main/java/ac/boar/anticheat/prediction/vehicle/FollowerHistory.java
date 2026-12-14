@@ -137,7 +137,7 @@ public final class FollowerHistory {
     public FollowerHistory(final long nowNs, final float x, final float y, final float z, final float pitch, final float yaw, final ArrivalClock arrivalClock) {
         this.arrivalClock = arrivalClock;
         this.timingCopies = new ArrayList<>();
-        this.envelope = new FollowerEnvelope(nowNs, x, y, z, yaw);
+        this.envelope = new FollowerEnvelope(nowNs, x, y, z, yaw, false);
         this.lastMoveNs = nowNs;
         this.x = this.renderX = x;
         this.y = this.renderY = y;
@@ -214,7 +214,7 @@ public final class FollowerHistory {
             timingCopy.addMoveEntry(timingCopy.stamp(handleNs, earlyHandleNs, group), x, y, z, pitch, yaw, onGround, addedActor, true);
         }
         this.addMoveEntry(handleNs, x, y, z, pitch, yaw, onGround, addedActor, true);
-        this.envelope.addMove(sentNs, replyNs, x, y, z, yaw, onGround);
+        this.envelope.addMove(sentNs, sentNs, replyNs, x, y, z, yaw, onGround);
     }
 
     private void addMoveEntry(final long handleNs, final float x, final float y, final float z, final float pitch, final float yaw,
@@ -243,7 +243,7 @@ public final class FollowerHistory {
             timingCopy.addMotionEntry(timingCopy.stamp(handleNs, earlyHandleNs, group), onGround);
         }
         this.addMotionEntry(handleNs, onGround);
-        this.envelope.addMotion(sentNs, replyNs, onGround);
+        this.envelope.addMotion(sentNs, sentNs, replyNs, onGround);
     }
 
     private void addMotionEntry(final long handleNs, final boolean onGround) {

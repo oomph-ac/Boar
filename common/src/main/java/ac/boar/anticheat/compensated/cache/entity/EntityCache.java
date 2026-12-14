@@ -1,6 +1,7 @@
 package ac.boar.anticheat.compensated.cache.entity;
 
 import ac.boar.anticheat.entity.component.DepenetrationComponent;
+import ac.boar.anticheat.entity.component.PredictedMovementComponent;
 import ac.boar.anticheat.compensated.cache.entity.state.CachedEntityState;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -9,6 +10,7 @@ import ac.boar.anticheat.player.data.HorseImmobility;
 import ac.boar.anticheat.player.data.HorseJumpEffect;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
+import ac.boar.anticheat.prediction.vehicle.PositionSet;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.util.reach.PositionInterpolator;
@@ -60,11 +62,12 @@ public final class EntityCache {
 
     private EntityDataMap metadata = new EntityDataMap();
     private BoatBuoyancy boatBuoyancy;
-    // The latest position and angles the server sent, in wire coordinates. A delta move only changes some of them.
-    // Only set for actors that keep a history (ServerEntityPackets.keepsHistory).
+    // The latest position and angles the server sent, in wire coordinates. A delta move only changes some of them. Not set for players.
     private float wireX, wireY, wireZ, wirePitch, wireYaw, wireHeadYaw;
     // What the client shows for a vehicle the server moves. Only set for entities that can be ridden.
     private FollowerHistory followerHistory;
+    // Where the client can show an actor that is not a player, from its server moves.
+    private PredictedMovementComponent predictedMovement;
     private long followerFallbackLogTick = Long.MIN_VALUE;
     private float actorPitch, actorYaw, actorHeadYaw;
     private boolean actorOnGround;
@@ -84,6 +87,10 @@ public final class EntityCache {
     private final List<Passenger> passengers = new ArrayList<>();
     // Attribute values by name, like minecraft:movement. Only what the server sent.
     private final Map<String, Float> attributes = new HashMap<>();
+
+    // The cover of a shown set: boxes along its longest direction, each at most this long along it, and at most this many.
+    private static final float SHOWN_BOX_SIZE = 0.125F;
+    private static final int SHOWN_BOX_COUNT = 16;
 
     public record ControlledBoatStep(long inputTick, Vec3 position, Box box, float pitch, float yaw) {}
 
@@ -215,6 +222,26 @@ public final class EntityCache {
 
     private static boolean samePosition(final Vec3 first, final Vec3 second) {
         return first.x == second.x && first.y == second.y && first.z == second.z;
+    }
+
+    // Where the client can have this actor after Boar's last tick, from its server moves, or null for a player, while Boar does not trust the set,
+    // or while the client controls this vehicle. The client's pick tests the box its last tick gave the actor, not where it draws it between ticks.
+    public PositionSet shownSet() {
+        final PredictedMovementComponent movement = this.predictedMovement;
+        if (movement == null || movement.untrustedReason(this.player.tick) != null || this.followerHistory != null && this.followerHistory.isLocallyPredicted()) {
+            return null;
+        }
+        return movement.envelope().shownSet().copy();
+    }
+
+    // The boxes of the actor at every place in this set, as boxes along it.
+    public List<Box> shownBoxes(final PositionSet set) {
+        final List<Box> boxes = new ArrayList<>();
+        final float half = this.dimensions.width() / 2.0F;
+        for (final float[] box : set.cover(SHOWN_BOX_SIZE, SHOWN_BOX_COUNT)) {
+            boxes.add(new Box(box[0] - half, box[1] - this.yOffset, box[2] - half, box[3] + half, box[4] - this.yOffset + this.dimensions.height(), box[5] + half));
+        }
+        return boxes;
     }
 
     public FollowerHistory.ActorPose actorPose(final Vec3 position) {

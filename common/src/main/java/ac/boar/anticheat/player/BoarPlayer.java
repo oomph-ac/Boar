@@ -3,6 +3,7 @@ package ac.boar.anticheat.player;
 import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
+import ac.boar.anticheat.entity.component.PredictedMovementComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.Acknowledgment;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
@@ -110,6 +111,8 @@ public final class BoarPlayer extends PlayerData {
     public long inputArrivalNs;
     public final FollowerHistory.ArrivalClock followerArrivalClock = new FollowerHistory.ArrivalClock();
     private static final float FOLLOWER_TICK_DISTANCE_SQUARED = 8.0F * 8.0F;
+    private static final float PREDICTED_MOVEMENT_TICK_DISTANCE_SQUARED = 16.0F * 16.0F;
+    private final PredictedMovementComponent.InputClock inputClock = new PredictedMovementComponent.InputClock();
     // From our SEAT_OFFSET metadata: where we sit relative to the vehicle we ride.
     public Vector3f seatOffset = Vector3f.ZERO;
 
@@ -516,13 +519,24 @@ public final class BoarPlayer extends PlayerData {
 
     // AuthInput handles a trusted dismount first, then this runs. Normal entity interpolation (smooth movement) still runs earlier.
     public void tickFollowerHistories() {
+        final boolean clockSlipped = this.inputClock.slipped(this.inputArrivalNs, this.tick);
         try {
             for (final EntityCache cache : this.compensatedWorld.getEntities().values()) {
+                final FollowerHistory history = cache.getFollowerHistory();
+                final boolean riding = this.getVehicleData() != null && this.getVehicleData().vehicleRuntimeId == cache.getRuntimeId();
+                // A far actor's moves are not ticked. They resync when it comes close.
+                final PredictedMovementComponent predictedMovement = cache.getPredictedMovement();
+                if (predictedMovement != null && predictedMovement.latestMoveDistanceSquared(this.stateVector.position.x, this.stateVector.position.y,
+                        this.stateVector.position.z) <= PREDICTED_MOVEMENT_TICK_DISTANCE_SQUARED) {
+                    predictedMovement.tick(this.getLatencyUtil().answerWaitNs(), this.tick, clockSlipped);
+                }
+                // The client shows its own moves of a vehicle it rides or steers, not the server's.
+                if (predictedMovement != null && (riding || cache.isLocallySimulatedBoat())) {
+                    predictedMovement.distrust();
+                }
                 // Tick all boats, nearby other vehicles, and the vehicle we ride.
                 // A vehicle we used to control also needs its control-end entry after a far dismount.
                 // Other far histories resync when they come close.
-                final FollowerHistory history = cache.getFollowerHistory();
-                final boolean riding = this.getVehicleData() != null && this.getVehicleData().vehicleRuntimeId == cache.getRuntimeId();
                 // Whether we control this boat is decided after AuthInput's trusted dismount.
                 if (cache.isLocallySimulatedBoat() && cache.getCurrent() != null) {
                     if (this.getVehicleData().useDriverSwitchTick(this.tick)) {
