@@ -5,6 +5,7 @@ import ac.boar.anticheat.prediction.vehicle.FollowerEnvelope;
 import ac.boar.anticheat.prediction.vehicle.PositionSet;
 
 import java.util.ArrayDeque;
+import java.util.Iterator;
 import java.util.List;
 
 // The server moves of a remote actor that is not a player, and the places the client can show the actor at (PredictedMovementComponent::tickNextPosition
@@ -31,11 +32,16 @@ public final class PredictedMovementComponent {
     // How long a move still bounds where a client can show the actor, by the input its answer came after. Downlink jitter changes the client's own time
     // between moves, and with it the delay, so it can still blend from moves older than HISTORY_TICKS.
     private static final int RECENT_TICKS = 2 * HISTORY_TICKS;
-    // Most recent moves kept. Past it the oldest go, and the moves give no miss report for RECENT_TICKS inputs.
-    private static final int MAX_RECENT = 4 * RECENT_TICKS;
     // Ticks the set is not trusted after a tick Boar skipped, a clock slip or a late guard's end: the old shown set still weighs (2/3)^n in the blend,
     // and 10 ticks leave less than 2 percent of it.
     private static final int SETTLE_TICKS = 10;
+    // Most recent moves kept. Past it the oldest go, and the moves give no miss report for RECENT_TICKS inputs.
+    private static final int MAX_RECENT = 4 * RECENT_TICKS;
+    // How many inputs before this one the move a client walking one entry a tick still blends from can have been answered, with that move still kept:
+    // RECENT_TICKS less a margin of a few inputs.
+    private static final int WALK_SLACK_TICKS = RECENT_TICKS - 4;
+    // Groups of entries kept for a client walking one entry a tick. Past it the two oldest become one, with the older answer, and moves only if both were.
+    private static final int MAX_UNWALKED = 2 * RECENT_TICKS;
     // An input this much later than the earliest any input came for its tick slips the clock: the client skipped ticks or held its inputs.
     private static final long CLOCK_SLIP_NS = 150_000_000L;
     // A move longer than JUMP_MIN counts as a teleport, with or without the flag: the client glides across it all the same
@@ -60,6 +66,15 @@ public final class PredictedMovementComponent {
     private long batchTick = Long.MIN_VALUE, batchFirstSentNs;
     private float batchFromX, batchFromY, batchFromZ;
     private long lastTick = Long.MIN_VALUE;
+    // A client under 20 fps, or any client after a burst of entries, handles entries after its frame's ticks and walks on one a tick, so while entries come
+    // faster than that it falls behind, past every move kept. The entries it has not reached, by the input their answer came after, oldest first, in groups
+    // of {input, count, 1 if all are moves, else 0}; how many entries it has not reached, and how many it must still walk to reach the newest move; the
+    // last input it walked in or caught up at, the answer input of the last move it reached, and the input of its last step up to the newest move.
+    private final ArrayDeque<long[]> unwalked = new ArrayDeque<>();
+    private int unwalkedEntries, toLastMove;
+    private long walkedTick = Long.MIN_VALUE, walkedMoveTick = Long.MIN_VALUE, movedTick = Long.MIN_VALUE;
+    // Its steps in the last SETTLE_TICKS inputs and its last step before them: {input it walked in, input the move it then held was answered after}.
+    private final ArrayDeque<long[]> reached = new ArrayDeque<>();
     // The moves answered within RECENT_TICKS inputs of the newest move, oldest first, and at most MAX_RECENT. Ticks also drop those answered more than
     // RECENT_TICKS inputs ago, all but the last.
     private final ArrayDeque<Recent> recent = new ArrayDeque<>();
@@ -144,6 +159,7 @@ public final class PredictedMovementComponent {
             this.late.set(x, y, z, this.batchFromX, this.batchFromY, this.batchFromZ, GUARD_TICKS);
         }
         this.envelope.addMove(sentNs, answerTick * TICK_NS - JITTER_CAP_NS, (answerTick + 1) * TICK_NS + JITTER_CAP_NS, x, y, z, yaw, onGround);
+        this.addEntry(answerTick, true);
         final float dx = x - this.latestX, dy = y - this.latestY, dz = z - this.latestZ;
         final float jump = onGround ? JUMP_MIN : Math.max(JUMP_MIN, JUMP_PER_TICK * ((sentNs - this.latestSentNs) / TICK_NS));
         if (teleport || dx * dx + dy * dy + dz * dz > jump * jump) {
@@ -157,17 +173,85 @@ public final class PredictedMovementComponent {
         this.moves++;
         this.recent.addLast(new Recent(answerTick, x, y, z, onGround || !this.anyMove));
         this.anyMove = true;
-        while (this.recent.size() > 1 && this.recent.peekFirst().tick < answerTick - RECENT_TICKS) {
-            this.recent.removeFirst();
-        }
+        this.pruneRecent(answerTick);
         if (this.recent.size() > MAX_RECENT) {
             this.recent.removeFirst();
             this.recentCutTick = answerTick;
         }
     }
 
+    // Drops the moves answered more than RECENT_TICKS inputs before this one; recent keeps its last.
+    private void pruneRecent(final long tick) {
+        while (this.recent.size() > 1 && this.recent.peekFirst().tick < tick - RECENT_TICKS) {
+            this.recent.removeFirst();
+        }
+    }
+
     public void addMotion(final long sentNs, final long answerTick, final boolean onGround) {
         this.envelope.addMotion(sentNs, answerTick * TICK_NS - JITTER_CAP_NS, (answerTick + 1) * TICK_NS + JITTER_CAP_NS, onGround);
+        this.addEntry(answerTick, false);
+    }
+
+    private void addEntry(final long answerTick, final boolean move) {
+        if (this.walkedTick == Long.MIN_VALUE) {
+            this.walkedTick = answerTick;
+            this.walkedMoveTick = answerTick;
+        }
+        this.walk(answerTick);
+        final long kind = move ? 1 : 0;
+        this.unwalkedEntries++;
+        if (move) {
+            this.toLastMove = this.unwalkedEntries;
+        }
+        final long[] last = this.unwalked.peekLast();
+        if (last != null && last[0] == answerTick && last[2] == kind) {
+            last[1]++;
+            return;
+        }
+        if (this.unwalked.size() == MAX_UNWALKED) {
+            final long[] first = this.unwalked.removeFirst(), second = this.unwalked.peekFirst();
+            second[0] = first[0];
+            second[1] += first[1];
+            second[2] &= first[2];
+        }
+        this.unwalked.addLast(new long[]{answerTick, 1, kind});
+    }
+
+    // Moves a client walking one entry a tick on to this input: one entry an input, each no sooner than the input after the one its answer came after.
+    private void walk(final long tick) {
+        while (!this.unwalked.isEmpty()) {
+            final long[] next = this.unwalked.peekFirst();
+            final long at = Math.max(this.walkedTick + 1, next[0] + 1);
+            if (at > tick) {
+                return;
+            }
+            this.walkedTick = at;
+            if (next[2] == 1) {
+                this.walkedMoveTick = next[0];
+            }
+            this.unwalkedEntries--;
+            if (this.toLastMove > 0) {
+                this.toLastMove--;
+                this.movedTick = at;
+            }
+            this.reached.addLast(new long[]{at, this.walkedMoveTick});
+            this.pruneReached(at);
+            if (--next[1] == 0) {
+                this.unwalked.removeFirst();
+            }
+        }
+        this.walkedTick = Math.max(this.walkedTick, tick);
+    }
+
+    private void pruneReached(final long tick) {
+        while (this.reached.size() > 1) {
+            final Iterator<long[]> steps = this.reached.iterator();
+            steps.next();
+            if (steps.next()[0] > tick - SETTLE_TICKS) {
+                return;
+            }
+            this.reached.removeFirst();
+        }
     }
 
     // The set is not trusted for HISTORY_TICKS from now.
@@ -212,9 +296,7 @@ public final class PredictedMovementComponent {
         if (this.late.ticks > 0) {
             this.late.ticks--;
         }
-        while (this.recent.size() > 1 && this.recent.peekFirst().tick < tick - RECENT_TICKS) {
-            this.recent.removeFirst();
-        }
+        this.pruneRecent(tick);
         this.envelope.tick(nowNs, nowNs);
         // The set stopped reaching back past where the actor was when the late answers ended, and for a few ticks after that it still reaches back
         // further than the client's.
@@ -232,9 +314,20 @@ public final class PredictedMovementComponent {
     // The moves a client can blend the actor between, past the envelope's timings: the moves the envelope can still pick and the moves answered within
     // RECENT_TICKS inputs. Null while any of them is off the ground: the client can then pick two of them with a step below 0 and show the actor behind
     // both (tickNextPosition 0x1047fff08). On the ground every target it picks is one of them. Null too for RECENT_TICKS inputs after the cap dropped
-    // a move. tick: the player's input.
+    // a move, and while a client that walks one entry a tick can still blend from a move answered more than WALK_SLACK_TICKS inputs ago.
+    // tick: the player's input.
     public List<float[]> groundMoves(final long tick) {
-        final List<float[]> moves = this.envelope.groundEntries();
+        if (this.walkedTick != Long.MIN_VALUE) {
+            this.walk(tick);
+            this.pruneReached(tick);
+        }
+        // Past its last move a client walking one entry a tick shows the newest move, which recent keeps. Each motion it still reaches takes it only a third
+        // of the way there, so up to SETTLE_TICKS of them still count as steps.
+        final long lastStepTick = this.reached.isEmpty() ? Long.MIN_VALUE : Math.min(this.reached.peekLast()[0], this.movedTick + SETTLE_TICKS);
+        final boolean walking = this.toLastMove > 0 || lastStepTick > tick - SETTLE_TICKS;
+        final long blendMoveTick = this.reached.isEmpty() ? this.walkedMoveTick : this.reached.peekFirst()[1];
+        final boolean behind = walking && tick - blendMoveTick > WALK_SLACK_TICKS;
+        final List<float[]> moves = behind ? null : this.envelope.groundEntries();
         if (moves == null || this.recentCutTick != Long.MIN_VALUE && tick - this.recentCutTick <= RECENT_TICKS) {
             return null;
         }
