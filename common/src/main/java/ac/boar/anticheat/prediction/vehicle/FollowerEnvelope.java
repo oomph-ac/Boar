@@ -8,10 +8,11 @@ import java.util.List;
 /**
  * Every place (and yaw) the client can be showing an actor the server moves, as a set. Checks use this set as their limit.
  * <p>
- * Why a set: the client shows the actor a little in the past, on a clock we never see. So we run the client's interpolation
- * for every timing our send and arrival times allow. The set can be bigger than what the client shows. It holds every place the client shows while the
- * client's stamps and clock are inside the two windows below and its time between moves is ours, but for the picks not covered below. Downlink
- * jitter changes the client's time between moves.
+ * Why a set: the client shows the actor a little in the past, on a clock we never see. So we run the client's interpolation for every timing our send
+ * and arrival times allow.
+ * The set can be bigger than what the client shows. It holds every place the client shows while the client's stamps and clock are inside the two
+ * windows below and its time between moves is ours, but for the picks not covered below.
+ * Downlink jitter changes the client's time between moves.
  * <p>
  * Client model (PredictedMovementComponent::tickNextPosition 0x1047ff9f0, HistoryCache::addHistory 0x1047fef70):
  * - Each server move is an entry, stamped with the client's clock when the packet arrived (LegacyClientNetworkHandler::handle 0x1030d5cc0).
@@ -33,7 +34,8 @@ import java.util.List;
  * Not covered: the clocks drifting apart over a few seconds, a client that handles packets out of order, and two of the client's picks off the
  * ground after a pick reached its upper entry: the pair again, with the lookup between the two stamps, and the two entries it holds, with the lookup
  * not past the first stamp. Both targets lie behind the reached entry, which the set takes as that client's target, so the client can show the actor
- * outside the set.
+ * outside the set. Also a client under 20 fps, or with a frame stall near its delay: it handles entries after its next frame's ticks, stamped when they
+ * came, so it can walk through them and fall behind without limit while entries come faster than one a tick.
  */
 public final class FollowerEnvelope {
     public static final long MAX_DELAY_MS = 800;
@@ -125,6 +127,11 @@ public final class FollowerEnvelope {
     // Most periods kept. Without ticks (the actor is far) none finishes its blend, so past this the oldest two are joined into one that covers both.
     private static final int MAX_PERIODS = 8;
 
+    // Ticks a client with no steps left can stay anywhere in the shown set before it is at the target. 3 from measurement: fewer lose honest clients in
+    // bursts with jitter, more widen the set.
+    private static final int REST_TICKS = 3;
+    // Ticks of the timings' history kept: a walk past the last entry, one entry a tick, that is longer than this has passed more entries than we keep.
+    private static final int PAST_TICKS = FollowerHistory.MAX_ENTRIES;
     private final List<Period> periods = new ArrayList<>();
     private long ticks;
 
@@ -132,6 +139,8 @@ public final class FollowerEnvelope {
     private YawRange targetYaw, shownYaw;
     // Bit r is set when the client may have r interpolation steps left (0 to 3).
     private int remainingMask = 1;
+    // Ticks in a row that some client may have had no steps left.
+    private int restTicks;
     // While a timing walks past the last entry, a client further on may hold only the last entry and pick nothing, keeping its steps to it. sideMask: the
     // steps it may have left towards sideTarget.
     private PositionSet sideTarget;
@@ -146,6 +155,11 @@ public final class FollowerEnvelope {
     // True once some timing picked a pair since the last reset. Before that, a history of exactly two entries is picked even when the lookup is
     // before both, and the step then goes below zero (the client moves the vehicle backwards along the line).
     private boolean pickedSinceReset;
+    // After each of the last pastCount ticks, a ring from pastStart: the latest timing's lookup, and the sequence of the earliest timing's lower entry
+    // (-1 for none).
+    private final long[] pastLatestLookupNs = new long[PAST_TICKS], pastEarliestLowerSequence = new long[PAST_TICKS];
+    private int pastStart, pastCount;
+    private long latestLookupNs, lowNowNs;
     // The next entry number at the last tick. After missed ticks, only entries from here (or from the earliest pick) can have been picked.
     private long tickedSequence;
     // True when every timing has settled and its delay no longer changes, so it picks nothing until a new entry comes.
@@ -172,6 +186,7 @@ public final class FollowerEnvelope {
         this.earliestFrom = this.latestFrom = null;
         this.earliestReached = this.latestReached = null;
         this.pickedSinceReset = false;
+        this.pastCount = 0;
         this.settled = false;
         this.tickedSequence = this.nextSequence;
     }
@@ -179,6 +194,7 @@ public final class FollowerEnvelope {
     private void setPoint(final float x, final float y, final float z, final float yaw) {
         this.sideTarget = null;
         this.sideMask = 0;
+        this.restTicks = 0;
         this.target = PositionSet.point(x, y, z);
         this.shown = PositionSet.point(x, y, z);
         this.render = PositionSet.point(x, y, z);
@@ -337,11 +353,13 @@ public final class FollowerEnvelope {
             }
             final PositionSet next;
             final YawRange nextYaw;
-            if (remaining == 0) {
-                // Once settled, every timing's last pick targeted the last entry, so a client with no steps left shows the target.
-                next = this.settled ? this.target.copy() : this.shown.copy();
-                nextYaw = this.settled ? this.targetYaw : this.shownYaw;
-            } else if (remaining == 1) {
+            if (remaining == 0 && !this.settled && this.restTicks < REST_TICKS) {
+                // A client the two timings do not bound (one that stamped two entries of one window apart, or walks past the last entry) can have no
+                // steps left anywhere in the shown set for a few ticks; the others are at the target.
+                next = this.shown.hull(this.target);
+                nextYaw = this.shownYaw.hull(this.targetYaw);
+            } else if (remaining <= 1) {
+                // A client with one step left, or none for REST_TICKS ticks, is at its target, which is in the path.
                 next = this.target.copy();
                 nextYaw = this.targetYaw;
             } else {
@@ -379,6 +397,7 @@ public final class FollowerEnvelope {
                 this.sideMask = 0;
             }
         }
+        this.restTicks = (mask & 1) != 0 ? this.restTicks + 1 : 0;
         this.shown = result;
         this.shownYaw = yaw;
         this.remainingMask = mask;
@@ -401,6 +420,7 @@ public final class FollowerEnvelope {
             lookups[i] = new long[]{lowNs - delays.get(i)[1] * FollowerHistory.NANOS_PER_MS, nowNs - delays.get(i)[0] * FollowerHistory.NANOS_PER_MS};
         }
 
+        this.lowNowNs = lowNs;
         final Pick earliest = this.pick(queryLoNs, true, this.earliestFrom, this.earliestReached, lookups),
                 latest = this.pick(queryHiNs, false, this.latestFrom, this.latestReached, lookups);
         if (earliest != null && !earliest.keeps()) {
@@ -416,6 +436,13 @@ public final class FollowerEnvelope {
             this.latestFrom = latest.upper();
             this.latestReached = last.onGround ? last : null;
         }
+        if (this.pastCount == PAST_TICKS) {
+            this.pastStart = (this.pastStart + 1) % PAST_TICKS;
+            this.pastCount--;
+        }
+        final int newest = this.past(this.pastCount++);
+        this.pastLatestLookupNs[newest] = this.latestLookupNs;
+        this.pastEarliestLowerSequence[newest] = this.earliestFrom == null ? -1 : this.earliestFrom.sequence;
         if (earliest != null || latest != null) {
             this.pickedSinceReset = true;
         }
@@ -436,7 +463,6 @@ public final class FollowerEnvelope {
         final List<float[]> points = new ArrayList<>();
         final long fromSequence, toSequence;
         if (earliest == null) {
-            // Then latest is not null, and pick only returns a pair when some entry is a valid start.
             final Entry first = this.firstValidStart();
             points.add(new float[]{first.x, first.y, first.z, first.yaw});
             fromSequence = first.sequence;
@@ -476,7 +502,9 @@ public final class FollowerEnvelope {
                 final boolean fresh = this.sideTarget == null;
                 this.sideTarget = fresh ? lastPlace : this.sideTarget.hull(lastPlace);
                 this.sideYaw = fresh ? YawRange.point(last.yaw) : this.sideYaw.hull(YawRange.point(last.yaw));
-                this.sideMask |= this.remainingMask;
+                if (fresh) {
+                    this.sideMask = this.remainingMask;
+                }
             }
             this.remainingMask = 1 << FollowerHistory.LERP_STEPS;
         }
@@ -510,8 +538,6 @@ public final class FollowerEnvelope {
      *   stamp.
      * - The step is 1 when the upper entry is on the ground, the two stamps are less than 1 ms apart, or the lookup is past the upper entry.
      *   It is not limited below 0: a new history of two entries with the lookup before both moves the vehicle backwards, as the client does.
-     * - With its lookup past the last entry, the client takes the first entry it holds and the next one, so it walks on one entry a tick, and picks
-     *   nothing once it holds only the last.
      * Returns null when a timing that never picked picks nothing, and a keeping pick when the client picks nothing.
      */
     // lookups: every lookup a client can have now.
@@ -531,6 +557,9 @@ public final class FollowerEnvelope {
         final long[] stamps = lateStamps ? late : early;
         final int prevIndex = prevFrom == null ? -1 : this.entries.indexOf(prevFrom);
         final long queryNs = prevIndex >= 0 ? Math.max(rawQueryNs, stamps[prevIndex]) : rawQueryNs;
+        if (!lateStamps) {
+            this.latestLookupNs = queryNs;
+        }
         int lowerIndex = -1;
         for (int i = 0; i < size; i++) {
             if (this.entries.get(i).validStart && stamps[i] <= queryNs) {
@@ -553,11 +582,20 @@ public final class FollowerEnvelope {
         if (upperIndex < 0) {
             // Past the last entry the client takes the first entry it holds and the one after it, with 3 new steps (0x10480016c, 0x1048001a4). It holds
             // its last lower entry, or the entry after it once a pick reached that one, or every entry before its first pick. Holding only the last
-            // entry, it picks nothing (0x1048000c8).
+            // entry, it picks nothing (0x104800334).
             final Entry last = this.entries.get(lowerIndex);
             final Entry held = reached != null && this.entries.contains(reached) ? reached : prevIndex >= 0 ? prevFrom
                     : prevFrom == null ? this.firstValidStart() : null;
             final int heldIndex = held == null ? -1 : this.entries.indexOf(held);
+            final long walkFrom = lateStamps || heldIndex < 0 ? -1 : this.walkFrom(early, late);
+            if (walkFrom >= 0 && held.sequence < walkFrom) {
+                for (int i = heldIndex + 1; i < size - 1; i++) {
+                    if (this.entries.get(i).sequence >= walkFrom) {
+                        final Entry next = this.entries.get(i + 1);
+                        return new Pick(this.entries.get(i), next, new float[]{next.x, next.y, next.z, next.yaw}, 1.0F, false, next == last, false, false, true);
+                    }
+                }
+            }
             if (heldIndex >= 0 && heldIndex < size - 1) {
                 final Entry next = this.entries.get(heldIndex + 1);
                 return new Pick(held, next, new float[]{next.x, next.y, next.z, next.yaw}, 1.0F, false, next == last, false, false, true);
@@ -574,7 +612,7 @@ public final class FollowerEnvelope {
             takesTwo |= two && lookup[0] <= late[prevIndex];
         }
         if (again && rawQueryNs <= stamps[prevIndex]) {
-            // The client dropped its last lower entry, and its lookup is not past that entry's stamp: it finds no lower entry and keeps its target.
+            // The client dropped its last lower entry, and its lookup is not past that entry's stamp.
             if (keeps(prevIndex, upperIndex, early, late, lookups, pair)) {
                 return new Pick(lower, upper, new float[]{upper.x, upper.y, upper.z, upper.yaw}, 1.0F, true, false, takesTwo, pair && takesTwo, false);
             }
@@ -583,6 +621,35 @@ public final class FollowerEnvelope {
         }
         return new Pick(lower, upper, this.point(lowerIndex, upperIndex, stamps, queryNs), this.alpha(lowerIndex, upperIndex, stamps, queryNs), false, false,
                 takesTwo, pair && takesTwo, false);
+    }
+
+    // The place in the arrays of the index-th oldest tick kept
+    private int past(final int index) {
+        return (this.pastStart + index) % PAST_TICKS;
+    }
+
+    // The lowest sequence the lower entry of a client past its last entry can have now, or -1 for no limit. Such a client walks on one entry a tick. At 20
+    // fps or more, with no frame stall near its delay, it walks only after no entry came for its delay, so it began in a tick whose latest lookup was not
+    // before the early stamp of the newest entry it surely holds, at or past the earliest timing's lower entry of the tick before.
+    private long walkFrom(final long[] early, final long[] late) {
+        int newest = -1;
+        for (int i = 0; i < late.length; i++) {
+            if (late[i] <= this.lowNowNs) {
+                newest = i;
+            }
+        }
+        long from = Long.MAX_VALUE;
+        for (int back = 0; back < this.pastCount; back++) {
+            if (back > 0 && newest >= 0 && this.pastLatestLookupNs[this.past(this.pastCount - back)] < early[newest]) {
+                return from;
+            }
+            final long lower = this.pastEarliestLowerSequence[this.past(this.pastCount - 1 - back)];
+            if (lower < 0) {
+                return -1;
+            }
+            from = Math.min(from, lower + back);
+        }
+        return -1;
     }
 
     // True when some client that dropped the entry at prevIndex and reached the one at reachedIndex can have the reached entry as its target now.

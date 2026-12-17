@@ -572,8 +572,7 @@ public class ServerEntityPackets {
     }
 
     // A vehicle the server drives also feeds FollowerHistory (the best guess) and its FollowerEnvelope (the set limit of the vehicle checks).
-    // The history stamp is estimatedHandleNs, our guess of when the client handled the packet: max(list sent, last input),
-    // moved later toward the reply in replies-alone mode (see LatencyUtil). acknowledgmentReplyNs only goes to FollowerEnvelope, as the upper bound of the stamp.
+    // The history stamp is estimatedHandleNs, our guess of when the client handled the packet: max(list sent, last input), moved later toward the reply in replies-alone mode.
     private static void applyVehicleMove(final BoarPlayer player, final EntityCache cache, final FollowerMoveAck ack) {
         final VehicleData vehicle = player.getVehicleData();
         if (ordinaryMoveOfPlayerBoat(player, vehicle, cache, ack.ordinaryActorMove(), ack.boat(), ack.afterRideClearedInList())) {

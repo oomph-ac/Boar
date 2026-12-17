@@ -31,8 +31,7 @@ public final class LatencyUtil {
     // They do NOT decide ack confirmation or release order.
     // Users: the FollowerMove/Motion handlers stamp FollowerHistory with them (the best-guess vehicle pose for rider seats and boat control).
     // The early guess only feeds FollowerHistory's timing copies (stationary death-exit check).
-    // FollowerHistory's envelope uses the send time and the reply time as bounds.
-    // The one exception: a new FollowerHistory starts its envelope at estimatedHandleNs.
+    // FollowerHistory's envelope uses the send time and the reply time as bounds, but a new FollowerHistory starts its envelope at estimatedHandleNs.
     //
     // Model (we only see our own times: sends, input arrivals, reply arrivals; never the client's clock):
     // - Base stamp: max(list sent, last input).
