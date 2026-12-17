@@ -30,12 +30,13 @@ public final class Reach extends BaseCheck implements PacketCheck {
 
     private static final int CORRECTION_MITIGATION_ONLY_TICKS = 20;
     private static final int MAX_PENDING_ATTACKS = 2;
-    // The first attacks of one input are checked against the shown set; the rest against the target's own boxes and its moves, so a flood of attacks
-    // costs little.
+    // The first attacks of one input are checked against where the client can show the target, later ones only against the target's moves, for the first
+    // such attack on each of at most MAX_MOVES_CHECKS targets with moves, so a flood of attacks costs little.
     private static final int MAX_SHOWN_ATTACKS = MAX_PENDING_ATTACKS + 2;
+    private static final int MAX_MOVES_CHECKS = 8;
 
     private final List<PendingAttack> pending = new ArrayList<>();
-    private int attacksThisInput;
+    private int attacksThisInput, movesChecksThisInput;
     private float buffer = 0f;
 
     public Reach(BoarPlayer player) {
@@ -95,18 +96,25 @@ public final class Reach extends BaseCheck implements PacketCheck {
             this.check(evicted, Boar.getConfig().toleranceReach());
             this.resolveInvalid(evicted);
         }
+        EntityCache.Shown shown = null;
+        if (this.attacksThisInput++ < MAX_SHOWN_ATTACKS) {
+            shown = entity.shown();
+        } else if (this.movesChecksThisInput < MAX_MOVES_CHECKS && (shown = entity.shownMovesOnce()) != null && shown.moves() != null) {
+            this.movesChecksThisInput++;
+        }
         this.pending.add(new PendingAttack(
                 packet,
                 entity,
                 new Pair<>(player.stateVector.prevPosition, player.stateVector.position),
                 new Pair<>(entity.getCurrent().getPrevPos(), entity.getCurrent().getPos()),
-                this.attacksThisInput++ < MAX_SHOWN_ATTACKS ? entity.shown() : entity.shownMovesOnly(),
+                shown,
                 player.stateVector.position.squaredDistanceTo(player.claim.position()) > 0.000001 || player.stateVector.prevPosition.squaredDistanceTo(player.prevClaim.position()) > 0.000001
         ));
     }
 
     public void invalidatePending() {
         this.attacksThisInput = 0;
+        this.movesChecksThisInput = 0;
         if (this.pending.isEmpty()) {
             return;
         }
@@ -119,6 +127,7 @@ public final class Reach extends BaseCheck implements PacketCheck {
 
     public void validatePending() {
         this.attacksThisInput = 0;
+        this.movesChecksThisInput = 0;
         if (this.pending.isEmpty()) {
             return;
         }

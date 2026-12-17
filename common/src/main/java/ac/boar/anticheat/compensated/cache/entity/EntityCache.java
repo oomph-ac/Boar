@@ -230,14 +230,21 @@ public final class EntityCache {
     // moves it can blend between, for a client outside those windows, or null. all and moves are null for an actor with a server hitbox.
     public record Shown(PositionSet trusted, PositionSet all, MoveHull moves) {}
 
+    // The input of the last shownMovesOnce() call
+    private long movesCheckedTick = Long.MIN_VALUE;
+
     // Null for a player and for a vehicle the client steers or the player rides. Only moves for an actor Boar did not tick this input.
     // The client's pick tests the box its last tick gave the actor, not where it draws it between ticks.
     public Shown shown() {
         return this.shown(true);
     }
 
-    // As shown(), with only the moves: cheap enough for every attack.
-    public Shown shownMovesOnly() {
+    // As shown(), with only the moves, and null after the first call in an input, whose attacks on this actor all come from the same places.
+    public Shown shownMovesOnce() {
+        if (this.movesCheckedTick == this.player.tick) {
+            return null;
+        }
+        this.movesCheckedTick = this.player.tick;
         return this.shown(false);
     }
 
