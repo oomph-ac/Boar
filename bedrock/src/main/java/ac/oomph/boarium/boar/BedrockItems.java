@@ -120,6 +120,21 @@ final class BedrockItems implements ItemStackProvider, ItemMappings {
         return REFERENCES.stream().filter(name -> definitions.getDefinition(name) == null).toList();
     }
 
+    // How the items of a server differ from the item list the client keeps, as text, or null when every runtime ID of the server's is the same item to the client
+    static String itemDifference(DefinitionRegistry<ItemDefinition> client, List<ItemDefinition> server) {
+        List<String> names = new ArrayList<>();
+        for (ItemDefinition definition : server) {
+            ItemDefinition own = client.getDefinition(definition.getRuntimeId());
+            if (own == null || !own.getIdentifier().equals(definition.getIdentifier())) {
+                names.add(definition.getIdentifier());
+            }
+        }
+        if (names.isEmpty()) {
+            return null;
+        }
+        return names.size() + " of its items are not the client's items at their runtime IDs (" + BedrockPalette.examples(names) + "), so the client reads them as other items or as none";
+    }
+
     // Runs for every slot Boar reads, so it gives the item's shared stack, which keeps the item but not the count or NBT.
     @Override
     public BoarItemStack create(NetworkSession session, ItemData data) {

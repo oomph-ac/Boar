@@ -1,5 +1,6 @@
 package ac.oomph.boarium.boar.blocks;
 
+import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BlockMappingInfo;
 import ac.boar.anticheat.util.math.Box;
@@ -224,13 +225,14 @@ public final class BedrockPalette {
         Key key = new Key(startGame.isBlockNetworkIdsHashed(), List.copyOf(startGame.getBlockProperties()));
         // The mapping holds its palette before the lock is let go, so that the cache cannot drop the palette's blocks first.
         synchronized (vanilla.cache) {
-            BedrockPalette palette = vanilla.cache.get(key);
-            if (palette == null) {
-                palette = build(vanilla, key);
+            Cached cached = vanilla.cache.get(key);
+            if (cached == null) {
+                BedrockPalette palette = build(vanilla, key);
                 palette.hold();
-                vanilla.cache.put(key, palette);
+                cached = new Cached(key, palette);
+                vanilla.cache.put(key, cached);
             }
-            return palette.mappingInfo();
+            return cached.palette().mappingInfo(cached.key());
         }
     }
 
@@ -240,6 +242,11 @@ public final class BedrockPalette {
      */
     public static void release(BlockMappingInfo info) {
         ((PlayerIds) info.fromIntermediary()).release();
+    }
+
+    // From now on an unknown runtime ID in this mapping is a fault of this player, in place of a log line.
+    public static void reportTo(BlockMappingInfo info, BoarPlayer player) {
+        ((PlayerIds) info.fromIntermediary()).player = player;
     }
 
     // Public for tests
@@ -263,7 +270,12 @@ public final class BedrockPalette {
 
     // A new block mapping of this palette, which holds it until it is released. Boar only guesses the shape of a block that is not a vanilla state, so rawIdDefined is false for it.
     BlockMappingInfo mappingInfo() {
-        PlayerIds ids = new PlayerIds(this);
+        return this.mappingInfo((Key) null);
+    }
+
+    // key: the blocks of the client's StartGame, which players with the same blocks share, or null when Boar did not read them
+    private BlockMappingInfo mappingInfo(Key key) {
+        PlayerIds ids = new PlayerIds(this, key);
         BedrockBlockTable table = this.vanilla.table;
         int air = table.firstIndex("minecraft:air");
         BlockMappingInfo info = new BlockMappingInfo(
@@ -295,20 +307,15 @@ public final class BedrockPalette {
     // When Boar cannot read the custom blocks, their runtime IDs are unknown. With sorted IDs they also move the vanilla IDs, so every ID is unknown.
     private static BedrockPalette build(Vanilla shared, Key key) {
         BedrockBlockTable table = shared.table;
-        // As BlockDefinitionGroup::digestServerBlockProperties: it skips a block without a vanilla_block_data compound before it reads the block's properties, so the block has no states, and an earlier block of its name stays. Of the other blocks, it keeps the last of a name.
         Map<String, BlockPropertyData> byName = new LinkedHashMap<>();
         Map<String, BlockPropertyData> vanilla = new LinkedHashMap<>();
+        for (BlockPropertyData data : read(key.blocks()).values()) {
+            // A block of a vanilla name: the client adds its traits and properties to that vanilla block, since the name is in the minecraft namespace.
+            (table.firstIndex(data.getName()) >= 0 ? vanilla : byName).put(data.getName(), data);
+        }
         Set<String> skipped = new LinkedHashSet<>();
         for (BlockPropertyData data : key.blocks()) {
-            boolean read = data.getProperties().get("vanilla_block_data") instanceof NbtMap;
-            // A block of a vanilla name: the client adds its traits and properties to that vanilla block, since the name is in the minecraft namespace.
-            if (table.firstIndex(data.getName()) >= 0) {
-                if (read) {
-                    vanilla.put(data.getName(), data);
-                }
-            } else if (read) {
-                byName.put(data.getName(), data);
-            } else {
+            if (!isRead(data) && table.firstIndex(data.getName()) < 0) {
                 skipped.add(data.getName());
             }
         }
@@ -332,8 +339,7 @@ public final class BedrockPalette {
             warn(merged, "StartGame gives vanilla block {} traits whose states it already has, so the client keeps its states, and so does Boar{}");
             // One line for all of them, since Geyser gives 98 vanilla blocks components on 26.50 and later
             if (!withComponents.isEmpty()) {
-                String examples = withComponents.stream().limit(MAX_EXAMPLE_NAMES).collect(Collectors.joining(", ")) + (withComponents.size() > MAX_EXAMPLE_NAMES ? ", ..." : "");
-                LOG.warn("StartGame gives components or permutations to vanilla blocks, {} of them ({}), which the client adds to those blocks and which can change their collision shapes, but Boar keeps the vanilla shapes", withComponents.size(), examples);
+                LOG.warn("StartGame gives components or permutations to vanilla blocks, {} of them ({}), which the client adds to those blocks and which can change their collision shapes, but Boar keeps the vanilla shapes", withComponents.size(), examples(withComponents));
             }
             Set<String> archetypes = new LinkedHashSet<>();
             for (BlockPropertyData data : byName.values()) {
@@ -355,6 +361,110 @@ public final class BedrockPalette {
             LOG.error("StartGame has custom blocks Boar cannot read ({}), so Boar treats {} as unknown", e.getMessage(), key.hashed() ? "their block IDs" : "every block ID");
             return key.hashed() ? shared.unreadHashed : shared.unknown;
         }
+    }
+
+    // The blocks the client reads of a StartGame's block properties, by name, as BlockDefinitionGroup::digestServerBlockProperties: it skips a block without a vanilla_block_data compound before it reads the block's properties, so the block has no states, and an earlier block of its name stays. Of the other blocks, it keeps the last of a name.
+    private static Map<String, BlockPropertyData> read(List<BlockPropertyData> blocks) {
+        Map<String, BlockPropertyData> read = new LinkedHashMap<>();
+        for (BlockPropertyData data : blocks) {
+            if (isRead(data)) {
+                read.put(data.getName(), data);
+            }
+        }
+        return read;
+    }
+
+    private static boolean isRead(BlockPropertyData data) {
+        return data.getProperties().get("vanilla_block_data") instanceof NbtMap;
+    }
+
+    // How the blocks of a server's StartGame differ from those the client was sent, as text, or null when they do not or Boar did not read the client's
+    public static String blockDifference(BlockMappingInfo client, StartGamePacket server) {
+        PlayerIds ids = (PlayerIds) client.fromIntermediary();
+        Key key = ids.key;
+        if (key == null) {
+            return null;
+        }
+        if (key.hashed() != server.isBlockNetworkIdsHashed()) {
+            return "its block IDs are " + (key.hashed() ? "sorted and the client's are hashed" : "hashed and the client's are sorted") + ", so the client and Boar read other blocks at its IDs";
+        }
+        if (tooDeep(server.getBlockProperties())) {
+            return "its custom blocks are nested deeper than " + MAX_NBT_DEPTH + " tags, which Boar does not compare";
+        }
+        Map<String, BlockPropertyData> ours = read(key.blocks());
+        Map<String, BlockPropertyData> theirs = read(server.getBlockProperties());
+        BedrockBlockTable table = ids.palette.vanilla.table;
+        List<String> moved = new ArrayList<>();
+        Set<String> names = new LinkedHashSet<>(theirs.keySet());
+        for (String name : ours.keySet()) {
+            // With sorted IDs a block's states move the IDs after it, so a block only the client has counts too. With hashed IDs a vanilla block the client gave new states loses them.
+            if (!key.hashed() || table.firstIndex(name) >= 0) {
+                names.add(name);
+            }
+        }
+        for (String name : names) {
+            int vanilla = table.firstIndex(name);
+            NbtMap vanillaStates = vanilla >= 0 ? table.states(vanilla) : null;
+            if (!Objects.equals(idSource(ours.get(name), vanillaStates, key.hashed()), idSource(theirs.get(name), vanillaStates, key.hashed()))) {
+                moved.add(name);
+            }
+        }
+        if (moved.isEmpty()) {
+            return null;
+        }
+        return moved.size() + " of its blocks have other states than the client's (" + examples(moved) + "), so " + (key.hashed() ? "Boar treats their states that the client lacks as full 1x1x1 blocks" : "the client and Boar read other blocks at their IDs and those after them");
+    }
+
+    // What a block's runtime IDs come from besides its name: for a custom name its archetype, and the states its traits and properties add, for a vanilla name only those its vanilla block lacks; with hashed IDs in any order up to 16 bits of states, since a hashed ID hashes each state's key-sorted compound. The raw lists when Boar cannot read the states.
+    private static Object idSource(BlockPropertyData data, NbtMap vanillaStates, boolean hashed) {
+        if (data == null) {
+            return vanillaStates == null ? null : List.of("", List.of());
+        }
+        String name = data.getName();
+        String archetype = vanillaStates == null ? Objects.requireNonNullElse(CustomBlock.archetype(data), "") : "";
+        try {
+            List<String> keys = new ArrayList<>();
+            List<NbtList<?>> values = new ArrayList<>();
+            for (CustomTraits.State state : CustomTraits.states(name, data.getProperties())) {
+                if (vanillaStates == null || !vanillaStates.containsKey(state.name())) {
+                    keys.add(state.name());
+                    values.add(state.values());
+                }
+            }
+            for (NbtMap property : CustomBlock.properties(data.getProperties())) {
+                keys.add(property.get("name") instanceof String key ? key : "");
+                values.add((NbtList<?>) property.get("enum"));
+            }
+            int bits = values.stream().mapToInt(list -> CustomBlock.bits(list.size())).sum();
+            // Past 16 bits only some states exist, and the order picks which.
+            if (hashed && bits <= CustomBlock.PERMUTATION_BITS) {
+                List<List<Object>> states = new ArrayList<>();
+                for (int i = 0; i < keys.size(); i++) {
+                    states.add(List.of(keys.get(i), Set.copyOf(values.get(i))));
+                }
+                states.sort(Comparator.comparing(state -> (String) state.get(0)));
+                return List.of(archetype, states);
+            }
+            List<List<Object>> states = new ArrayList<>();
+            for (int i = 0; i < keys.size(); i++) {
+                states.add(List.of(keys.get(i), List.copyOf(values.get(i))));
+            }
+            return List.of(archetype, states);
+        } catch (IllegalArgumentException e) {
+            return List.of(archetype, list(data.getProperties().get("properties")), list(data.getProperties().get("traits")));
+        }
+    }
+
+    private static List<?> list(Object tag) {
+        return tag instanceof NbtList<?> list ? List.copyOf(list) : List.of();
+    }
+
+    public static String examples(Collection<String> names) {
+        return names.stream().limit(MAX_EXAMPLE_NAMES).map(BedrockPalette::cut).collect(Collectors.joining(", ")) + (names.size() > MAX_EXAMPLE_NAMES ? ", ..." : "");
+    }
+
+    private static String cut(String name) {
+        return name.length() > MAX_LOGGED_NAME ? name.substring(0, MAX_LOGGED_NAME) + "..." : name;
     }
 
     // Whether some block's NBT nests more than MAX_NBT_DEPTH tags, walked without recursion
@@ -514,7 +624,7 @@ public final class BedrockPalette {
             this.warnedPlacements[index] = true;
             this.warnedNames++;
             String name = this.customBlocks[index].name();
-            LOG.warn("Boar does not place custom block {} before the server does, since {}{}", name.length() > MAX_LOGGED_NAME ? name.substring(0, MAX_LOGGED_NAME) + "..." : name, reason, this.warnedNames == MAX_WARNED_NAMES ? ", and logs no more custom blocks of this palette" : "");
+            LOG.warn("Boar does not place custom block {} before the server does, since {}{}", cut(name), reason, this.warnedNames == MAX_WARNED_NAMES ? ", and logs no more custom blocks of this palette" : "");
         }
     }
 
@@ -655,6 +765,10 @@ public final class BedrockPalette {
     }
 
     private record Key(boolean hashed, List<BlockPropertyData> blocks) {
+    }
+
+    // A cached palette and the key it was built from
+    private record Cached(Key key, BedrockPalette palette) {
     }
 
     /**
@@ -956,21 +1070,24 @@ public final class BedrockPalette {
     }
 
     /**
-     * One player's mapping of runtime IDs that are not a state with an intermediary ID of their own: it keeps each under an ID from FIRST_KEPT_ID, so that Boar can send it back, and logs it.
+     * One player's mapping of runtime IDs that are not a state with an intermediary ID of their own: it keeps each under an ID from FIRST_KEPT_ID, so that Boar can send it back, and reports it.
      * A server's unknown IDs then reach only its own players. Only the player's event loop uses it, as with Boar's world, so it takes no lock but to release its palette.
      */
     private static final class PlayerIds implements IntUnaryOperator {
         private final BedrockPalette palette;
+        private final Key key;
         // With hashed IDs, the kept runtime IDs by their index past FIRST_KEPT_ID, and that index by runtime ID
         private final IntList keptHashes = new IntArrayList();
         private final Int2ObjectOpenHashMap<Integer> keptHashIndices = new Int2ObjectOpenHashMap<>();
-        // The unknown runtime IDs logged so far, which stop at MAX_WARNED_IDS
+        // The unknown runtime IDs reported so far, which stop at MAX_WARNED_IDS
         private final int[] warnedIds = new int[MAX_WARNED_IDS];
         private int warnedCount;
         private volatile boolean released;
+        private volatile BoarPlayer player;
 
-        PlayerIds(BedrockPalette palette) {
+        PlayerIds(BedrockPalette palette, Key key) {
             this.palette = palette;
+            this.key = key;
         }
 
         void release() {
@@ -1033,7 +1150,13 @@ public final class BedrockPalette {
                 }
             }
             this.warnedIds[this.warnedCount++] = runtimeId;
-            LOG.warn("Boar does not know block runtime ID {}, so it treats it as a full 1x1x1 block{}", runtimeId, this.warnedCount == MAX_WARNED_IDS ? ", and logs no more unknown IDs for this player" : "");
+            String last = this.warnedCount == MAX_WARNED_IDS ? ", and reports no more unknown IDs for this player" : "";
+            BoarPlayer player = this.player;
+            if (player != null) {
+                player.fault("unknown block runtime ID", "Boar does not know block runtime ID " + runtimeId + ", so it treats it as a full 1x1x1 block" + last, null, Fault.Action.NONE, true);
+            } else {
+                LOG.warn("Boar does not know block runtime ID {}, so it treats it as a full 1x1x1 block{}", runtimeId, last);
+            }
         }
 
         BlockDefinition definition(int id) {
@@ -1063,13 +1186,13 @@ public final class BedrockPalette {
 
         final BedrockBlockTable table;
         final BedrockBlockUnion.Projection ids;
-        final Map<Key, BedrockPalette> cache = new LinkedHashMap<>(16, 0.75F, true) {
+        final Map<Key, Cached> cache = new LinkedHashMap<>(16, 0.75F, true) {
             @Override
-            protected boolean removeEldestEntry(Map.Entry<Key, BedrockPalette> eldest) {
+            protected boolean removeEldestEntry(Map.Entry<Key, Cached> eldest) {
                 if (this.size() <= CACHED_PALETTES) {
                     return false;
                 }
-                eldest.getValue().drop();
+                eldest.getValue().palette().drop();
                 return true;
             }
         };

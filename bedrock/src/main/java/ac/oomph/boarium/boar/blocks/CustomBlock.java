@@ -31,7 +31,7 @@ import java.util.TreeMap;
  */
 record CustomBlock(String name, List<String> keys, List<NbtList<?>> values, int traitStates, boolean placementFilter, int stateCount, CustomCollision collision, CustomComponents components) {
     // BlockType::createBlockPermutations makes a permutation for each value of the lowest 16 bits.
-    private static final int PERMUTATION_BITS = 16;
+    static final int PERMUTATION_BITS = 16;
     // Past 32 bits, the client's 32-bit shifts wrap around, so a later property reads the bits of the first ones, which Boar does not follow.
     private static final int MAX_BITS = 32;
     private static final String PLACEMENT_FILTER = "minecraft:placement_filter";
@@ -94,7 +94,7 @@ record CustomBlock(String name, List<String> keys, List<NbtList<?>> values, int 
     }
 
     // As BlockDefinitionGroup::digestServerBlockProperties: it reads properties only from a list of compounds, and skips a property without an "enum" list.
-    private static List<NbtMap> properties(NbtMap properties) {
+    static List<NbtMap> properties(NbtMap properties) {
         List<NbtMap> read = new ArrayList<>();
         if (properties.get("properties") instanceof NbtList<?> list && list.getType() == NbtType.COMPOUND) {
             for (Object element : list) {
@@ -140,7 +140,7 @@ record CustomBlock(String name, List<String> keys, List<NbtList<?>> values, int 
     }
 
     // As BlockType::addState: the bits that hold the index of a value, at least 1.
-    private static int bits(int size) {
+    static int bits(int size) {
         return Math.max(1, 64 - Long.numberOfLeadingZeros(size - 1L));
     }
 
