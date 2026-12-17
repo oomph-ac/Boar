@@ -3,7 +3,6 @@ package ac.boar.anticheat.packets.input.teleport;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
-import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -69,7 +68,6 @@ public class TeleportHandler {
                 new PlayerTicker(player).applyWaterInputAfterTeleport();
             }
             player.bestPossibility = Vector.NONE;
-            player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, player.stateVector.velocity.clone());
             player.lastTickFinalVelocity = player.stateVector.velocity.clone();
             teleports.updateLastKnownValid(new Vec3(player.stateVector.position.x, player.nativeOriginY, player.stateVector.position.z));
         }
@@ -98,7 +96,6 @@ public class TeleportHandler {
             player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
             player.certainVelocity = null;
         }
-        player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, player.stateVector.velocity.clone());
         player.bestPossibility = Vector.NONE;
         if (player.disableMitigations()) {
             player.setPos(player.claim.position().clone());
@@ -126,7 +123,6 @@ public class TeleportHandler {
         // Clear velocity out manually since we haven't handled em.
         player.certainVelocity = null;
 
-        player.predictionResult = new PredictionData(Vec3.ZERO, player.stateVector.velocity.y < 0 && player.claim.verticalCollision() ? new Vec3(0, 1, 0) : Vec3.ZERO, velocity.clone());
         if (velocity.distanceTo(player.claim.delta()) > 0) {
             player.getMovementTrace().log("exempt: capped claimed velocity " + player.claim.delta() + " to " + velocity);
         }

@@ -1,6 +1,5 @@
 package ac.boar.protocol;
 
-import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.Acknowledgment;
 import ac.boar.anticheat.ack.BatchAcknowledgmentTransport;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
@@ -73,16 +72,5 @@ public class BoarBatchAcknowledger extends ChannelOutboundHandlerAdapter {
 
         this.bufferHasNonNsl = false;
         super.flush(ctx);
-    }
-
-    private static String ackNames(List<Acknowledgment> acknowledgments) {
-        StringBuilder builder = new StringBuilder("[");
-        for (int i = 0; i < acknowledgments.size(); i++) {
-            if (i > 0) {
-                builder.append(", ");
-            }
-            builder.append(acknowledgments.get(i).getClass().getSimpleName());
-        }
-        return builder.append(']').toString();
     }
 }

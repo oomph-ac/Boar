@@ -73,7 +73,6 @@ public class AuthInputPackets extends TeleportHandler {
 
         player.tick++;
         player.simulationFrame = claimedTick;
-        player.sinceAuthInput = System.currentTimeMillis();
 
         final Timer timer = (Timer) player.getCheckHolder().get(Timer.class);
         final Reach reach = (Reach) player.getCheckHolder().get(Reach.class);

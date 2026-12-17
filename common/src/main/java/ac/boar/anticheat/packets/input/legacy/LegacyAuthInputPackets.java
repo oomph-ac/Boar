@@ -228,11 +228,11 @@ public class LegacyAuthInputPackets {
             processInputData(player, claim, packet.getInputData());
             updateVanillaOffset(player);
 
-            // Player isn't moving forward but is sprinting and their flag sync, this shouldn't happen unless the player is swimming
+            // Player isn't moving forward but is sprinting, this shouldn't happen unless the player is swimming
             // The client keeps the swim and the sprint flag while the input vector's length is at least 0.7071 long, in any direction
             // as-per SwimTriggerSystem::doTick
             final boolean forward = player.isImmobile() ? keepsSprint(sprintVector(player)) : player.input.moveVector().z > 0;
-            if (!forward && player.actorDataFlag.has(EntityFlag.SPRINTING) && !player.actorDataFlag.has(EntityFlag.SWIMMING) && player.desyncedFlag.get() == -1) {
+            if (!forward && player.actorDataFlag.has(EntityFlag.SPRINTING) && !player.actorDataFlag.has(EntityFlag.SWIMMING)) {
                 // As in the client's own stop (SprintTriggerSystem::setSprinting 104c78de8), the sprint speed goes with the flag.
                 player.setSprinting(false);
                 if (!player.disableMitigations()) { // tell the server that the player "wants" to stop sprinting.

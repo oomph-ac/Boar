@@ -112,7 +112,6 @@ public final class MovementTrace {
         private final ClientClaim claim, prevClaim;
         private final float yaw, pitch;
         private final MovementSnapshotComponent state;
-        private final float fallDistance;
         private final ReplayableActorInput input;
         private final InputMode inputMode;
         private final GameType gameType;
@@ -134,7 +133,6 @@ public final class MovementTrace {
             this.yaw = player.actorRotation.yaw;
             this.pitch = player.actorRotation.pitch;
             this.state = MovementSnapshotComponent.extract(player);
-            this.fallDistance = player.fallDistance;
             this.input = player.input;
             this.inputMode = player.inputMode;
             this.gameType = player.actorGameType.gameType;
@@ -178,8 +176,7 @@ public final class MovementTrace {
                     "state: onGround=" + this.state.hasFlag(OnGroundFlagComponent.TYPE) + " hColl=" + this.state.hasHorizontalCollision()
                             + " vColl=" + this.state.hasFlag(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + this.state.hasFlag(WasInWaterFlagComponent.TYPE)
                             + " fluidHeights=" + fields.fluidHeight()
-                            + " stuckMul=" + this.state.stuckSpeedMultiplier() + " consecutivelyPenetrated=" + this.state.consecutivelyPenetrated()
-                            + " fallDistance=" + this.fallDistance,
+                            + " stuckMul=" + this.state.stuckSpeedMultiplier() + " consecutivelyPenetrated=" + this.state.consecutivelyPenetrated(),
                     "input: vec=" + this.input.moveVector() + " data=" + this.input.inputData()
                             + " inputMode=" + this.inputMode + " gameType=" + this.gameType,
                     "flags: " + this.state.actorFlags() + " flying=" + this.flying + " wasFlying=" + this.wasFlying + " abilities=" + this.abilities,

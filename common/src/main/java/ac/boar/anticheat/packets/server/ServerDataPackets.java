@@ -13,7 +13,6 @@ import ac.boar.anticheat.ack.types.UpdateAttributesAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld.SpawnSource;
 import ac.boar.anticheat.data.EntityDimensions;
-import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -75,7 +74,6 @@ public class ServerDataPackets {
         player.prevClaim = player.prevClaim.withPosition(playerPosition.clone());
         player.stateVector.velocity = Vec3.ZERO.clone();
         player.lastTickFinalVelocity = Vec3.ZERO.clone();
-        player.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
         player.insideUnloadedChunk = true;
         player.getTeleportUtil().reset(wirePosition);
         player.currentLoadingScreen = null;

@@ -2,7 +2,6 @@ package ac.boar.anticheat.prediction;
 
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
-import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.util.math.Vec3;
@@ -20,7 +19,6 @@ public final class PlayerFieldSnapshot {
 
     private final Vec3 lastTickFinalVelocity;
     private final Vector certainVelocity, bestPossibility;
-    private final PredictionData predictionResult;
     private final Vec3 beforeCollision, afterCollision;
     private final boolean edgeBackedOffX, edgeBackedOffZ;
 
@@ -46,7 +44,6 @@ public final class PlayerFieldSnapshot {
         this.lastTickFinalVelocity = player.lastTickFinalVelocity.clone();
         this.certainVelocity = player.certainVelocity;
         this.bestPossibility = player.bestPossibility;
-        this.predictionResult = player.predictionResult;
         this.beforeCollision = player.beforeCollision.clone();
         this.afterCollision = player.afterCollision.clone();
         this.edgeBackedOffX = player.edgeBackedOffX;
@@ -78,7 +75,6 @@ public final class PlayerFieldSnapshot {
         player.lastTickFinalVelocity = this.lastTickFinalVelocity.clone();
         player.certainVelocity = this.certainVelocity;
         player.bestPossibility = this.bestPossibility;
-        player.predictionResult = this.predictionResult;
         player.beforeCollision = this.beforeCollision.clone();
         player.afterCollision = this.afterCollision.clone();
         player.edgeBackedOffX = this.edgeBackedOffX;

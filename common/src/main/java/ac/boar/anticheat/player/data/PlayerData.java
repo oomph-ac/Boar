@@ -24,7 +24,6 @@ import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.data.input.ClientClaim;
-import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
@@ -32,19 +31,12 @@ import ac.boar.anticheat.entity.EntityContext;
 import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
-import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
 import org.cloudburstmc.math.vector.Vector2f;
-import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
-import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.InputMode;
-import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -54,11 +46,7 @@ import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
 
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 @RequiredArgsConstructor
 public class PlayerData {
@@ -83,7 +71,6 @@ public class PlayerData {
     // The tick the client claims in PlayerAuthInput. Only use it to stamp packets the client matches to its own frames
     // (corrections, rewind packets). The client can send any value here.
     public long simulationFrame;
-    public long sinceAuthInput = System.currentTimeMillis();
 
     public Integer currentLoadingScreen = null;
     public boolean inLoadingScreen;
@@ -142,7 +129,6 @@ public class PlayerData {
     public float headSampleOffsetY = 0.0F;
 
     public boolean doingInventoryAction;
-    public AtomicLong desyncedFlag = new AtomicLong(-1);
 
     public boolean clientNeedsMovementSpeedAttributeUpdate = false;
     public volatile AttributeData lastMovementAttribute;
@@ -172,11 +158,6 @@ public class PlayerData {
 
     // Attribute related, abilities
     public final AttributesComponent attributes = this.entityContext.addComponent(AttributesComponent.TYPE, new AttributesComponent());
-    public Map<String, AttributeInstance> cloneAttributes() {
-        final Map<String, AttributeInstance> map = new HashMap<>();
-        this.attributes.attributes.forEach((k, v) -> map.put(k, v.clone()));
-        return map;
-    }
 
     public final AbilitiesComponent abilities = this.entityContext.addComponent(AbilitiesComponent.TYPE, new AbilitiesComponent());
 
@@ -222,14 +203,11 @@ public class PlayerData {
     public float boundY, boundMinY, boundLength;
     public boolean boundStartOnGround;
 
-    public PredictionData predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
     public Vector bestPossibility = Vector.NONE;
     public Vec3 beforeCollision = Vec3.ZERO, afterCollision = Vec3.ZERO;
     public boolean edgeBackedOffX, edgeBackedOffZ;
 
     public final BlockMovementSlowdownMultiplierComponent blockMovementSlowdownMultiplier = this.entityContext.addComponent(BlockMovementSlowdownMultiplierComponent.TYPE, new BlockMovementSlowdownMultiplierComponent());
-
-    public float fallDistance = 0;
 
     public Fluid selectedFluid = Fluid.EMPTY;
     public final DepenetrationComponent depenetration = this.entityContext.addComponent(DepenetrationComponent.TYPE, new DepenetrationComponent(new Vec3(.01F, .01F, .01F)));
@@ -277,11 +255,9 @@ public class PlayerData {
         return this.getPosAcceptanceThreshold() + this.getPositionUlp();
     }
 
-    // For an input where the player cannot move: no velocity, no certain velocity, a zero prediction result and no chosen possibility.
     public final void clearMovementForImmobileInput() {
         this.stateVector.velocity = Vec3.ZERO.clone();
         this.certainVelocity = null;
-        this.predictionResult = new PredictionData(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO);
         this.bestPossibility = Vector.NONE;
     }
 

@@ -146,7 +146,6 @@ public class TeleportUtil {
             player.stateVector.velocity = Vec3.ZERO.clone();
             player.certainVelocity = null;
             if (data.getSource() != TeleportData.Source.MOVE_PLAYER_RESPAWN) {
-                player.fallDistance = 0;
                 // A later NORMAL or RESPAWN packet does not remove HasTeleportedFlagComponent.
                 this.skipTravel = true;
                 this.applyTeleportWaterInput |= data.getSource() == TeleportData.Source.MOVE_PLAYER_TELEPORT;

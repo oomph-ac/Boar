@@ -2,12 +2,10 @@ package ac.boar.anticheat.prediction;
 
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.check.impl.velocity.Velocity;
-import ac.boar.anticheat.data.input.PredictionData;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.engine.data.VectorType;
 import ac.boar.anticheat.prediction.ticker.impl.PlayerTicker;
-import ac.boar.anticheat.util.math.Vec3;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Objects;
@@ -21,7 +19,6 @@ public class PredictionRunner {
     }
 
     public void storeResult() {
-        player.predictionResult = new PredictionData(player.beforeCollision.clone(), player.afterCollision.clone(), player.stateVector.velocity.clone());
         player.lastTickFinalVelocity = player.stateVector.velocity.clone();
 
         player.getMovementTrace().log("prediction done: predictedPos=" + player.stateVector.position
