@@ -182,18 +182,18 @@ public class ServerChunkPackets {
             player.sendLatencyStack();
         } */
 
-        player.ghostBlocks.onServerUpdateSent(packet.getBlockPosition(), packet.getDataLayer(), packet.getDefinition().getRuntimeId());
+        player.ghostBlocks.onServerUpdateSent(packet.getBlockPosition(), packet.getDataLayer(), packet.getDefinition().getRuntimeId(), context.sender());
         player.queueAcknowledgment(new BlockUpdateAck(packet.getBlockPosition(), packet.getDataLayer(), packet.getDefinition().getRuntimeId()));
     }
 
     public static void onSubChunkBlocks(final BoarPlayer player, final BoarPacketContext context, final UpdateSubChunkBlocksPacket packet) {
         // TODO: Figure out the difference between standard block entries and extra block entries and re-evaluate if this current handling is correct.
         for (BlockChangeEntry entry : packet.getStandardBlocks()) {
-            player.ghostBlocks.onServerUpdateSent(entry.getPosition(), 0, entry.getDefinition().getRuntimeId());
+            player.ghostBlocks.onServerUpdateSent(entry.getPosition(), 0, entry.getDefinition().getRuntimeId(), context.sender());
             player.queueAcknowledgment(new BlockUpdateAck(entry.getPosition(), 0, entry.getDefinition().getRuntimeId()));
         }
         for (BlockChangeEntry entry : packet.getExtraBlocks()) {
-            player.ghostBlocks.onServerUpdateSent(entry.getPosition(), 1, entry.getDefinition().getRuntimeId());
+            player.ghostBlocks.onServerUpdateSent(entry.getPosition(), 1, entry.getDefinition().getRuntimeId(), context.sender());
             player.queueAcknowledgment(new BlockUpdateAck(entry.getPosition(), 1, entry.getDefinition().getRuntimeId()));
         }
     }
@@ -263,7 +263,7 @@ public class ServerChunkPackets {
                     + " wasOurPlacement=" + player.ghostBlocks.isUnansweredPlacement(pos), Boar.DebugMessage.INFO);
         }
 
-        player.ghostBlocks.onServerUpdateReceived(ack.position(), ack.layer());
+        player.ghostBlocks.onServerUpdateReceived(ack.position(), ack.layer(), ack.runtimeId());
         player.compensatedWorld.updateBlock(ack.position(), ack.layer(), ack.runtimeId());
     }
 

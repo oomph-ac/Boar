@@ -7,6 +7,7 @@ import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Direction;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
+import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
@@ -132,7 +133,9 @@ public final class GhostBlocks {
         }
     }
 
-    public void onClientPlace(Vector3i placedPosition, Vector3i clickedPosition, Direction face, int prePlaceRuntimeId) {
+    public void onClientPlace(Vector3i placedPosition, Vector3i clickedPosition, Direction face, int prePlaceRuntimeId, int placedRuntimeId) {
+        // The client put back the block it broke here, so it shows no gap whatever the server answers to that break.
+        this.pendingBreaks.computeIfPresent(key(placedPosition), (pos, pending) -> pending.preBreakRuntimeId == placedRuntimeId ? null : pending);
         this.unansweredPlacements.put(key(placedPosition), PLACEMENT_LIFETIME);
         if (Boar.getConfig().maxGhostBlockChain() < 0) {
             return;
@@ -173,9 +176,13 @@ public final class GhostBlocks {
     }
 
     // The server refused a placement when it sends back the block that was there before it, or, for a spot placed on twice before any answer, the block before the second placement.
-    public void onServerUpdateSent(Vector3i position, int layer, int runtimeId) {
+    public void onServerUpdateSent(Vector3i position, int layer, int runtimeId, BoarPacketContext.Sender sender) {
         final Vector3i key = key(position);
         this.pendingServerUpdates.merge(key, 1, Integer::sum);
+        // Boar's own block resync is not the server's answer to a break or placement.
+        if (sender == BoarPacketContext.Sender.BOAR) {
+            return;
+        }
         if (layer == 0) {
             // The server refused a break when it sends back the block that was there before it.
             this.pendingBreaks.computeIfPresent(key, (pos, pending) -> pending.preBreakRuntimeId == runtimeId ? pending.refuse() : null);
@@ -213,12 +220,13 @@ public final class GhostBlocks {
         return this.unansweredPlacements.containsKey(key(position));
     }
 
-    public void onServerUpdateReceived(Vector3i position, int layer) {
+    public void onServerUpdateReceived(Vector3i position, int layer, int runtimeId) {
         final Vector3i key = key(position);
         this.pendingServerUpdates.computeIfPresent(key, (pos, count) -> count > 1 ? count - 1 : null);
         if (layer == 0) {
             this.unansweredPlacements.remove(key);
-            this.pendingBreaks.computeIfPresent(key, (pos, pending) -> pending.refused ? null : pending);
+            // Boar's own resync from before the refusal brings back air, which leaves the gap open.
+            this.pendingBreaks.computeIfPresent(key, (pos, pending) -> pending.refused && pending.preBreakRuntimeId == runtimeId ? null : pending);
         }
     }
 

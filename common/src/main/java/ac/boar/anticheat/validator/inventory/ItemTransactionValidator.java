@@ -352,7 +352,7 @@ public final class ItemTransactionValidator {
                     + " replacesClicked=" + placement.replacesClicked() + " mergesSlab=" + placement.mergesSlab() + " item=" + describe(heldItem.getData())
                     + " prediction=" + result.prediction() + " playerBox=" + player.aabbShape.boundingBox);
 
-            player.ghostBlocks.onClientPlace(placePos, result.clicked(), Direction.fromInt(result.face()), placement.replacedRuntimeId());
+            player.ghostBlocks.onClientPlace(placePos, result.clicked(), Direction.fromInt(result.face()), placement.replacedRuntimeId(), placement.placedRuntimeId());
             player.compensatedWorld.updateBlock(placePos, 0, placement.placedRuntimeId());
             placementDebug("placed placePos=" + placePos + " runtimeId=" + placement.placedRuntimeId());
         }
