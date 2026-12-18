@@ -325,6 +325,11 @@ public class UncertainRunner {
         However, without the flag getting into crawling mode is annoying and who knows is mojang going to break it or not.
     **/
     public void uncertainPushTowardsTheClosetSpace() {
+        // The push is the player's. While riding, the velocity is the vehicle's, and the player's box is the rider's at the seat.
+        if (player.getVehicleData() != null) {
+            return;
+        }
+
         // Close enough, no uncertainty here, we're sure.
         if (player.stateVector.velocity.distanceTo(player.claim.delta()) <= 1.0E-4) {
             // TODO: Should we enforce this to prevent cheater from not being pushed out of block?

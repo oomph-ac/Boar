@@ -3,6 +3,7 @@ package ac.boar.anticheat.collision;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.util.block.BlockUtil;
 import ac.boar.anticheat.util.math.Axis;
 import ac.boar.anticheat.util.math.Box;
@@ -238,8 +239,10 @@ public class BedrockCollision {
         }
 
         if (state.is(Blocks.SCAFFOLDING)) {
-            // ScaffoldingBlock::getCollisionShape (109d46560) takes the box as above the block from 1e-6 under its top.
-            boolean above = player.aabbShape.boundingBox.minY >= vector3i.getY() + 1 - Math.max(1.0E-6F, claimedFeetError(player, player.aabbShape.boundingBox.minY));
+            // ScaffoldingBlock::getCollisionShape (109d46560) takes the box as above the block from 1e-6 under its top. The box is the mover's, the vehicle's while riding one that has a box.
+            final VehicleData vehicle = player.getVehicleData();
+            final Box mover = vehicle != null && vehicle.box() != null ? vehicle.box() : player.aabbShape.boundingBox;
+            boolean above = mover.minY >= vector3i.getY() + 1 - Math.max(1.0E-6F, claimedFeetError(player, mover.minY));
             if (above && !player.input.has(PlayerAuthInputData.WANT_DOWN)) {
                 return SCAFFOLDING_NORMAL_SHAPE;
             } else {

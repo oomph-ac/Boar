@@ -760,7 +760,11 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public boolean isRegionUnloaded() {
-        final Box lv = this.aabbShape.boundingBox.expand(1);
+        return this.isRegionUnloaded(this.aabbShape.boundingBox);
+    }
+
+    public boolean isRegionUnloaded(final Box box) {
+        final Box lv = box.expand(1);
         int i = GenericMath.floor(lv.minX);
         int j = GenericMath.ceil(lv.maxX);
         int k = GenericMath.floor(lv.minZ);

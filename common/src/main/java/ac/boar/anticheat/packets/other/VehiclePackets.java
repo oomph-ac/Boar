@@ -108,8 +108,7 @@ public class VehiclePackets {
         player.setVehicleData(null);
         // While riding, player.stateVector.velocity was the controlled vehicle's velocity. The rider has its own frozen velocity.
         player.stateVector.velocity = Vec3.ZERO.clone();
-        // While riding, setPos does not move the box (PlayerData.setPos), so it is still where the ride started. Move it to the position,
-        // and drop the cached block at the old position, like setPos does. A dismount teleport below moves both again.
+        // The box did not follow the position during the ride: move it there and drop the cached block.
         player.setBoundingBox(player.stateVector.position);
         player.boxFromPosition = true;
         player.inBlockState = null;

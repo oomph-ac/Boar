@@ -192,7 +192,7 @@ public class EntityTicker {
      * Used for a steered horse (HorseTicker). Read-only: no player fluid state change, no push.
      */
     public boolean touchesWater(final Box bounds) {
-        if (this.player.isRegionUnloaded() || gatherFluid(bounds, Fluid.LAVA, null, false).found()) {
+        if (this.player.isRegionUnloaded(bounds) || gatherFluid(bounds, Fluid.LAVA, null, false).found()) {
             return false;
         }
         return gatherFluid(bounds, Fluid.WATER, null, false).found();
@@ -211,7 +211,7 @@ public class EntityTicker {
      * The client pushes them with the same code and speed as a player, at the start of their tick.
      */
     public Vec3 fluidPushFor(final Box bounds) {
-        if (this.player.isRegionUnloaded()) {
+        if (this.player.isRegionUnloaded(bounds)) {
             return new Vec3(0, 0, 0);
         }
         final List<FluidFlowEntry> entries = new ArrayList<>();

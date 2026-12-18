@@ -7,7 +7,9 @@ import ac.boar.anticheat.check.api.BaseCheck;
 import ac.boar.anticheat.check.api.Check;
 import ac.boar.api.anticheat.annotations.CheckInfo;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
+import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.engine.data.VectorType;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
@@ -199,8 +201,12 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
             return false;
         }
 
-        final Box serverBox = player.aabbShape.boundingBox.contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
-        final Box clientBox = player.dimensions.getBoxAt(player.claim.position()).contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
+        // While driving a vehicle that has a box, the position and the claim are the vehicle's, so both boxes are its size.
+        final VehicleData vehicle = player.getVehicleData();
+        final EntityDimensions dimensions = vehicle != null && vehicle.boxDimensions() != null ? vehicle.boxDimensions() : player.dimensions;
+        final Box ownBox = vehicle != null ? dimensions.getBoxAt(player.stateVector.position) : player.aabbShape.boundingBox;
+        final Box serverBox = ownBox.contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
+        final Box clientBox = dimensions.getBoxAt(player.claim.position()).contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
         final boolean serverFree = player.compensatedWorld.noCollision(serverBox);
         final boolean clientFree = player.compensatedWorld.noCollision(clientBox);
         if (serverFree != clientFree) {

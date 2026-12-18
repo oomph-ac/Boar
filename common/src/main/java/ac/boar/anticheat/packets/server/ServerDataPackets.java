@@ -17,6 +17,7 @@ import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.DimensionUtil;
 import ac.boar.anticheat.util.VanillaOffsetUtil;
@@ -427,7 +428,7 @@ public class ServerDataPackets {
             final float boxWidth = Math.max(player.synchedWidth * player.synchedScale - 1.0E-4F, 0.005F);
             if (boxWidth < 1.0E9F) {
                 player.setDimensions(EntityDimensions.fixed(boxWidth, Math.max(player.synchedHeight * player.synchedScale, 0.005F)).withEyeHeight(eyeHeight));
-                player.setBoundingBox(player.stateVector.position);
+                player.setBoundingBox(PositionPassenger.feet(player));
             }
         }
 

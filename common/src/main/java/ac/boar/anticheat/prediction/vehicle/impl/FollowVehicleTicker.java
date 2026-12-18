@@ -5,8 +5,8 @@ import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
+import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
-import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 
 // The server drives these rides (it moves the vehicle).
@@ -20,6 +20,8 @@ public class FollowVehicleTicker extends VehicleTicker {
 
     @Override
     public void tick() {
+        // The vehicle has no box of its own while the server moves it.
+        this.vehicle.setActorBox(null, null);
         // Missing horse metadata does not prove the server drives a horse the client used to drive. In that case, hold still.
         if (!VehicleTicker.serverDriven(this.player, this.vehicle)) {
             this.holdWithoutVehicle("cannot tell if the server drives this vehicle");
@@ -47,7 +49,7 @@ public class FollowVehicleTicker extends VehicleTicker {
                 ? new Vec3(history.renderX(), history.renderY(), history.renderZ())
                 : cache.getCurrent().getPrevPos().add(0, cache.getYOffset(), 0);
         final float yaw = rendered ? history.renderYaw() : cache.getYaw();
-        final Vec3 seat = MathUtil.seatPosition(actor, yaw, this.player.seatOffset);
+        final Vec3 seat = PositionPassenger.seat(this.player, actor, yaw);
         this.player.setPos(seat.down(this.player.getYOffset()));
         this.player.nativeOriginY = seat.y;
         this.vehicle.actorRotation.yaw = yaw;

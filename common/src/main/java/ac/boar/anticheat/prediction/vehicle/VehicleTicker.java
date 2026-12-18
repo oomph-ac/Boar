@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 public abstract class VehicleTicker {
     protected final BoarPlayer player;
     protected final VehicleData vehicle;
+    private boolean held;
 
     public abstract void tick();
 
@@ -26,6 +27,7 @@ public abstract class VehicleTicker {
     // Not seen in in-game testing: there the vehicle arrived before the link, and removing a ridden vehicle ended the ride first.
     // Not tested: servers that do this in another order.
     protected final void holdWithoutVehicle(final String reason) {
+        this.held = true;
         this.vehicle.needsVehicleRestart = true;
         this.vehicle.yawVelocity = 0;
         this.vehicle.setOnGround(false);
@@ -52,6 +54,11 @@ public abstract class VehicleTicker {
             vehicle.horseForcedMove = null;
             player.getMovementTrace().log("horse forced move: dropped " + reason);
         }
+    }
+
+    // Whether this tick held the vehicle still instead of simulating it.
+    public final boolean held() {
+        return this.held;
     }
 
     // A block the vehicle is inside sets the slowdown for its next move (VehicleData.slowdown).

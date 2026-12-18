@@ -394,6 +394,8 @@ public class VehicleData {
     public BoatActorState boatActorState;
     // Set only on the first controlled tick, before its interpolation and movement.
     public BoatRenderPose firstControlRenderPose;
+    // The rider's last seat, null until the ride first seats the rider.
+    public Vec3 riderSeat;
     private boolean driverSwitchTickAvailable;
     private long driverSwitchDecisionTick = Long.MIN_VALUE, driverSwitchTick = Long.MIN_VALUE;
 
@@ -578,6 +580,10 @@ public class VehicleData {
             this.setActorBox(dimensions.getBoxAt(position.x, position.y, position.z), dimensions);
         }
         return this.box();
+    }
+
+    public EntityDimensions boxDimensions() {
+        return this.boxDimensions;
     }
 
     public static Vec3 boxPosition(final Box box) {

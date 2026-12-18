@@ -301,6 +301,11 @@ public class HorseTicker extends VehicleTicker {
     // The yaw, pitch and ground state are copied so the next simulated tick starts right.
     // In-game testing never hit this: the speed always came before the mount. Not checked: Geyser or other servers.
     private void notSimulated(final EntityCache cache) {
+        // A horse the rider starts to steer during the ride (saddled, or moved to the front seat) is held at the tracked horse, not at the rider's seat.
+        if (this.vehicle.ticks == 0 && !this.vehicle.clientSimulatesRide && this.vehicle.riderSeat != null) {
+            this.player.setPos(cache.getServerPosition().clone());
+            this.seatOnShownHorse(cache);
+        }
         this.player.getMovementTrace().log("horse: not simulated, no minecraft:movement, held still");
         this.player.stateVector.velocity = Vec3.ZERO.clone();
         this.vehicle.actorRotation.yaw = this.vehicle.vehicleRotation.getY();
@@ -344,6 +349,7 @@ public class HorseTicker extends VehicleTicker {
                 this.vehicle.horseMountStart = seed.clone();
             }
         }
+        this.seatOnShownHorse(cache);
         this.vehicle.setOnGround(this.isOnGround(cache));
         this.player.getMovementTrace().log("horse: mount tick, tracked=" + tracked + " client=" + this.player.claim.position() + " near=" + near
                 + " yaw=" + this.vehicle.actorRotation.yaw + " onGround=" + this.vehicle.isOnGround());
@@ -739,8 +745,16 @@ public class HorseTicker extends VehicleTicker {
         return new Vec3(vx, vy, vz);
     }
 
+    // On the first tick the client steers the horse, it seats the rider on the horse it showed before the tick.
+    private void seatOnShownHorse(final EntityCache cache) {
+        final var history = cache.getFollowerHistory();
+        if (history != null && history.hasTicked()) {
+            this.vehicle.firstControlRenderPose = new VehicleData.BoatRenderPose(new Vec3(history.renderX(), history.renderY() - cache.getYOffset(), history.renderZ()), history.renderYaw());
+        }
+    }
+
     private boolean isOnGround(final EntityCache cache) {
-        final Box box = cache.getDimensions().getBoxAt(this.player.stateVector.position.x, this.player.stateVector.position.y, this.player.stateVector.position.z);
+        final Box box = this.vehicle.boxAt(this.player.stateVector.position, cache.getDimensions());
         final Vec3 probe = new Vec3(0, -GROUND_PROBE, 0);
         return Collider.collideBox(this.player, box, probe, 0.0F, false).clippedMovement().y != probe.y;
     }

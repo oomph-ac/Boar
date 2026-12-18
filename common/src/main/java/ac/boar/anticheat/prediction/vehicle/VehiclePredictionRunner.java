@@ -4,6 +4,7 @@ import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.vehicle.impl.BoatTicker;
 import ac.boar.anticheat.prediction.vehicle.impl.HorseTicker;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
@@ -62,7 +63,14 @@ public class VehiclePredictionRunner {
             this.runDriverSwitchTick(switchCache);
             return;
         }
-        final Vec3 actorStart = awaitingBoatInput && vehicle.boatActorState != null ? this.player.stateVector.position.clone() : null;
+        // A horse saddled during the ride becomes the client's to steer: start it like a mount, from the horse, since the position is still the rider's seat.
+        if (vehicle.type == VehicleType.HORSE && !vehicle.clientSimulatesRide && vehicle.ticks > 0 && VehicleTicker.clientSimulates(this.player, vehicle)) {
+            vehicle.ticks = 0;
+            vehicle.stillTicks = 0;
+            vehicle.setMobJumping(false);
+        }
+        // The vehicle's position before this tick, if the player's state holds it: after an earlier tick of the ride, or in a boat's kept actor state while the driver's input is rider format.
+        final Vec3 actorStart = (awaitingBoatInput ? vehicle.boatActorState != null : vehicle.ticks > 0) ? this.player.stateVector.position.clone() : null;
         final float actorStartYaw = vehicle.actorRotation.yaw;
         final VehicleTicker ticker = VehicleTicker.forVehicle(this.player, vehicle);
 
@@ -89,19 +97,18 @@ public class VehiclePredictionRunner {
         if (vehicle.type == VehicleType.BOAT && vehicle.driver && cache != null) {
             cache.setBoatVelocity(this.player.stateVector.velocity.clone());
         }
+        // The rider sits on the vehicle as it was at the start of the tick.
+        if ((ticker instanceof BoatTicker || ticker instanceof HorseTicker) && !ticker.held() && switchCache != null) {
+            final VehicleData.BoatRenderPose start = this.startPose(actorStart, actorStartYaw);
+            PositionPassenger.seat(this.player, start.position().up(switchCache.getYOffset()), start.yaw());
+        }
         if (awaitingBoatInput) {
             vehicle.boatActorState = new VehicleData.BoatActorState(this.player.stateVector.position.clone(), this.player.stateVector.velocity.clone(), vehicle.box(),
                     vehicle.actorRotation.pitch, vehicle.actorRotation.yaw, vehicle.yawVelocity, vehicle.isOnGround());
             vehicle.riderCoordinates = !vehicle.inputClaimsClientPrediction;
             if (vehicle.riderCoordinates) {
-                // On the first control tick, the render pose (before interpolation) and the physics pose (after interpolation) differ.
-                // Use the render pose here. The yaw of this tick is an approximation of the client's frame-interpolated RenderRotation.
-                final var render = vehicle.firstControlRenderPose;
-                if (render != null) {
-                    this.projectRider(render.position(), render.yaw());
-                } else {
-                    this.projectRider(actorStart == null ? this.player.stateVector.position : actorStart, actorStart == null ? vehicle.actorRotation.yaw : actorStartYaw);
-                }
+                final VehicleData.BoatRenderPose start = this.startPose(actorStart, actorStartYaw);
+                this.projectRider(start.position(), start.yaw());
             }
             if (invalidInput) {
                 this.player.getTeleportUtil().correct();
@@ -161,6 +168,16 @@ public class VehiclePredictionRunner {
         }
     }
 
+    // The vehicle's pose at the start of the tick, which the client shows: the render pose on a first control tick (it differs from the physics pose after interpolation),
+    // else the pose before the tick, else the pose after it. The start yaw stands in for the client's frame-interpolated RenderRotation.
+    private VehicleData.BoatRenderPose startPose(final Vec3 actorStart, final float actorStartYaw) {
+        final VehicleData vehicle = this.player.getVehicleData();
+        if (vehicle.firstControlRenderPose != null) {
+            return vehicle.firstControlRenderPose;
+        }
+        return actorStart == null ? new VehicleData.BoatRenderPose(this.player.stateVector.position, vehicle.actorRotation.yaw) : new VehicleData.BoatRenderPose(actorStart, actorStartYaw);
+    }
+
     private void restoreActor(final VehicleData.BoatActorState actor) {
         this.player.setPos(actor.position().clone());
         this.player.stateVector.velocity = actor.velocity().clone();
@@ -174,7 +191,7 @@ public class VehiclePredictionRunner {
 
     private void projectRider(final Vec3 actorPosition, final float actorYaw) {
         final Vec3 actor = new Vec3(actorPosition.x, actorPosition.y + VehicleType.BOAT_OFFSET, actorPosition.z);
-        final Vec3 seat = MathUtil.seatPosition(actor, actorYaw, this.player.seatOffset);
+        final Vec3 seat = PositionPassenger.seat(this.player, actor, actorYaw);
         this.player.setPos(seat.down(this.player.getYOffset()));
         this.player.nativeOriginY = seat.y;
         this.player.stateVector.velocity = Vec3.ZERO.clone();
