@@ -7,6 +7,7 @@ import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.StringUtil;
 import ac.boar.anticheat.util.block.BlockUtil;
@@ -198,8 +199,8 @@ public final class ItemTransactionValidator {
                     return fail("ITEM_USE: held item mismatch, heldSlot=" + inventory.heldItemSlot + ", predicted=" + describe(SD1) + ", claimed=" + describe(packet.getItemInHand()));
                 }
 
-                // ItemUseInventoryTransaction::handle (0x109819d6c) measures from the player's position, which is the feet plus the Y offset, to the clicked block's corner.
-                final Vec3 playerPosition = player.stateVector.position.up(player.getYOffset());
+                // ItemUseInventoryTransaction::handle (0x109819d6c) measures from the player's position to the clicked block's corner.
+                final Vec3 playerPosition = PositionPassenger.eyes(player);
                 float distance = playerPosition.toVector3f().distanceSquared(position.getX(), position.getY(), position.getZ());
                 boolean isValidPos = MathUtil.isValid(position);
                 // ItemUseInventoryTransaction::handle checks no reach for a click on the air or a spear jab, which name no block. GameMode::baseUseItemAsAttack sends the jab as action 3 at 0, 0, 0.

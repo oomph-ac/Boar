@@ -12,6 +12,7 @@ import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.block.BlockUtil;
 import ac.boar.anticheat.util.math.Direction;
@@ -705,7 +706,7 @@ public class BlockBreak extends BaseCheck {
     }
 
     private Vec3 eyes() {
-        return player.stateVector.position.up(player.getYOffset());
+        return PositionPassenger.eyes(player);
     }
 
     private void reset() {
@@ -833,7 +834,8 @@ public class BlockBreak extends BaseCheck {
         }
         final float headY = player.nativeOriginY - player.headSampleOffsetY;
         final int y = GenericMath.floor(headY);
-        final BoarBlockState block = player.compensatedWorld.getBlockState(GenericMath.floor(player.stateVector.position.x), y, GenericMath.floor(player.stateVector.position.z), 0);
+        final Vec3 feet = PositionPassenger.feet(player);
+        final BoarBlockState block = player.compensatedWorld.getBlockState(GenericMath.floor(feet.x), y, GenericMath.floor(feet.z), 0);
         if (!block.is(Blocks.WATER)) {
             return false;
         }

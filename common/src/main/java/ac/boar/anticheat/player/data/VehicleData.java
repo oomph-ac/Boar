@@ -396,6 +396,8 @@ public class VehicleData {
     public BoatRenderPose firstControlRenderPose;
     // The rider's last seat, null until the ride first seats the rider.
     public Vec3 riderSeat;
+    // The rider's seat when the last ride input began.
+    public Vec3 riderPrevSeat;
     private boolean driverSwitchTickAvailable;
     private long driverSwitchDecisionTick = Long.MIN_VALUE, driverSwitchTick = Long.MIN_VALUE;
 

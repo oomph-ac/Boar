@@ -5,7 +5,7 @@ import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 
-// Seats the rider as the client does on every tick of a ride.
+// Seats the rider as the client does on every tick of a ride, and gives the rider's own feet and eyes.
 public final class PositionPassenger {
     private PositionPassenger() {
     }
@@ -27,7 +27,24 @@ public final class PositionPassenger {
         if (vehicle == null || vehicle.riderSeat == null) {
             return player.stateVector.position;
         }
-        final Vec3 seat = vehicle.riderSeat;
+        return under(player, vehicle.riderSeat);
+    }
+
+    // As feet, one input earlier. In the first seated input, the current seat.
+    public static Vec3 prevFeet(final BoarPlayer player) {
+        final VehicleData vehicle = player.getVehicleData();
+        if (vehicle == null || vehicle.riderSeat == null) {
+            return player.stateVector.prevPosition;
+        }
+        return under(player, vehicle.riderPrevSeat == null ? vehicle.riderSeat : vehicle.riderPrevSeat);
+    }
+
+    // The player's position as the client holds it, at eye level: the seat once the ride seats the rider.
+    public static Vec3 eyes(final BoarPlayer player) {
+        return feet(player).up(player.getPlayerYOffset());
+    }
+
+    private static Vec3 under(final BoarPlayer player, final Vec3 seat) {
         return new Vec3(seat.x, seat.y - player.getPlayerYOffset(), seat.z);
     }
 }

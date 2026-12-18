@@ -5,6 +5,7 @@ import ac.boar.anticheat.check.api.BaseCheck;
 import ac.boar.anticheat.check.api.impl.PacketCheck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.Pair;
 import ac.boar.anticheat.util.math.Box;
@@ -105,7 +106,7 @@ public final class Reach extends BaseCheck implements PacketCheck {
         this.pending.add(new PendingAttack(
                 packet,
                 entity,
-                new Pair<>(player.stateVector.prevPosition, player.stateVector.position),
+                new Pair<>(PositionPassenger.prevFeet(player), PositionPassenger.feet(player)),
                 new Pair<>(entity.getCurrent().getPrevPos(), entity.getCurrent().getPos()),
                 shown,
                 player.stateVector.position.squaredDistanceTo(player.claim.position()) > 0.000001 || player.stateVector.prevPosition.squaredDistanceTo(player.prevClaim.position()) > 0.000001

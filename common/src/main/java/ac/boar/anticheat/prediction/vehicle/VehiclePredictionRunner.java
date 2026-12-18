@@ -17,6 +17,7 @@ public class VehiclePredictionRunner {
 
     public void run() {
         final VehicleData vehicle = this.player.getVehicleData();
+        vehicle.riderPrevSeat = vehicle.riderSeat;
         // A sliding clear is proposed for one input only (VehicleData.pendingSlidingClear). Start this input without one.
         vehicle.pendingSlidingClear = false;
         final boolean awaitingBoatInput = vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.type == VehicleType.BOAT;
