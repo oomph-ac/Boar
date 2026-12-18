@@ -384,15 +384,14 @@ public class HorseTicker extends VehicleTicker {
      * So the claim must be inside one of the two FollowerEnvelope sets (built only from times Boar saw), plus at most the x/z length of firstMove
      * (the clamped start velocity, mountStartVelocity). Only the float-precision slack is added.
      * In-game testing showed mounts right after a long teleport stay inside the sets.
-     * Without a trusted set for this tick (no history yet, the history did not tick, or no latency reply came back yet), we take the horse as
-     * shown where the server has it. The claim must then be within the first move's x/z length of the tracked position.
+     * Without a trusted set for this tick we take the horse as shown where the server has it: the claim must then be within the first move's x/z length of the tracked position.
      */
     private boolean mountNear(final EntityCache cache, final Vec3 tracked, final Vec3 firstMove) {
         final Vec3 claim = this.player.claim.position();
         final float allowance = (float) Math.hypot(firstMove.x, firstMove.z);
         final var history = cache.getFollowerHistory();
         final var envelope = history == null ? null : history.envelope();
-        if (history == null || !history.tickedAt(this.player.tick) || envelope.assumedNow()) {
+        if (history == null || !history.tickedAt(this.player.tick) || !envelope.trusted()) {
             return claim.distanceTo(tracked) <= allowance + PositionSet.slack(claim.x, claim.y, claim.z);
         }
         final float x = claim.x, y = claim.y + cache.getYOffset(), z = claim.z;

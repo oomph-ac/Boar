@@ -435,7 +435,7 @@ public final class FollowerHistory {
         this.advance();
         this.envelope.advanceForControl();
         this.envelopeControlSet = this.envelope.shownSet().copy();
-        this.envelopeControlTrusted = !this.envelope.assumedNow();
+        this.envelopeControlTrusted = this.envelope.trusted();
         final FollowerEnvelope.YawRange yaws = this.envelope.shownYaw();
         if (yaws.full()) {
             this.envelopeControlYawOffsets = null;

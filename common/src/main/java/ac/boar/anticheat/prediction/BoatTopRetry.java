@@ -22,7 +22,7 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
  *   This also covers both players standing on the boat at different heights.
  * - We had a vertical collision and the client claims none: try the lowest top in the set.
  * In-game testing showed corrections on deep water exits without this retry. With it, the retries were kept.
- * Not covered: a boat this player did not drive, a knockback tick, a boat whose envelope is not trusted yet (no ACK answered),
+ * Not covered: a boat this player did not drive, a knockback tick, a boat whose envelope set is not trusted,
  * and a boat whose follower history did not tick this tick or whose clock is not trusted (FollowerHistory.untrustedClockReason;
  * CompensatedWorldImpl.trustedBoatCollisionBox then gives no box).
  */
@@ -65,7 +65,7 @@ public final class BoatTopRetry {
             }
             final float top = shape.maxY;
             final var envelope = history.envelope();
-            if (envelope.assumedNow()) {
+            if (!envelope.trusted()) {
                 continue;
             }
             // The set the top can be in: the envelope's render set moved by the top's offset from the render position.

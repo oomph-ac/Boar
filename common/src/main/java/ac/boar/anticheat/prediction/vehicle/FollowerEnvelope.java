@@ -132,6 +132,10 @@ public final class FollowerEnvelope {
     private static final int REST_TICKS = 3;
     // Ticks of the timings' history kept: a walk past the last entry, one entry a tick, that is longer than this has passed more entries than we keep.
     private static final int PAST_TICKS = FollowerHistory.MAX_ENTRIES;
+    // Blocks of a set that can still come from a tick with beforeKept set, past which checks do not trust the set.
+    private static final float STALE_REACH = 0.1F;
+    // Oldest the newest answered latency packet gets for an honest client: about two round trips, since in a quiet world Boar sends the next one only after the answer. Older means the client holds its answers.
+    private static final long HELD_ANSWER_NS = 2_000_000_000L;
     private final List<Period> periods = new ArrayList<>();
     private long ticks;
 
@@ -147,6 +151,14 @@ public final class FollowerEnvelope {
     private YawRange sideYaw;
     private int sideMask;
     private boolean assumedNow;
+    // True this tick when the earliest timing gives no tight limit on where the client shows the vehicle, so checks do not trust the set.
+    private boolean beforeKept;
+    // True this tick when the newest latency packet the client answered was sent more than HELD_ANSWER_NS ago.
+    private boolean held;
+    // True once the cap dropped an entry since the last reset.
+    private boolean dropped;
+    // How much of the target, shown and render sets can still come from a tick with beforeKept set, and how wide the sets were then.
+    private float staleTarget, staleShown, staleRender, staleSize;
     // The lower entry of the last pick, for the earliest and the latest timing. The client never looks up before its last lower entry.
     private Entry earliestFrom, latestFrom;
     // The entry after each timing's last lower entry once a step reached it and the client dropped the lower entry, or null. A later pick of the same
@@ -189,6 +201,7 @@ public final class FollowerEnvelope {
         this.pastCount = 0;
         this.settled = false;
         this.tickedSequence = this.nextSequence;
+        this.dropped = false;
     }
 
     private void setPoint(final float x, final float y, final float z, final float yaw) {
@@ -199,6 +212,7 @@ public final class FollowerEnvelope {
         this.shown = PositionSet.point(x, y, z);
         this.render = PositionSet.point(x, y, z);
         this.targetYaw = this.shownYaw = YawRange.point(yaw);
+        this.staleTarget = this.staleShown = this.staleRender = this.staleSize = 0;
     }
 
     // First tick without control: the client adds its own pose as an entry, stamped with its "now"
@@ -260,6 +274,7 @@ public final class FollowerEnvelope {
         this.settled = false;
         while (this.entries.size() > FollowerHistory.MAX_ENTRIES) {
             this.entries.remove(0);
+            this.dropped = true;
         }
     }
 
@@ -335,6 +350,7 @@ public final class FollowerEnvelope {
             return;
         }
         this.render = this.shown.copy();
+        this.staleRender = this.staleShown;
         this.advance();
         this.selectTarget(nowLowerNs, nowNs);
         this.tickedSequence = this.nextSequence;
@@ -347,6 +363,7 @@ public final class FollowerEnvelope {
         PositionSet result = null;
         YawRange yaw = null;
         int mask = 0;
+        float stale = 0;
         for (int remaining = 0; remaining <= FollowerHistory.LERP_STEPS; remaining++) {
             if ((this.remainingMask & (1 << remaining)) == 0) {
                 continue;
@@ -358,7 +375,9 @@ public final class FollowerEnvelope {
                 // steps left anywhere in the shown set for a few ticks; the others are at the target.
                 next = this.shown.hull(this.target);
                 nextYaw = this.shownYaw.hull(this.targetYaw);
+                stale = Math.max(stale, Math.max(this.staleShown, this.staleTarget));
             } else if (remaining <= 1) {
+                stale = Math.max(stale, this.staleTarget);
                 // A client with one step left, or none for REST_TICKS ticks, is at its target, which is in the path.
                 next = this.target.copy();
                 nextYaw = this.targetYaw;
@@ -366,6 +385,7 @@ public final class FollowerEnvelope {
                 next = this.shown.copy();
                 next.mixInPlace(this.target, 1.0F / remaining);
                 nextYaw = this.shownYaw.mix(this.targetYaw, 1.0F / remaining);
+                stale = Math.max(stale, this.staleShown * (1.0F - 1.0F / remaining) + this.staleTarget / remaining);
             }
             result = result == null ? next : result.hull(next);
             yaw = yaw == null ? nextYaw : yaw.hull(nextYaw);
@@ -386,6 +406,7 @@ public final class FollowerEnvelope {
                     next = this.shown.copy();
                     next.mixInPlace(this.sideTarget, 1.0F / remaining);
                     nextYaw = this.shownYaw.mix(this.sideYaw, 1.0F / remaining);
+                    stale = Math.max(stale, this.staleShown * (1.0F - 1.0F / remaining));
                 }
                 result = result.hull(next);
                 yaw = yaw.hull(nextYaw);
@@ -401,6 +422,7 @@ public final class FollowerEnvelope {
         this.shown = result;
         this.shownYaw = yaw;
         this.remainingMask = mask;
+        this.staleShown = stale;
     }
 
     private void selectTarget(final long nowLowerNs, final long nowNs) {
@@ -421,6 +443,8 @@ public final class FollowerEnvelope {
         }
 
         this.lowNowNs = lowNs;
+        this.beforeKept = false;
+        this.held = nowNs - lowNs > HELD_ANSWER_NS;
         final Pick earliest = this.pick(queryLoNs, true, this.earliestFrom, this.earliestReached, lookups),
                 latest = this.pick(queryHiNs, false, this.latestFrom, this.latestReached, lookups);
         if (earliest != null && !earliest.keeps()) {
@@ -450,6 +474,7 @@ public final class FollowerEnvelope {
                 && (this.periods.isEmpty() || this.ticks - this.periods.getLast().tick() >= FollowerHistory.SMOOTH_STEPS);
         final boolean ahead = earliest != null && earliest.ahead() || latest != null && latest.ahead();
         if (!ahead && (earliest == null || earliest.keeps()) && (latest == null || latest.keeps())) {
+            this.markStale();
             return;
         }
         // No timing picks before its last lower entry again, so the entries before both are done with, as the client drops them.
@@ -495,7 +520,9 @@ public final class FollowerEnvelope {
         } else if (earliest.keeps() || latest.keeps()) {
             // A timing keeps its target, which is in the path, and the steps it had left.
             this.remainingMask |= 1 << FollowerHistory.LERP_STEPS;
+            this.staleTarget = 0;
         } else {
+            this.staleTarget = 0;
             if (earliest.pastLast() || latest.pastLast()) {
                 final Entry last = this.entries.getLast();
                 final PositionSet lastPlace = PositionSet.point(last.x, last.y, last.z);
@@ -510,6 +537,18 @@ public final class FollowerEnvelope {
         }
         this.target = next;
         this.targetYaw = nextYaw;
+        this.markStale();
+    }
+
+    private void markStale() {
+        if (this.beforeKept) {
+            this.staleTarget = 1;
+            this.staleSize = Math.max(width(this.target), Math.max(width(this.shown), width(this.render)));
+        }
+    }
+
+    private static float width(final PositionSet set) {
+        return Math.max(set.maxX() - set.minX(), Math.max(set.maxY() - set.minY(), set.maxZ() - set.minZ()));
     }
 
     // The upper entry when the pick's step reached it, or null. The client then drops the lower entry (tickNextPosition 0x1047ff9f0). A pick of the
@@ -568,8 +607,12 @@ public final class FollowerEnvelope {
         }
         if (lowerIndex < 0) {
             if (this.pickedSinceReset || size != 2 || !this.entries.get(0).validStart) {
+                // The lookup is before every entry kept: the set can miss the client when an entry it needs was dropped, and reaches back over the whole path when answers are held.
+                this.beforeKept |= lateStamps && (prevFrom != null || this.dropped || this.held);
                 return prevFrom == null ? null : new Pick(prevFrom, prevFrom, null, 1.0F, true, false);
             }
+            // A step back from a new history's first two entries goes past the path, so the set can miss the client.
+            this.beforeKept |= lateStamps;
             return new Pick(this.entries.get(0), this.entries.get(1), this.point(0, 1, stamps, queryNs), this.alpha(0, 1, stamps, queryNs), false, false);
         }
         int upperIndex = -1;
@@ -721,6 +764,7 @@ public final class FollowerEnvelope {
     public void resync(final long nowLowerNs, final long nowNs) {
         PositionSet box = this.shown.hull(this.target);
         YawRange yaw = this.shownYaw.hull(this.targetYaw);
+        final float staleBox = Math.max(this.staleShown, this.staleTarget);
         final long fromSequence = Math.min(this.tickedSequence, this.earliestFrom == null ? Long.MAX_VALUE : this.earliestFrom.sequence);
         final List<float[]> points = new ArrayList<>();
         for (final Entry entry : this.entries) {
@@ -739,6 +783,8 @@ public final class FollowerEnvelope {
         this.shown = box.hull(this.target);
         this.shownYaw = yaw.hull(this.targetYaw);
         this.render = this.shown.copy();
+        this.staleShown = this.staleRender = Math.max(staleBox, this.staleTarget);
+        this.markStale();
         this.remainingMask = 0b1111;
         this.tickedSequence = this.nextSequence;
     }
@@ -761,11 +807,12 @@ public final class FollowerEnvelope {
     // First tick of local control (FollowerHistory.advanceForControl): finish the step, pick no target. The shown set after it is shownSet/shownYaw.
     public void advanceForControl() {
         this.render = this.shown.copy();
+        this.staleRender = this.staleShown;
         this.advance();
     }
 
-    public boolean assumedNow() {
-        return this.assumedNow;
+    public boolean trusted() {
+        return !this.assumedNow && !this.beforeKept && Math.max(this.staleShown, this.staleRender) * this.staleSize <= STALE_REACH;
     }
 
     // Where the client can show the vehicle at the start of this tick (collision uses this), and after this tick's step.
