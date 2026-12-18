@@ -20,7 +20,7 @@ public class PostAuthInputPackets {
             if (player.getTeleportUtil().getPendingTeleports() > 0 && player.getVehicleData() == null) {
                 packet.setPosition(player.getTeleportUtil().getPendingTeleportPosition().toVector3f());
             } else {
-                packet.setPosition(player.stateVector.position.add(0, player.getYOffset(), 0).toVector3f());
+                packet.setPosition(player.nativePosition().toVector3f());
             }
         }
         LegacyAuthInputPackets.correctInputData(player, packet);

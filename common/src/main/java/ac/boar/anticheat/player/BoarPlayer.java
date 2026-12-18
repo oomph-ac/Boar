@@ -616,6 +616,11 @@ public final class BoarPlayer extends PlayerData {
         this.nativeOriginY = this.getYOffset() + vec3.y; // done in FinalizeMoveSystemImpl::tickFinalizeMoveSystem
     }
 
+    // The position as the client holds it and sends it.
+    public Vec3 nativePosition() {
+        return new Vec3(this.stateVector.position.x, this.nativeOriginY, this.stateVector.position.z);
+    }
+
     public float getYOffset() {
         if (this.getVehicleData() != null) {
             if (this.getVehicleData().type == VehicleType.BOAT) {

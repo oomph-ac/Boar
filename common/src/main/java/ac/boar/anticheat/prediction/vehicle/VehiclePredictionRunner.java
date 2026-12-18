@@ -176,6 +176,7 @@ public class VehiclePredictionRunner {
         final Vec3 actor = new Vec3(actorPosition.x, actorPosition.y + VehicleType.BOAT_OFFSET, actorPosition.z);
         final Vec3 seat = MathUtil.seatPosition(actor, actorYaw, this.player.seatOffset);
         this.player.setPos(seat.down(this.player.getYOffset()));
+        this.player.nativeOriginY = seat.y;
         this.player.stateVector.velocity = Vec3.ZERO.clone();
         this.player.getMovementTrace().log("boat: rider-format validation seat=" + this.player.stateVector.position
                 + ", retained actor=" + this.player.getVehicleData().boatActorState.position());

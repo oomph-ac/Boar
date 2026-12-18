@@ -68,6 +68,7 @@ public class ServerDataPackets {
             player.compensatedWorld.markSpawn(SpawnSource.START_GAME_WORLD_SPAWN, player.compensatedWorld.getDimension(), start.getDefaultSpawn().getX(), start.getDefaultSpawn().getZ());
         }
         player.setPos(playerPosition, false);
+        player.nativeOriginY = wirePosition.y;
         player.boxFromPosition = true;
         player.stateVector.prevPosition = playerPosition.clone();
         player.claim = player.claim.withPosition(playerPosition.clone(), player.nativeOriginY);

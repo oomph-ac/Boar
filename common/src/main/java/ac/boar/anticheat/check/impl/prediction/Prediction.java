@@ -180,11 +180,13 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         }
 
         final Vec3 diff = player.claim.position().subtract(player.stateVector.position);
+        final float nativeY = player.nativeOriginY;
         player.setPos(player.stateVector.position.add(
                 MathUtil.clamp(diff.x, -maxDrift, maxDrift),
                 0,
                 MathUtil.clamp(diff.z, -maxDrift, maxDrift)
         ), false);
+        player.nativeOriginY = nativeY;
 
         if (diff.lengthSquared() > 1e-8) {
             Boar.debug(player.getSession().name() + ": [movement-debug] drifted server position tick=" + player.tick + " newPos=" + player.stateVector.position + " remaining=" + player.stateVector.position.subtract(player.claim.position()), Boar.DebugMessage.INFO);

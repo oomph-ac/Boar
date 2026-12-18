@@ -49,7 +49,7 @@ public class TeleportHandler {
         if (steps > 0) {
             // MovementInterpolatorSystemImpl::_tickSystem clears velocity before each interpolation step
             final Vec3 target = teleports.getInterpolationTarget();
-            final Vec3 origin = new Vec3(player.stateVector.position.x, player.nativeOriginY, player.stateVector.position.z);
+            final Vec3 origin = player.nativePosition();
             final Vec3 next = PositionInterpolator.step(origin, target, steps);
             teleports.setPacketPosition(next);
             player.stateVector.velocity = Vec3.ZERO.clone();
@@ -69,7 +69,7 @@ public class TeleportHandler {
             }
             player.bestPossibility = Vector.NONE;
             player.lastTickFinalVelocity = player.stateVector.velocity.clone();
-            teleports.updateLastKnownValid(new Vec3(player.stateVector.position.x, player.nativeOriginY, player.stateVector.position.z));
+            teleports.updateLastKnownValid(player.nativePosition());
         }
         return skipTravel;
     }

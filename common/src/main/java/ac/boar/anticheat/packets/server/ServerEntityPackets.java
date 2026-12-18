@@ -407,6 +407,7 @@ public class ServerEntityPackets {
         // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
         player.abilities.setBase(Ability.FLYING, false);
         ride.type = entity.getVehicleType();
+        player.nativeOriginY = player.stateVector.position.y + player.getYOffset();
         ride.driver = entity.isControlledBy(player.uniqueEntityId);
         ride.needsVehicleRestart = true;
         ride.boatTakeover = BoatTakeoverTransition.arm(player, ride, entity);
