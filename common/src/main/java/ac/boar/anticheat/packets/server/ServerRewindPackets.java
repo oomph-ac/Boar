@@ -18,7 +18,7 @@ public final class ServerRewindPackets {
     }
 
     public static void onEntityData(final BoarPlayer player, final BoarPacketContext context, final SetEntityDataPacket packet) {
-        if (packet != player.correctionMetadataPacket) {
+        if (context.sender() != BoarPacketContext.Sender.BOAR) {
             packet.setTick(0L);
         }
     }
@@ -28,7 +28,7 @@ public final class ServerRewindPackets {
     }
 
     public static void onAttributes(final BoarPlayer player, final BoarPacketContext context, final UpdateAttributesPacket packet) {
-        if (packet != player.correctionAttributesPacket) {
+        if (context.sender() != BoarPacketContext.Sender.BOAR) {
             packet.setTick(0L);
         }
     }

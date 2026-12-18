@@ -41,8 +41,6 @@ import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
-import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
-import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
 
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -132,9 +130,7 @@ public class PlayerData {
 
     public boolean clientNeedsMovementSpeedAttributeUpdate = false;
     public volatile AttributeData lastMovementAttribute;
-    public volatile UpdateAttributesPacket correctionAttributesPacket;
     public volatile EnumMap<EntityFlag, Boolean> lastServerFlags;
-    public volatile SetEntityDataPacket correctionMetadataPacket;
 
     // Effect status related
     public final MobEffectsComponent mobEffects = this.entityContext.addComponent(MobEffectsComponent.TYPE, new MobEffectsComponent());

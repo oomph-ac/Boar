@@ -5,11 +5,19 @@ import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 // One packet on its way through Boar.
 public final class BoarPacketContext {
+    public enum Sender {
+        CLIENT,
+        SERVER,
+        BOAR
+    }
+
     private final BoarPlayer player;
     private final BedrockPacket packet;
+    private final Sender sender;
     // Read once, so that holding back the acknowledgments and dropping the packet for a throw agree when another thread switches it.
     final boolean mitigationsOff;
     private final List<Runnable> postTasks = new ArrayList<>();
@@ -30,9 +38,10 @@ public final class BoarPacketContext {
     private String cancelReason;
     private boolean cancelledByStep;
 
-    public BoarPacketContext(BoarPlayer player, BedrockPacket packet) {
+    public BoarPacketContext(BoarPlayer player, BedrockPacket packet, Sender sender) {
         this.player = player;
         this.packet = packet;
+        this.sender = Objects.requireNonNull(sender, "sender");
         this.mitigationsOff = player.disableMitigations();
     }
 
@@ -42,6 +51,10 @@ public final class BoarPacketContext {
 
     public BedrockPacket packet() {
         return this.packet;
+    }
+
+    public Sender sender() {
+        return this.sender;
     }
 
     public boolean cancelled() {

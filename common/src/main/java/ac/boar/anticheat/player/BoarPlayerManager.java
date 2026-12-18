@@ -13,6 +13,7 @@ import ac.boar.mappings.entity.Entity;
 import ac.boar.protocol.BoarBatchAcknowledger;
 import ac.boar.protocol.BoarConnection;
 import ac.boar.protocol.BoarHandlerAdaptor;
+import ac.boar.protocol.CloudburstConnection;
 import io.netty.channel.Channel;
 import org.cloudburstmc.protocol.bedrock.netty.codec.packet.BedrockPacketCodec;
 
@@ -48,16 +49,12 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
     }
 
     /**
-     * Installs the handlers that feed packets into Boar. The default inserts the bidirectional
-     * packet capture and the batch-tail acknowledgment injector directly into the bedrock channel
-     * pipeline, just after the {@link BedrockPacketCodec}.
+     * Installs the handlers that feed packets into Boar: the packet capture and the batch-end acknowledgment injector, just after the {@link BedrockPacketCodec}. The default needs the player's connection to be a {@link CloudburstConnection}.
      *
-     * <p>A platform that already exposes its own packet-event stream can override this to bridge
-     * that stream into {@link ac.boar.protocol.BoarPipeline} instead, so it doesn't run a second
-     * netty codec on the same channel.
+     * <p>A platform that already exposes its own packet-event stream can override this to bridge that stream into {@link ac.boar.protocol.BoarPipeline} instead, so it doesn't run a second netty codec on the same channel.
      */
     protected void installHandlers(BoarPlayer player, Channel channel) {
-        BoarHandlerAdaptor handlerAdaptor = new BoarHandlerAdaptor(player, (BedrockPacketCodec) channel.pipeline().get(BedrockPacketCodec.NAME));
+        BoarHandlerAdaptor handlerAdaptor = new BoarHandlerAdaptor(player, (BedrockPacketCodec) channel.pipeline().get(BedrockPacketCodec.NAME), (CloudburstConnection) player.getConnection());
         channel.pipeline().addAfter(BedrockPacketCodec.NAME, BoarHandlerAdaptor.NAME, handlerAdaptor);
         player.setPacketInjector(handlerAdaptor);
         // Sits between BedrockPacketCodec and BoarHandlerAdaptor in pipeline order — outbound

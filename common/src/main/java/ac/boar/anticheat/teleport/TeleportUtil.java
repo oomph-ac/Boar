@@ -366,7 +366,6 @@ public class TeleportUtil {
         packet.getMetadata().putFlags(flags);
         packet.setTick(player.simulationFrame);
 
-        player.correctionMetadataPacket = packet;
         this.player.getConnection().sendPacket(packet);
     }
 
@@ -393,7 +392,6 @@ public class TeleportUtil {
                 last == null ? min : last.getDefaultMinimum(), last == null ? max : last.getDefaultMaximum(), movement.getBaseValue(), modifiers))));
         packet.setTick(player.simulationFrame);
 
-        player.correctionAttributesPacket = packet;
         this.player.getConnection().sendPacket(packet);
     }
 

@@ -159,7 +159,7 @@ public class ServerDataPackets {
         }
 
         // Our own metadata sent with a correction: the client only uses it for the replay (it has a tick).
-        if (packet == player.correctionMetadataPacket) {
+        if (context.sender() == BoarPacketContext.Sender.BOAR) {
             return;
         }
 
@@ -243,7 +243,7 @@ public class ServerDataPackets {
                 for (final AttributeData data : packet.getAttributes()) {
                     if (data.getName().equals("minecraft:movement")) {
                         Boar.debug(player.getSession().name() + ": [speed-debug] tick=" + player.tick
-                                + (packet == player.correctionAttributesPacket ? " correction sent speed value=" : " server sent speed value=") + data.getValue()
+                                + (context.sender() == BoarPacketContext.Sender.BOAR ? " correction sent speed value=" : " server sent speed value=") + data.getValue()
                                 + " base=" + data.getDefaultValue() + " mods=" + data.getModifiers() + " -> we send " + stripModifiers(data).getValue()
                                 + " base=" + stripModifiers(data).getDefaultValue(), Boar.DebugMessage.INFO);
                     }

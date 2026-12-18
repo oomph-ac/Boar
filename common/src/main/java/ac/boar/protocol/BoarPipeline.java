@@ -11,13 +11,19 @@ public final class BoarPipeline {
     }
 
     public static void fromClient(BoarPacketContext context) {
-        run(context, BoarClientRoutes.get(context.packet().getClass()), true);
+        if (context.sender() != BoarPacketContext.Sender.CLIENT) {
+            throw new IllegalArgumentException("fromClient takes only packets from the client, not from " + context.sender());
+        }
+        run(context, BoarClientRoutes.get(context.packet().getClass()));
     }
 
     public static void fromServer(BoarPacketContext context) {
+        if (context.sender() == BoarPacketContext.Sender.CLIENT) {
+            throw new IllegalArgumentException("fromServer takes only packets from the server or Boar, not from " + context.sender());
+        }
         final int held = context.player().beginServerRoute(!context.mitigationsOff);
         try {
-            run(context, BoarServerRoutes.get(context.packet().getClass()), false);
+            run(context, BoarServerRoutes.get(context.packet().getClass()));
         } finally {
             context.player().endServerRoute(held, context.dropped);
         }
@@ -33,7 +39,8 @@ public final class BoarPipeline {
         return BoarServerRoutes.types();
     }
 
-    private static void run(BoarPacketContext context, BoarRoute<?> route, boolean fromClient) {
+    private static void run(BoarPacketContext context, BoarRoute<?> route) {
+        final boolean fromClient = context.sender() == BoarPacketContext.Sender.CLIENT;
         final BoarPacketHookRegistry hooks = Boar.getInstance().getPacketHookRegistry();
         if (hooks.isEmpty()) {
             route.run(context);

@@ -16,6 +16,7 @@ import java.util.List;
 public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapper, BedrockPacketWrapper> implements PacketInjector {
     private final BoarPlayer player;
     private final BedrockPacketCodec codec;
+    private final CloudburstConnection connection;
 
     public static final String NAME = "boar-packet-handler";
 
@@ -64,11 +65,12 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
 
     @Override
     protected void encode(ChannelHandlerContext ctx, BedrockPacketWrapper msg, List<Object> out) {
+        final BoarPacketContext.Sender sender = this.connection.takeMark(msg.getPacket()) ? BoarPacketContext.Sender.BOAR : BoarPacketContext.Sender.SERVER;
         if (player.isClosed()) {
             return;
         }
 
-        final BoarPacketContext context = new BoarPacketContext(this.player, msg.getPacket());
+        final BoarPacketContext context = new BoarPacketContext(this.player, msg.getPacket(), sender);
         try {
             BoarPipeline.fromServer(context);
         } catch (Exception e) {
@@ -106,7 +108,7 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
             return;
         }
 
-        final BoarPacketContext context = new BoarPacketContext(this.player, msg.getPacket());
+        final BoarPacketContext context = new BoarPacketContext(this.player, msg.getPacket(), BoarPacketContext.Sender.CLIENT);
         try {
             BoarPipeline.fromClient(context);
         } catch (Exception e) {
