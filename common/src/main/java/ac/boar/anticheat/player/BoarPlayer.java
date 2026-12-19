@@ -29,6 +29,7 @@ import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.accessor.WorldAccessor;
 import ac.boar.anticheat.player.data.HorseJumpInput;
 import ac.boar.anticheat.player.data.PlayerData;
+import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.teleport.TeleportUtil;
@@ -61,6 +62,7 @@ import ac.boar.protocol.BoarConnection;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
+import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -621,16 +623,22 @@ public final class BoarPlayer extends PlayerData {
         return new Vec3(this.stateVector.position.x, this.nativeOriginY, this.stateVector.position.z);
     }
 
+    // The Y offset of what player.stateVector holds: the vehicle's body or the player.
     public float getYOffset() {
-        if (this.getVehicleData() != null) {
-            if (this.getVehicleData().type == VehicleType.BOAT) {
-                return VehicleType.BOAT_OFFSET;
-            }
+        final VehicleData vehicle = this.getVehicleData();
+        return vehicle != null && vehicle.bodyIsVehicle ? vehicle.bodyYOffset() : this.getPlayerYOffset();
+    }
 
-            return 0;
-        }
+    // The Y offset of the position in this input. With IN_CLIENT_PREDICTED_IN_VEHICLE the client sends the position of the vehicle it rides, else its own (LocalPlayer::sendInput 0x1037bf9b4).
+    public float claimYOffset(final PlayerAuthInputPacket packet) {
+        final VehicleData vehicle = this.getVehicleData();
+        return vehicle != null && packet.getInputData().contains(PlayerAuthInputData.IN_CLIENT_PREDICTED_IN_VEHICLE) ? vehicle.bodyYOffset() : this.getPlayerYOffset();
+    }
 
-        return this.getPlayerYOffset();
+    // Whether the claim is in the form player.stateVector holds, so the state may take it: a client can send its own position where Boar holds the vehicle's body, or the reverse.
+    public boolean claimInStateForm() {
+        final VehicleData vehicle = this.getVehicleData();
+        return vehicle == null || vehicle.bodyIsVehicle == vehicle.inputClaimsClientPrediction;
     }
 
     // MovePlayer, Respawn and ChangeDimension positions for ourselves use this Y offset, even while riding.

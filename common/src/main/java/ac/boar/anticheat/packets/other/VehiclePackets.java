@@ -248,7 +248,7 @@ public class VehiclePackets {
         // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer. Without the actor the client rides nothing and flies on.
         if (cache != null) {
             player.abilities.setBase(Ability.FLYING, false);
-            // The ride's offset starts here, and a held ride does not move the player until it can tick.
+            // A held ride does not move the player until it can tick.
             player.nativeOriginY = player.stateVector.position.y + player.getYOffset();
         }
         data.boatTakeover = BoatTakeoverTransition.arm(player, data, cache);

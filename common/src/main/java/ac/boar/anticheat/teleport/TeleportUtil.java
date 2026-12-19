@@ -273,7 +273,7 @@ public class TeleportUtil {
         final CorrectPlayerMovePredictionPacket correction = new CorrectPlayerMovePredictionPacket();
         final boolean vehicleCorrection = this.player.getVehicleData() != null && this.player.getVehicleData().clientSimulatesRide;
         final var boatActor = vehicleCorrection && this.player.getVehicleData().awaitingBoatFormatInput ? this.player.getVehicleData().boatActorState : null;
-        final Vec3 position = boatActor != null ? boatActor.position().up(this.player.getYOffset()) : this.player.nativePosition();
+        final Vec3 position = boatActor != null ? boatActor.position().up(VehicleType.BOAT_OFFSET) : this.player.nativePosition();
         correction.setPosition(position.add(0, vehicleCorrection ? 0 : 0.001f, 0).toVector3f());
         correction.setOnGround(vehicleCorrection ? this.player.getVehicleData().isOnGround() : this.player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         correction.setTick(player.simulationFrame);

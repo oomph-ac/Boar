@@ -40,7 +40,7 @@ public class LegacyAuthInputPackets {
                 MathUtil.clamp(packet.getDelta().getY(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA),
                 MathUtil.clamp(packet.getDelta().getZ(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA)
         );
-        return new ClientClaim(new Vec3(packet.getPosition().down(player.getYOffset())), packet.getPosition().getY(), delta, packet.getMotion(),
+        return new ClientClaim(new Vec3(packet.getPosition().down(player.claimYOffset(packet))), packet.getPosition().getY(), delta, packet.getMotion(),
                 packet.getInputData().contains(PlayerAuthInputData.HORIZONTAL_COLLISION), packet.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION));
     }
 
@@ -95,7 +95,7 @@ public class LegacyAuthInputPackets {
         final boolean hasPendingCorrection = player.getTeleportUtil().hasPendingCorrection();
         final boolean inCorrectionCooldown = player.getTeleportUtil().isCorrectionCooldown();
         final boolean canAcceptClient = !hasPendingCorrection && !inCorrectionCooldown;
-        final boolean acceptPosition = canAcceptClient && offset < player.getPosAcceptanceThreshold() + player.getPositionUlp();
+        final boolean acceptPosition = canAcceptClient && player.claimInStateForm() && offset < player.getPosAcceptanceThreshold() + player.getPositionUlp();
 
         final var vehicle = player.getVehicleData();
         if (vehicle != null && vehicle.type == VehicleType.HORSE) {
@@ -113,8 +113,10 @@ public class LegacyAuthInputPackets {
             }
             player.stateVector.velocity = velocity;
             player.lastTickFinalVelocity = velocity.clone();
-            player.setPos(player.claim.position().clone(), false);
-            player.nativeOriginY = player.claim.nativeOriginY();
+            if (player.claimInStateForm()) {
+                player.setPos(player.claim.position().clone(), false);
+                player.nativeOriginY = player.claim.nativeOriginY();
+            }
         } else {
             final boolean acceptVelocity = canAcceptClient
                     && player.stateVector.velocity.distanceTo(player.claim.delta()) - extraOffset < player.getPosAcceptanceThreshold();

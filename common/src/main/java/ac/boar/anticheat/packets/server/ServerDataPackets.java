@@ -61,7 +61,7 @@ public class ServerDataPackets {
         player.clientSideGeneration = start.isClientSideGenerationEnabled();
 
         final Vec3 wirePosition = new Vec3(start.getPlayerPosition());
-        final Vec3 playerPosition = wirePosition.down(player.getYOffset());
+        final Vec3 playerPosition = wirePosition.down(player.getPlayerYOffset());
         player.compensatedWorld.clearChunks();
         player.compensatedWorld.setDimension(DimensionUtil.dimensionFromId(start.getDimensionId()));
         player.compensatedWorld.markSpawn(SpawnSource.START_GAME_POSITION, player.compensatedWorld.getDimension(), playerPosition.x, playerPosition.z);

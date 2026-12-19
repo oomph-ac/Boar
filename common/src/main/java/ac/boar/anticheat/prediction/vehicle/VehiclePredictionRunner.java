@@ -64,7 +64,7 @@ public class VehiclePredictionRunner {
             this.runDriverSwitchTick(switchCache);
             return;
         }
-        // A horse saddled during the ride becomes the client's to steer: start it like a mount, from the horse, since the position is still the rider's seat.
+        // A horse saddled during the ride becomes the client's to steer: start it like a mount, from the horse, since the player's state still holds the rider.
         if (vehicle.type == VehicleType.HORSE && !vehicle.clientSimulatesRide && vehicle.ticks > 0 && VehicleTicker.clientSimulates(this.player, vehicle)) {
             vehicle.ticks = 0;
             vehicle.stillTicks = 0;
@@ -180,6 +180,7 @@ public class VehiclePredictionRunner {
     }
 
     private void restoreActor(final VehicleData.BoatActorState actor) {
+        this.player.getVehicleData().bodyIsVehicle = true;
         this.player.setPos(actor.position().clone());
         this.player.stateVector.velocity = actor.velocity().clone();
         final VehicleData vehicle = this.player.getVehicleData();
@@ -192,11 +193,9 @@ public class VehiclePredictionRunner {
 
     private void projectRider(final Vec3 actorPosition, final float actorYaw) {
         final Vec3 actor = new Vec3(actorPosition.x, actorPosition.y + VehicleType.BOAT_OFFSET, actorPosition.z);
-        final Vec3 seat = PositionPassenger.seat(this.player, actor, actorYaw);
-        this.player.setPos(seat.down(this.player.getYOffset()));
-        this.player.nativeOriginY = seat.y;
+        PositionPassenger.hold(this.player, PositionPassenger.seat(this.player, actor, actorYaw));
         this.player.stateVector.velocity = Vec3.ZERO.clone();
-        this.player.getMovementTrace().log("boat: rider-format validation seat=" + this.player.stateVector.position
+        this.player.getMovementTrace().log("boat: rider-format validation seat=" + this.player.getVehicleData().riderSeat
                 + ", retained actor=" + this.player.getVehicleData().boatActorState.position());
     }
 }

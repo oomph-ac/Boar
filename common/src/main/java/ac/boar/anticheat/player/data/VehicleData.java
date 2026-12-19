@@ -111,8 +111,7 @@ public class VehicleData {
     // The client leaves on its own on the first input after the request, so the local exit (AuthInputPackets.localExitStart) is decided once per request.
     public boolean localExitDecided;
 
-    // The input's IN_CLIENT_PREDICTED_IN_VEHICLE flag: the client says it predicts the vehicle itself. Then the AuthInput position is the
-    // vehicle position plus the vehicle offset. Not the same as clientSimulatesRide, which Boar decides from server state.
+    // The input's IN_CLIENT_PREDICTED_IN_VEHICLE flag: the client says it predicts the vehicle itself. Not the same as clientSimulatesRide, which Boar decides from server state.
     public boolean inputClaimsClientPrediction;
     // A death exit is decided once per ride, after its first vehicle-format input.
     public boolean horseDeathInputSeen, horseDeathAuthorized, horseDeathDecided;
@@ -394,6 +393,8 @@ public class VehicleData {
     public BoatActorState boatActorState;
     // Set only on the first controlled tick, before its interpolation and movement.
     public BoatRenderPose firstControlRenderPose;
+    // True while player.stateVector holds the vehicle's body, which Boar simulates for a vehicle the client drives. Otherwise it holds the rider, as on foot.
+    public boolean bodyIsVehicle;
     // The rider's last seat, null until the ride first seats the rider.
     public Vec3 riderSeat;
     // The rider's seat when the last ride input began.
@@ -429,6 +430,11 @@ public class VehicleData {
     public boolean isDriverSwitchRiderTick(final long inputTick) {
         return this.driverSwitchTick == inputTick && this.type == VehicleType.BOAT && this.driver && this.awaitingBoatFormatInput && this.ticks == 0
                 && !this.inputClaimsClientPrediction && this.riderCoordinates && this.boatActorState != null;
+    }
+
+    // The Y offset of the vehicle body Boar simulates in player.stateVector: the boat's, else 0.
+    public float bodyYOffset() {
+        return this.type == VehicleType.BOAT ? VehicleType.BOAT_OFFSET : 0;
     }
 
     public record BoatRenderPose(Vec3 position, float yaw) {}

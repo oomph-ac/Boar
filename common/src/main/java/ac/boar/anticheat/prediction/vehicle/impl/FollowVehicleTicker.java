@@ -10,7 +10,7 @@ import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.util.math.Vec3;
 
 // The server drives these rides (it moves the vehicle).
-// We keep a seat position estimate from acked data. It is used for transitions (such as the exit start), and as the player position
+// We keep the rider under a seat estimated from acked data. It is used for transitions (such as the exit start), and as the player position
 // for the unloaded-chunk check and chunk cleanup (AuthInputPackets) and for which follower histories tick (BoarPlayer.tickFollowerHistories).
 // The rider position the client shows is not used as a movement start.
 public class FollowVehicleTicker extends VehicleTicker {
@@ -49,11 +49,9 @@ public class FollowVehicleTicker extends VehicleTicker {
                 ? new Vec3(history.renderX(), history.renderY(), history.renderZ())
                 : cache.getCurrent().getPrevPos().add(0, cache.getYOffset(), 0);
         final float yaw = rendered ? history.renderYaw() : cache.getYaw();
-        final Vec3 seat = PositionPassenger.seat(this.player, actor, yaw);
-        this.player.setPos(seat.down(this.player.getYOffset()));
-        this.player.nativeOriginY = seat.y;
+        PositionPassenger.hold(this.player, PositionPassenger.seat(this.player, actor, yaw));
         this.vehicle.actorRotation.yaw = yaw;
-        this.player.getMovementTrace().log("follow: server-driven seat=" + this.player.stateVector.position + " client=" + this.player.claim.position());
+        this.player.getMovementTrace().log("follow: server-driven seat=" + this.vehicle.riderSeat + " client=" + this.player.claim.position());
     }
 
     @Override

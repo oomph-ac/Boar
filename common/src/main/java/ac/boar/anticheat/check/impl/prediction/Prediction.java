@@ -51,8 +51,10 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         final boolean staticSeatMismatch = this.player.staticSeat != null && this.player.staticSeat.mismatchedThisTick(this.player);
 
         if (!staticSeatMismatch && posDiff < acceptanceThreshold) {
-            player.stateVector.position = player.claim.position().clone();
-            player.nativeOriginY = player.claim.nativeOriginY();
+            if (player.claimInStateForm()) {
+                player.stateVector.position = player.claim.position().clone();
+                player.nativeOriginY = player.claim.nativeOriginY();
+            }
             return;
         }
 
