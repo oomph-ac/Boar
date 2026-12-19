@@ -1,6 +1,5 @@
 package ac.boar.anticheat.prediction.vehicle.impl;
 
-import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.Collider;
 import ac.boar.anticheat.collision.MovementCollision;
@@ -92,7 +91,7 @@ public class HorseTicker extends VehicleTicker {
         // From here Boar simulates the horse in the player's state, which held the rider under the seat: start it at the tracked horse.
         if (!this.vehicle.bodyIsVehicle) {
             this.vehicle.bodyIsVehicle = true;
-            this.player.setPos(cache.getServerPosition().clone(), false);
+            this.vehicle.body.setPosition(cache.getServerPosition().clone(), false);
         }
         if (cache.getHorseGround().state() == HorseGround.State.UNKNOWN) {
             this.vehicle.invalidateHorseJump();
@@ -110,11 +109,11 @@ public class HorseTicker extends VehicleTicker {
 
     // One tick of horse travel. The class comment says how an unknown jump is handled.
     private void travelTick(final EntityCache cache) {
-        if (!this.player.compensatedWorld.isChunkLoadedAt(this.player.stateVector.position.x, this.player.stateVector.position.z)) {
+        if (!this.player.compensatedWorld.isChunkLoadedAt(this.vehicle.body.position().x, this.vehicle.body.position().z)) {
             VehicleTicker.stopHorseTravel(this.player, this.vehicle, "unloaded chunk", cache);
             this.vehicle.slowdown = null;
             this.player.getMovementTrace().log("horse: unloaded chunk, held still");
-            this.player.stateVector.velocity = Vec3.ZERO.clone();
+            this.vehicle.body.setVelocity(Vec3.ZERO.clone());
             if (this.vehicle.jumpPendingScale.scale > 0) {
                 this.vehicle.invalidateHorseJump();
             }
@@ -138,13 +137,13 @@ public class HorseTicker extends VehicleTicker {
         this.vehicle.horseMountStart = null;
         // Try the mount-tick start (mountTrial) only if no server motion changed the velocity since mount() set it.
         final boolean mountAlternatives = mountWindow == VehicleData.HorseMountWindow.PENDING && mountStart != null
-                && this.player.stateVector.velocity.x == mountStart.x && this.player.stateVector.velocity.y == mountStart.y && this.player.stateVector.velocity.z == mountStart.z;
+                && this.vehicle.body.velocity().x == mountStart.x && this.vehicle.body.velocity().y == mountStart.y && this.vehicle.body.velocity().z == mountStart.z;
         if (mountWindow != VehicleData.HorseMountWindow.NONE && !mountAlternatives) {
             cache.getHorseGround().markUnknown();
         }
 
-        final Box box = this.vehicle.boxAt(this.player.stateVector.position, cache.getDimensions());
-        this.jumpPrevented = HorseJumpBlocks.preventsJump(this.player, box);
+        final Box box = this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions());
+        this.jumpPrevented = HorseJumpBlocks.preventsJump(this.player, this.vehicle.body.position(), box);
         final EntityTicker fluids = new EntityTicker(this.player);
         // Lava travel is not modeled: a horse in lava only gets the land path and the lava push.
         this.inWater = fluids.touchesWater(box);
@@ -153,14 +152,14 @@ public class HorseTicker extends VehicleTicker {
         // Not checked: whether the very first steered tick gets the push (a driven boat does not).
         final Vec3 push = fluids.fluidPushFor(box);
         if (push.lengthSquared() > 0) {
-            this.player.stateVector.velocity = this.player.stateVector.velocity.add(push);
+            this.vehicle.body.setVelocity(this.vehicle.body.velocity().add(push));
             this.player.getMovementTrace().log("horse: liquid push " + push);
         }
         this.travelYaw = HorseJumpPhysics.turn(this.vehicle.actorRotation.yaw, this.player.actorRotation.yaw);
         this.travelPitch = MathUtil.wrapYaw(this.player.actorRotation.pitch * 0.5F);
         final HorseGround.State mountGround = cache.getHorseGround().state();
         if (mountAlternatives && mountGround != HorseGround.State.TRUE) {
-            this.mountTrial = new MountTrial(mountGround, predictSimulation(cache, this.player.stateVector.velocity, box, false, false));
+            this.mountTrial = new MountTrial(mountGround, predictSimulation(cache, this.vehicle.body.velocity(), box, false, false));
         }
         final boolean inputKnown = this.player.horseJumpInput.known();
         final boolean unknownJump = !this.vehicle.horseJumpKnown || !inputKnown;
@@ -190,13 +189,13 @@ public class HorseTicker extends VehicleTicker {
                 if (knownLaunch && effectKnown) {
                     final float pending = this.vehicle.jumpPendingScale.scale;
                     final float launchFactor = uncertainMaterial ? 1.0F : factor;
-                    final Vec3 launch = HorseJumpPhysics.launch(this.player.stateVector.velocity, strength, pending, boost, launchFactor, this.travelYaw,
+                    final Vec3 launch = HorseJumpPhysics.launch(this.vehicle.body.velocity(), strength, pending, boost, launchFactor, this.travelYaw,
                             this.vehicle.motion.getY());
                     // The client's ResetMoveDirection runs before ApplyJump uses up the pending jump power, so it still sees the power above 0.
                     // So the probe keeps the rider input, the same as predictTravelWithoutLaunch while jump power is pending.
                     Simulation probe = predictSimulation(cache, launch, box);
                     if (uncertainMaterial) {
-                        final Vec3 reducedLaunch = HorseJumpPhysics.launch(this.player.stateVector.velocity, strength, pending, boost, 0.6F, this.travelYaw,
+                        final Vec3 reducedLaunch = HorseJumpPhysics.launch(this.vehicle.body.velocity(), strength, pending, boost, 0.6F, this.travelYaw,
                                 this.vehicle.motion.getY());
                         final Simulation reducedProbe = predictSimulation(cache, reducedLaunch, box);
                         // On an exact tie the normal factor wins. Both probes start from the same state.
@@ -238,20 +237,20 @@ public class HorseTicker extends VehicleTicker {
         // Same math order as PositionInterpolator: reciprocal, multiply, add. This moves one third of the way to the target.
         // Local prediction clears the other two steps.
         final float reciprocal = 1.0F / 3;
-        final Vec3 start = this.player.stateVector.position, target = move.position();
-        this.player.setPos(new Vec3(start.x + (target.x - start.x) * reciprocal, start.y + (target.y - start.y) * reciprocal,
+        final Vec3 start = this.vehicle.body.position(), target = move.position();
+        this.vehicle.body.setPosition(new Vec3(start.x + (target.x - start.x) * reciprocal, start.y + (target.y - start.y) * reciprocal,
                 start.z + (target.z - start.z) * reciprocal));
-        this.player.stateVector.velocity = Vec3.ZERO.clone();
+        this.vehicle.body.setVelocity(Vec3.ZERO.clone());
         this.vehicle.actorRotation.yaw = MathUtil.wrapYaw(this.vehicle.actorRotation.yaw + MathUtil.wrapYaw(move.yaw() - this.vehicle.actorRotation.yaw) * reciprocal);
         this.vehicle.setOnGround(move.onGround());
         this.vehicle.horseGroundFromTravel = false;
-        this.player.getMovementTrace().log("horse forced move: consumed target=" + target + " position=" + this.player.stateVector.position
+        this.player.getMovementTrace().log("horse forced move: consumed target=" + target + " position=" + this.vehicle.body.position()
                 + " yaw=" + this.vehicle.actorRotation.yaw + " onGround=" + this.vehicle.isOnGround());
     }
 
     private void selectJump(final EntityCache cache, final Box box, final float strength, final float factor, final boolean uncertainMaterial,
                             final float activeBoost, final boolean uncertainBoost, final boolean inputKnown) {
-        final Vec3 initialVelocity = this.player.stateVector.velocity;
+        final Vec3 initialVelocity = this.vehicle.body.velocity();
         // Always pick a real prediction. This includes the case where a finite end point gives a score too big for a float.
         Outcome winner = predictWithoutLaunch(cache, initialVelocity, box);
         float bestDistanceSquared = distanceSquared(winner);
@@ -308,11 +307,11 @@ public class HorseTicker extends VehicleTicker {
     private void notSimulated(final EntityCache cache) {
         // A horse the rider starts to steer is held at the tracked horse.
         if (this.vehicle.ticks == 0 && !this.vehicle.clientSimulatesRide) {
-            this.player.setPos(cache.getServerPosition().clone());
+            this.vehicle.body.setPosition(cache.getServerPosition().clone());
             this.seatOnShownHorse(cache);
         }
         this.player.getMovementTrace().log("horse: not simulated, no minecraft:movement, held still");
-        this.player.stateVector.velocity = Vec3.ZERO.clone();
+        this.vehicle.body.setVelocity(Vec3.ZERO.clone());
         this.vehicle.actorRotation.yaw = this.vehicle.vehicleRotation.getY();
         this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
         this.vehicle.setOnGround(this.isOnGround(cache));
@@ -326,8 +325,8 @@ public class HorseTicker extends VehicleTicker {
         // Not covered: Jump Boost (HorseJumpPhysics.launch adds it) or a bubble column can make the horse go up faster.
         final Vec3 firstMove = this.mountStartVelocity(cache, cache.getAttribute("minecraft:horse.jump_strength", Float.MAX_VALUE));
         final boolean near = this.mountNear(cache, tracked, firstMove);
-        this.player.setPos(near ? this.player.claim.position().clone() : tracked.clone());
-        this.player.stateVector.velocity = near ? firstMove : Vec3.ZERO.clone();
+        this.vehicle.body.setPosition(near ? this.player.claim.position().clone() : tracked.clone());
+        this.vehicle.body.setVelocity(near ? firstMove : Vec3.ZERO.clone());
 
         // The horse may already turn on the mount tick, so the tracked yaw can be far off. The rider steers it anyway.
         this.vehicle.actorRotation.yaw = this.vehicle.vehicleRotation.getY();
@@ -350,7 +349,7 @@ public class HorseTicker extends VehicleTicker {
                 }
             }
             if (seed != null) {
-                this.player.stateVector.velocity = seed;
+                this.vehicle.body.setVelocity(seed);
                 this.vehicle.horseMountStart = seed.clone();
             }
         }
@@ -412,7 +411,7 @@ public class HorseTicker extends VehicleTicker {
     }
 
     private void simulate(final EntityCache cache, final Box box) {
-        commitOutcome(cache, chooseMountStart(predictWithoutLaunch(cache, this.player.stateVector.velocity, box)));
+        commitOutcome(cache, chooseMountStart(predictWithoutLaunch(cache, this.vehicle.body.velocity(), box)));
     }
 
     private Outcome chooseMountStart(final Outcome probe) {
@@ -447,7 +446,7 @@ public class HorseTicker extends VehicleTicker {
 
     private float distanceSquared(final Outcome prediction) {
         if (prediction instanceof Immobile) {
-            return this.player.stateVector.position.squaredDistanceTo(this.player.claim.position());
+            return this.vehicle.body.position().squaredDistanceTo(this.player.claim.position());
         }
         return distanceSquared(((Simulation) prediction).collision().finalBox());
     }
@@ -507,7 +506,7 @@ public class HorseTicker extends VehicleTicker {
         float z = zeroInput ? 0 : this.vehicle.motion.getY() <= 0 ? this.vehicle.motion.getY() * BACKWARD_SCALE : this.vehicle.motion.getY();
 
         // GroundTravelTypeSystemImpl: the block under the horse at the start of the tick.
-        final BoarBlockState below = onGround ? this.player.compensatedWorld.getBlockState(this.player.getBlockPosBelowThatAffectsMyMovement(), 0) : null;
+        final BoarBlockState below = onGround ? this.player.compensatedWorld.getBlockState(this.vehicle.body.position().down(0.1F).toVector3i(), 0) : null;
         final float blockFriction = below != null ? below.getFriction() : 1.0F;
         // The friction that slows the horse after the move. Water: see WATER_DRAG. A horse has no boots, so no Depth Strider.
         // Off the ground, blockFriction is 1.0, so the land friction is FRICTION_SCALE.
@@ -593,7 +592,7 @@ public class HorseTicker extends VehicleTicker {
 
     private void commitOutcome(final EntityCache cache, final Outcome outcome) {
         if (outcome instanceof Immobile) {
-            this.player.stateVector.velocity = Vec3.ZERO.clone();
+            this.vehicle.body.setVelocity(Vec3.ZERO.clone());
             this.vehicle.horseGroundFromTravel = true;
             endStandSliding();
             this.player.getMovementTrace().log("horse noai: immobile=true slidingPossible=" + cache.getHorseImmobility().slidingPossible()
@@ -627,9 +626,9 @@ public class HorseTicker extends VehicleTicker {
         final float friction = simulation.friction();
         float vx = movement.x, vy = movement.y, vz = movement.z;
         final Vec3 moved = result.clippedMovement();
-        final float startY = this.player.stateVector.position.y;
+        final float startY = this.vehicle.body.position().y;
 
-        final Vec3 stopped = VehicleTicker.stopOnCollision(this.player, movement, moved, vx, vy, vz);
+        final Vec3 stopped = VehicleTicker.stopOnCollision(this.vehicle.body, movement, moved, vx, vy, vz);
         vx = stopped.x;
         vy = stopped.y;
         vz = stopped.z;
@@ -671,7 +670,7 @@ public class HorseTicker extends VehicleTicker {
             vz = Math.abs(vz) <= GenericMath.FLT_EPSILON ? 0 : vz * friction;
         }
         this.vehicle.setBox(result.finalBox());
-        if (this.inWater && this.player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
+        if (this.inWater && this.vehicle.body.hasHorizontalCollision()) {
             // ClimbOutOfLiquid (0x105b3cd8c): after drag and gravity, a horizontal collision in water sets vy = 0.3 (CLIMB_OUT_VELOCITY) if the box
             // moved by (vx, start y - end y + 0.6 + vy, vz) holds no liquid and hits no block. Same test as the player's edge hop. Lava is not modeled.
             final float lift = (startY - VehicleData.boxPosition(this.vehicle.box()).y) + CLIMB_OUT_LIFT + vy;
@@ -686,8 +685,8 @@ public class HorseTicker extends VehicleTicker {
         vy = inside.y;
         vz = inside.z;
 
-        this.player.stateVector.velocity = new Vec3(vx, vy, vz);
-        this.player.setPos(VehicleData.boxPosition(this.vehicle.box()));
+        this.vehicle.body.setVelocity(new Vec3(vx, vy, vz));
+        this.vehicle.body.setPosition(VehicleData.boxPosition(this.vehicle.box()));
 
         this.player.getMovementTrace().log("horse: speed=" + simulation.speed() + " acceleration=" + simulation.acceleration() + " friction=" + friction
                 + " inWater=" + this.inWater + " stepHeight=" + simulation.stepHeight() + " yaw=" + this.vehicle.actorRotation.yaw
@@ -761,7 +760,7 @@ public class HorseTicker extends VehicleTicker {
     }
 
     private boolean isOnGround(final EntityCache cache) {
-        final Box box = this.vehicle.boxAt(this.player.stateVector.position, cache.getDimensions());
+        final Box box = this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions());
         final Vec3 probe = new Vec3(0, -GROUND_PROBE, 0);
         return Collider.collideBox(this.player, box, probe, 0.0F, false).clippedMovement().y != probe.y;
     }

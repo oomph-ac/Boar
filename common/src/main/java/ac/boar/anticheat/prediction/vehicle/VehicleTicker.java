@@ -77,21 +77,11 @@ public abstract class VehicleTicker {
         slowDown(vehicle, 0.9F, 1.5F, 0.9F);
     }
 
-    protected static Vec3 stopOnCollision(final BoarPlayer player, final Vec3 movement, final Vec3 moved, float vx, float vy, float vz) {
-        player.setHorizontalCollision(moved.x != movement.x, moved.z != movement.z);
-        player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, moved.y != movement.y);
-        return stopped(movement, moved, vx, vy, vz);
-    }
-
     // After a vehicle move: sets the body's collision flags and returns the velocity with each axis the collision cut short set to zero.
     // movement: the move we asked for. moved: the move after collision.
     protected static Vec3 stopOnCollision(final VehicleBody body, final Vec3 movement, final Vec3 moved, float vx, float vy, float vz) {
         body.setHorizontalCollision(moved.x != movement.x, moved.z != movement.z);
         body.setVerticalCollision(moved.y != movement.y);
-        return stopped(movement, moved, vx, vy, vz);
-    }
-
-    private static Vec3 stopped(final Vec3 movement, final Vec3 moved, float vx, float vy, float vz) {
         if (moved.x != movement.x) {
             vx = 0;
         }

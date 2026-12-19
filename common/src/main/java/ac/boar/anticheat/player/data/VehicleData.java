@@ -163,10 +163,11 @@ public class VehicleData {
 
     public void markHorsePhysicsOutcome(final BoarPlayer player, final EntityCache entity) {
         if (player.getVehicleData() != this || player.tick <= this.matchedClaimBlockedUntilTick || !isLiveMount(player, entity) || this.ticks <= 0
-                || this.needsVehicleRestart || !MathUtil.finite(player.stateVector.position) || !MathUtil.finite(player.stateVector.velocity)) {
+                || this.needsVehicleRestart || !MathUtil.finite(this.body.position()) || !MathUtil.finite(this.body.velocity())) {
             return;
         }
-        this.horsePhysicsOutcome = new TickPosition(player.tick, player.simulationFrame, player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
+        final Vec3 position = this.body.position();
+        this.horsePhysicsOutcome = new TickPosition(player.tick, player.simulationFrame, position.x, position.y, position.z);
     }
 
     // Called only by LegacyAuthInputPackets.doPostPrediction, on player.getVehicleData(). updateFromInput already read this packet's vehicle flag and

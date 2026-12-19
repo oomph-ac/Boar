@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
@@ -36,6 +37,10 @@ public final class VehicleBody {
     // The Y the client holds and sends, with the vehicle's Y offset.
     public float nativeOriginY() {
         return this.player.nativeOriginY;
+    }
+
+    public boolean hasHorizontalCollision() {
+        return this.player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE);
     }
 
     public void setHorizontalCollision(final boolean x, final boolean z) {

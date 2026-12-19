@@ -2,6 +2,7 @@ package ac.boar.anticheat.prediction.vehicle;
 
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Box;
+import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.block.HorseJumpMaterial;
 
 import java.util.OptionalInt;
@@ -17,11 +18,11 @@ public final class HorseJumpBlocks {
         return prevented ? 0.6F : 1.0F;
     }
 
-    // Does the block under the horse prevent a jump (honey)? null when a block is unknown.
+    // Does the block under the horse at this position prevent a jump (honey)? null when a block is unknown.
     // Checks the feet block first. Checks the block below when the feet block is a carpet or the box bottom is on a block edge.
     // The client uses the same probe for step height (VariableMaxAutoStepSystemImpl::tickEntity).
-    public static Boolean preventsJump(final BoarPlayer player, final Box box) {
-        final int x = (int) Math.floor(player.stateVector.position.x), y = (int) Math.floor(box.minY), z = (int) Math.floor(player.stateVector.position.z);
+    public static Boolean preventsJump(final BoarPlayer player, final Vec3 position, final Box box) {
+        final int x = (int) Math.floor(position.x), y = (int) Math.floor(box.minY), z = (int) Math.floor(position.z);
         final HorseJumpMaterial feet = material(player, x, y, z);
         if (!feet.known) {
             return null;
