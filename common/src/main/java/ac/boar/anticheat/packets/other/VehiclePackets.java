@@ -95,7 +95,7 @@ public class VehiclePackets {
         if (link.getType() == EntityLinkData.Type.REMOVE) {
             // A dismount teleport, if any, was sent during this ride, before the link was removed.
             final VehicleData vehicle = player.getVehicleData();
-            player.queueAcknowledgment(new VehicleClearAck(vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick)));
+            player.queueAcknowledgment(new VehicleClearAck(vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick), link.isImmediate() || link.isRiderInitiated()));
             return;
         }
 
@@ -199,7 +199,14 @@ public class VehiclePackets {
             return;
         }
         vehicle.invalidateJumpInputUnlessLeaving(player);
-        endRide(player, vehicle, ack.lastTeleport());
+        if (!endRide(player, vehicle, ack.lastTeleport()) && !ack.exitBit() && vehicle.riderSeat != null) {
+            // Without the rider-initiated or the immediate bit, Actor::stopRiding (0x108cd32c4) gives the rider no exit flag, as with Geyser's link removal.
+            // ExitVehicleSystemImpl::_tickExitVehicle (0x10519c508) then leaves the rider where its last tick seated it, also when it drove the vehicle.
+            final Vec3 feet = vehicle.riderSeat.down(player.getPlayerYOffset());
+            player.setPos(feet, false);
+            player.stateVector.prevPosition = feet.clone();
+            player.nativeOriginY = vehicle.riderSeat.y;
+        }
     }
 
     public static void applyVehicleSet(final BoarPlayer player, final VehicleSetAck ack) {
