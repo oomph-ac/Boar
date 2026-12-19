@@ -236,7 +236,7 @@ public class VehiclePackets {
             // After a local exit (AuthInputPackets.localExitStart) a refusal link starts a new ride here, like the client's own new mount.
             cache.getHorseGround().remount();
         }
-        final VehicleData data = new VehicleData(player.entityRegistry);
+        final VehicleData data = new VehicleData(player);
         data.vehicleRuntimeId = ack.vehicleRuntimeId();
         data.vehicleUniqueId = ack.vehicleUniqueId();
         data.mountedEntity = cache;
