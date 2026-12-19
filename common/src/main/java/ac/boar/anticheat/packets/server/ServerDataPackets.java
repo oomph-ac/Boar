@@ -336,7 +336,10 @@ public class ServerDataPackets {
             // After a local landing, only an incoming flag word that contains Standing can set it again.
             if (vehicle != null && vehicle.type == VehicleType.HORSE && vehicle.matchesMountedEntity(cache) && flags != null
                     && flags.containsKey(EntityFlag.STANDING)) {
-                vehicle.horseStanding = flags.get(EntityFlag.STANDING);
+                vehicle.horseStanding = vehicle.horseStandFlag = flags.get(EntityFlag.STANDING);
+                if (Boolean.TRUE.equals(vehicle.horseStanding) && vehicle.horseStandCounter < 0) {
+                    vehicle.horseStandCounter = 0;
+                }
             }
             cache.setMetadata(ack.metadata());
             cache.getHorseGround().controlTransition();

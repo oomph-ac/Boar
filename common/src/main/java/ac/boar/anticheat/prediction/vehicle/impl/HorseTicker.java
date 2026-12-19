@@ -644,11 +644,13 @@ public class HorseTicker extends VehicleTicker {
         this.vehicle.setOnGround(moved.y != movement.y && movement.y < 0 || wasOnGround && differenceY <= GenericMath.FLT_EPSILON && movement.y == 0);
         if (this.mountTrial == null && !wasOnGround && this.vehicle.isOnGround()) {
             this.vehicle.horseStanding = false;
+            this.vehicle.horseStandCounter = 0;
         }
         boolean landed = cache.getHorseGround().travel(result.requestedMovement().y, moved.y, simulation.collisionKnown());
         // In the mount window, only a kept FALSE ground history from the client can prove a landing.
         if (this.mountTrial != null && landed) {
             this.vehicle.horseStanding = false;
+            this.vehicle.horseStandCounter = 0;
         }
         endStandSliding();
         // driver, TAMED and SADDLED hold for the whole tick (see the class comment).

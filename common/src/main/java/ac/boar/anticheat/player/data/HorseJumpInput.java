@@ -91,10 +91,13 @@ public final class HorseJumpInput {
                     if (request >= 0) {
                         vehicle.jumpPendingScale.scale = HorseJumpPhysics.scale(request);
                         vehicle.horseStanding = vehicle.horseStandSliding = true;
+                        vehicle.horseStandCounter = 1;
                     }
                 } else {
                     vehicle.invalidateHorseJump();
                     vehicle.invalidateHorseStand();
+                    // A release sets STANDING unless the bar is below 0, which an unknown bar almost never is, so take it as set.
+                    vehicle.horseStandCounter = 1;
                 }
             }
         }

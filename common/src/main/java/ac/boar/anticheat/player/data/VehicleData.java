@@ -466,6 +466,33 @@ public class VehicleData {
 
     // Client-local standing and stand sliding. Null means we have seen no state for this ride.
     public Boolean horseStanding, horseStandSliding;
+    // The client's stand amount of the ridden horse after its last tick
+    public float horseStand;
+    // The client's STANDING of the ridden horse at its last tick or as the server set it since, or null before either
+    public Boolean horseStandFlag;
+    // The client's stand counter of the horse, or -1 once it ran out, until a jump, a landing or a STANDING from the server.
+    public int horseStandCounter;
+
+    // Horse::postNormalTick (0x108b009f8) steps the stand amount once a tick after the horse's travel: up toward 1 while it is STANDING, else down toward 0.
+    // The client ends STANDING at the landing of a horse it steers, and 20 ticks after a jump of any horse (HorsePostTravelSystem::_doPostTravelSystem, 0x104a4fcb0).
+    // serverStanding: the horse's STANDING as the server last set it.
+    public void stepHorseStand(final boolean serverStanding, final boolean steered) {
+        final boolean standing;
+        if (!steered) {
+            standing = serverStanding;
+        } else if (this.horseStanding != null) {
+            standing = this.horseStanding;
+        } else {
+            // Without the client's own flag, a release this input sets it, else it stays as last known: the server's cached flag can still be set after the client cleared its own at the landing.
+            standing = this.horseStandCounter == 1 || (this.horseStandFlag != null ? this.horseStandFlag : serverStanding);
+        }
+        if (this.horseStandCounter > 0 && this.horseStandCounter++ > 19) {
+            this.horseStandCounter = -1;
+        }
+        this.horseStandFlag = standing && this.horseStandCounter >= 0;
+        final float stand = this.horseStand;
+        this.horseStand = this.horseStandFlag ? Math.min(1.0F, stand + ((1.0F - stand) * 0.4F + 0.05F)) : Math.max(0.0F, stand + ((stand * (stand * (stand * 0.8F)) - stand) * 0.6F - 0.05F));
+    }
 
     // The mount window ends at the first simulated travel. A rider release rules out both starts.
     public enum HorseMountWindow { NONE, PENDING, RELEASED }

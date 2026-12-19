@@ -10,6 +10,7 @@ import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.math.vector.Vector2f;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 @RequiredArgsConstructor
 public class VehiclePredictionRunner {
@@ -103,6 +104,10 @@ public class VehiclePredictionRunner {
         if ((ticker instanceof BoatTicker || ticker instanceof HorseTicker) && !ticker.held() && switchCache != null) {
             final VehicleData.BoatRenderPose start = this.startPose(actorStart, actorStartYaw);
             PositionPassenger.seat(this.player, start.position().up(switchCache.getYOffset()), start.yaw());
+        }
+        // After the travel, which can land the horse and end its STANDING, and after the seat, which uses the stand amount from before this tick (FollowVehicleTicker seats in its tick).
+        if (vehicle.type == VehicleType.HORSE) {
+            vehicle.stepHorseStand(switchCache != null && switchCache.hasFlag(EntityFlag.STANDING), ticker instanceof HorseTicker);
         }
         if (awaitingBoatInput) {
             vehicle.boatActorState = new VehicleData.BoatActorState(this.player.stateVector.position.clone(), this.player.stateVector.velocity.clone(), vehicle.box(),

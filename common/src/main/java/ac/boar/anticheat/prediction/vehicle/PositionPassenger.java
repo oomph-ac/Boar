@@ -15,11 +15,23 @@ public final class PositionPassenger {
     // rider's box has its feet the player's Y offset under the seat (ActorSetPosSystemImpl::_tickActorUpdatePositionAndAABBSystem2, 0x10505c6f4).
     // actor: the vehicle's position with its own Y offset, as at the start of the tick. Returns the seat.
     public static Vec3 seat(final BoarPlayer player, final Vec3 actor, final float yaw) {
-        final Vec3 seat = MathUtil.seatPosition(actor, yaw, player.seatOffset);
-        player.getVehicleData().riderSeat = seat;
+        final VehicleData vehicle = player.getVehicleData();
+        final Vec3 seat = rear(vehicle, actor, yaw, MathUtil.seatPosition(actor, yaw, player.seatOffset));
+        vehicle.riderSeat = seat;
         player.setBoundingBox(feet(player));
         player.inBlockState = null;
         return seat;
+    }
+
+    // A rearing horse puts its rider at its own X and Z moved back along its yaw, and lifts the seat, by its stand amount (StandingVehiclePostPositionPassengerSystem::_impl, 0x104c79e50).
+    private static Vec3 rear(final VehicleData vehicle, final Vec3 actor, final float yaw, final Vec3 seat) {
+        final float stand = vehicle.horseStand;
+        if (stand <= 0) {
+            return seat;
+        }
+        final float index = yaw * MathUtil.DEGREE_TO_RAD * 10430.378F;
+        final float lean = stand * 0.7F;
+        return new Vec3(actor.x + MathUtil.sin(index) * lean, seat.y + stand * 0.15F, actor.z - lean * MathUtil.sin(index + 16384.0F));
     }
 
     // Puts player.stateVector at the seat in the form it has on foot, as the client keeps a rider: feet under the seat and the native Y at the seat.
