@@ -253,6 +253,7 @@ public class VehiclePackets {
         }
 
         final Vec3 feetBefore = PositionPassenger.feet(player).clone();
+        final boolean waterBefore = player.hasWaterFlag();
         player.setVehicleData(data);
         // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer. Without the actor the client rides nothing and flies on.
         if (cache != null) {
@@ -260,6 +261,7 @@ public class VehiclePackets {
             // The client runs the link in its next tick (ActorLinkSystem, 0x10506da90), where Actor::addPassenger (0x108cd0a34) seats the rider through positionPassenger (0x108ccf82c), as on every tick of the ride.
             PositionPassenger.holdOnShownVehicle(player, cache);
             data.riderPrevFeet = feetBefore;
+            data.waterFlagBeforeLink = waterBefore;
             data.seatedAtLink = true;
         }
         data.boatTakeover = BoatTakeoverTransition.arm(player, data, cache);

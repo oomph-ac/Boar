@@ -187,9 +187,8 @@ public class EntityTicker {
     }
 
     /**
-     * The client's WasInWaterFlag for a vehicle box (LiquidPhysicsSystem::_liquidBlockFetch 0x104aa22d8 -> doInWaterSensing 0x104a53828).
-     * Same contact scan as updateWaterState. The flag is set only when the lava scan finds nothing, so a box touching lava is never "in water".
-     * Used for a steered horse (HorseTicker). Read-only: no player fluid state change, no push.
+     * The client's WasInWaterFlag for a box (LiquidPhysicsSystem::_liquidBlockFetch 0x104aa22d8 -> doInWaterSensing 0x104a53828), with the same contact scan as updateWaterState.
+     * A box touching lava is never in water. Read-only: no fluid state change, no push.
      */
     public boolean touchesWater(final Box bounds) {
         if (this.player.isRegionUnloaded(bounds) || gatherFluid(bounds, Fluid.LAVA, null, false).found()) {

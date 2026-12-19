@@ -31,6 +31,7 @@ import ac.boar.anticheat.player.data.HorseJumpInput;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.util.LatencyUtil;
@@ -443,31 +444,53 @@ public final class BoarPlayer extends PlayerData {
         return this.disableMitigations;
     }
 
-    // Actor::isInWaterOrRain. Boar has no biomes, so rain falls everywhere in the overworld, and only a full vanilla block over the top of the player's box is a roof.
+    // Actor::isInWaterOrRain (0x108cca850) tests from the actor's own position, which for a rider is its seat.
+    // Boar has no biomes, so rain falls everywhere in the overworld, and only a full vanilla block over the top of the player's box is a roof.
     public boolean isInWaterOrRain() {
-        if (this.entityContext.hasComponent(WasInWaterFlagComponent.TYPE)) {
+        final VehicleData vehicle = this.getVehicleData();
+        if (this.hasWaterFlag()) {
             return true;
         }
-        if (this.rainLevel <= 0.2F || this.compensatedWorld.getDimension() != Dimension.OVERWORLD) {
+        final boolean rain = this.rainLevel > 0.2F && this.compensatedWorld.getDimension() == Dimension.OVERWORLD;
+        // The client runs a new link in its next tick, so until its first ride input it may still be where it was, with the water flag it had there.
+        if (vehicle != null && vehicle.seatedAtLink && vehicle.riderPrevFeet != null) {
+            final Vec3 before = vehicle.riderPrevFeet.up(this.getPlayerYOffset());
+            if (vehicle.waterFlagBeforeLink || rain && this.openToTheSky(before.x, before.y, before.z)) {
+                return true;
+            }
+        }
+        if (!rain) {
             return false;
         }
-        // Boar's position in a vehicle is not the client's.
-        if (this.getVehicleData() != null && !this.getVehicleData().pendingLeave) {
+        final Vec3 eyes = vehicle != null && vehicle.riderSeat != null ? vehicle.riderSeat : this.stateVector.position.up(this.getPlayerYOffset());
+        if (this.openToTheSky(eyes.x, eyes.y, eyes.z)) {
             return true;
         }
-        if (this.openToTheSky(this.stateVector.position.x, this.stateVector.position.z)) {
-            return true;
+        if (vehicle == null || !vehicle.pendingLeave) {
+            return false;
         }
-        // After a leave, Boar's position can still follow a ride about a block from the client's, so the client's claim counts within 1.5 blocks, from Boar's height.
+        // A client that left on its own stands about a block from the seat while Boar waits for the leave, so its claim counts within 1.5 blocks, from the seat's height.
         final Vec3 claim = this.claim.position();
-        final float dx = claim.x - this.stateVector.position.x, dz = claim.z - this.stateVector.position.z;
-        return this.getVehicleData() != null && dx * dx + dz * dz <= 1.5F * 1.5F && this.openToTheSky(claim.x, claim.z);
+        final float dx = claim.x - eyes.x, dz = claim.z - eyes.z;
+        return dx * dx + dz * dz <= 1.5F * 1.5F && this.openToTheSky(claim.x, eyes.y, claim.z);
     }
 
-    // Weather::isPrecipitatingAt tests from the actor's position, at the eyes, plus its box height.
-    private boolean openToTheSky(final float feetX, final float feetZ) {
-        final int x = GenericMath.floor(feetX), z = GenericMath.floor(feetZ);
-        for (int y = GenericMath.floor(this.stateVector.position.y + this.getPlayerYOffset() + this.dimensions.height()); y < this.compensatedWorld.getHeightY(); y++) {
+    // Whether the client has the WasInWaterFlag now, on foot or riding.
+    public boolean hasWaterFlag() {
+        final VehicleData vehicle = this.getVehicleData();
+        return vehicle == null ? this.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) : this.riderInWater(vehicle);
+    }
+
+    // Boar keeps the WasInWaterFlag only on foot. The client's rider has it when its box at the seat touches water, and never in a boat (InWaterSensingSystem::doInWaterSensing, 0x104a53828).
+    // While a leave is pending the client may already stand beside the boat with its own flag, so a boat rider's box at the seat counts then.
+    private boolean riderInWater(final VehicleData vehicle) {
+        return (vehicle.type != VehicleType.BOAT || vehicle.pendingLeave) && new EntityTicker(this).touchesWater(this.aabbShape.boundingBox);
+    }
+
+    // Weather::isPrecipitatingAt (0x109d79fa8) at the block the box height over the actor's position, which is where Actor::isInWaterOrRain asks it.
+    private boolean openToTheSky(final float eyeX, final float eyeY, final float eyeZ) {
+        final int x = GenericMath.floor(eyeX), z = GenericMath.floor(eyeZ);
+        for (int y = GenericMath.floor(eyeY + this.dimensions.height()); y < this.compensatedWorld.getHeightY(); y++) {
             final BoarBlockState state = this.compensatedWorld.getBlockState(x, y, z, 0);
             // Boar does not know whether the barrier and invisible bedrock stop rain on the client.
             if (state.isVanilla() && state.isFullBlock() && !state.block().is(Blocks.BARRIER) && !state.block().is(Blocks.INVISIBLE_BEDROCK)) {

@@ -401,6 +401,8 @@ public class VehicleData {
     public Vec3 riderPrevFeet;
     // Boar seated the rider at the link or the late attach, and no ride input has run since.
     public boolean seatedAtLink;
+    // The client's WasInWaterFlag at the link or the late attach, on foot or at the seat of the ride before.
+    public boolean waterFlagBeforeLink;
     private boolean driverSwitchTickAvailable;
     private long driverSwitchDecisionTick = Long.MIN_VALUE, driverSwitchTick = Long.MIN_VALUE;
 

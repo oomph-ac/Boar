@@ -405,10 +405,12 @@ public class ServerEntityPackets {
         ride.lastKnownEntity = entity;
         // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
         player.abilities.setBase(Ability.FLYING, false);
+        final boolean waterBefore = player.hasWaterFlag();
         ride.type = entity.getVehicleType();
         final Vec3 feetBefore = PositionPassenger.feet(player).clone();
         PositionPassenger.holdOnShownVehicle(player, entity);
         ride.riderPrevFeet = feetBefore;
+        ride.waterFlagBeforeLink = waterBefore;
         ride.seatedAtLink = true;
         ride.driver = entity.isControlledBy(player.uniqueEntityId);
         ride.needsVehicleRestart = true;
