@@ -4,7 +4,6 @@ import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
-import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.util.math.Vec3;
@@ -43,14 +42,7 @@ public class FollowVehicleTicker extends VehicleTicker {
             return;
         }
 
-        final FollowerHistory history = cache.getFollowerHistory();
-        final boolean rendered = history != null && history.hasTicked();
-        final Vec3 actor = rendered
-                ? new Vec3(history.renderX(), history.renderY(), history.renderZ())
-                : cache.getCurrent().getPrevPos().add(0, cache.getYOffset(), 0);
-        final float yaw = rendered ? history.renderYaw() : cache.getYaw();
-        PositionPassenger.hold(this.player, PositionPassenger.seat(this.player, actor, yaw));
-        this.vehicle.actorRotation.yaw = yaw;
+        this.vehicle.actorRotation.yaw = PositionPassenger.holdOnShownVehicle(this.player, cache);
         this.player.getMovementTrace().log("follow: server-driven seat=" + this.vehicle.riderSeat + " client=" + this.player.claim.position());
     }
 

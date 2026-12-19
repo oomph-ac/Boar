@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction.vehicle;
 
+import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.util.MathUtil;
@@ -29,6 +30,19 @@ public final class PositionPassenger {
         player.nativeOriginY = seat.y;
     }
 
+    // Holds the rider on the vehicle as the client shows it: its render pose if its follower history ticked in this input (a history that stopped ticking far away
+    // holds an old pose), else its tracked pose before its last move. Returns the yaw used.
+    public static float holdOnShownVehicle(final BoarPlayer player, final EntityCache cache) {
+        final FollowerHistory history = cache.getFollowerHistory();
+        final boolean rendered = history != null && history.tickedAt(player.tick);
+        final Vec3 actor = rendered
+                ? new Vec3(history.renderX(), history.renderY(), history.renderZ())
+                : cache.getCurrent().getPrevPos().add(0, cache.getYOffset(), 0);
+        final float yaw = rendered ? history.renderYaw() : cache.getYaw();
+        hold(player, seat(player, actor, yaw));
+        return yaw;
+    }
+
     // Where the player's box stands: under the seat once the ride has seated the rider, else at the position.
     public static Vec3 feet(final BoarPlayer player) {
         final VehicleData vehicle = player.getVehicleData();
@@ -38,13 +52,13 @@ public final class PositionPassenger {
         return under(player, vehicle.riderSeat);
     }
 
-    // As feet, one input earlier. In the first seated input, the current seat.
+    // As feet, one input earlier.
     public static Vec3 prevFeet(final BoarPlayer player) {
         final VehicleData vehicle = player.getVehicleData();
         if (vehicle == null || vehicle.riderSeat == null) {
             return player.stateVector.prevPosition;
         }
-        return under(player, vehicle.riderPrevSeat == null ? vehicle.riderSeat : vehicle.riderPrevSeat);
+        return vehicle.riderPrevFeet == null ? under(player, vehicle.riderSeat) : vehicle.riderPrevFeet;
     }
 
     // The player's position as the client holds it, at eye level: the seat once the ride seats the rider.

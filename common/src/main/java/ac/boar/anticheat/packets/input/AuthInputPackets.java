@@ -80,6 +80,10 @@ public class AuthInputPackets extends TeleportHandler {
         if (timer != null && timer.isInvalid()) {
             if (!player.disableMitigations()) {
                 context.cancel("timer");
+                // The client still ran this tick, so a later seat offset must not seat the rider as at a link.
+                if (player.getVehicleData() != null) {
+                    player.getVehicleData().seatedAtLink = false;
+                }
                 if (reach != null) {
                     reach.invalidatePending();
                 }

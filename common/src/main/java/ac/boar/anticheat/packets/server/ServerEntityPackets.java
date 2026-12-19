@@ -18,6 +18,7 @@ import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
+import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.EntityMovementFlags;
@@ -392,10 +393,8 @@ public class ServerEntityPackets {
         attachLateVehicle(player, ack.entity());
     }
 
-    // A ride can start before Boar has its vehicle. VehiclePackets only sends the link ack for an actor it tracks, so the actor is missing
-    // at that ack only when its removal was acked first. applyVehicleSet then makes a ride with no vehicle (type OTHER, no driver).
-    // When a new actor with the same runtime and unique IDs arrives, fill in the vehicle, type and driver, and restart the vehicle
-    // simulation like a new mount.
+    // A ride can start before Boar has its vehicle. VehiclePackets only sends the link ack for an actor it tracks, so the actor is missing at that ack only when its removal was acked first. applyVehicleSet then makes a ride with no vehicle (type OTHER, no driver).
+    // When a new actor with the same runtime and unique IDs arrives, fill in the vehicle, type and driver, seat the rider, and restart the vehicle simulation like a new mount.
     // The only caller (applyAddEntity) passes the non-null actor that promoteEntity just made visible under its own runtime ID.
     private static void attachLateVehicle(final BoarPlayer player, final EntityCache entity) {
         final VehicleData ride = player.getVehicleData();
@@ -407,7 +406,10 @@ public class ServerEntityPackets {
         // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
         player.abilities.setBase(Ability.FLYING, false);
         ride.type = entity.getVehicleType();
-        player.nativeOriginY = player.stateVector.position.y + player.getYOffset();
+        final Vec3 feetBefore = PositionPassenger.feet(player).clone();
+        PositionPassenger.holdOnShownVehicle(player, entity);
+        ride.riderPrevFeet = feetBefore;
+        ride.seatedAtLink = true;
         ride.driver = entity.isControlledBy(player.uniqueEntityId);
         ride.needsVehicleRestart = true;
         ride.boatTakeover = BoatTakeoverTransition.arm(player, ride, entity);

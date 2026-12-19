@@ -165,7 +165,7 @@ public class ServerDataPackets {
             return;
         }
 
-        // Where we sit on a vehicle. The server sends it right before the link, and while riding.
+        // Where we sit on a vehicle. The server sends it with the link, and while riding.
         final Vector3f seatOffset = packet.getMetadata().get(EntityDataTypes.SEAT_OFFSET);
         if (seatOffset != null) {
             player.queueAcknowledgment(new SeatOffsetAck(seatOffset));
@@ -320,6 +320,12 @@ public class ServerDataPackets {
 
     public static void applySeatOffset(final BoarPlayer player, final SeatOffsetAck ack) {
         player.seatOffset = ack.seatOffset();
+        // The client seats the rider only when it runs the link in its next tick, and Geyser sends the offset after the link, so until the ride's first input the rider takes this offset.
+        // After that, the client moves the rider to a new seat only in its next tick, so the next input does it.
+        final VehicleData ride = player.getVehicleData();
+        if (ride != null && ride.seatedAtLink) {
+            PositionPassenger.holdOnShownVehicle(player, ride.mountedEntity);
+        }
     }
 
     public static void applyEntityMetadata(final BoarPlayer player, final EntityMetadataAck ack) {

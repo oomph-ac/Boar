@@ -89,10 +89,10 @@ public class HorseTicker extends VehicleTicker {
         // (see the class comment), and the mount tick (ticks == 0) returns in travelTick before commitOutcome.
         this.matchedClaimEligible = this.vehicle.horseMountWindow == VehicleData.HorseMountWindow.NONE;
         final EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
-        // Boar simulates the horse in the player's state: a ride that seated the rider starts it at the tracked horse, a new ride where the player stands.
+        // From here Boar simulates the horse in the player's state, which held the rider under the seat: start it at the tracked horse.
         if (!this.vehicle.bodyIsVehicle) {
             this.vehicle.bodyIsVehicle = true;
-            this.player.setPos(this.vehicle.riderSeat != null ? cache.getServerPosition().clone() : this.player.stateVector.position, false);
+            this.player.setPos(cache.getServerPosition().clone(), false);
         }
         if (cache.getHorseGround().state() == HorseGround.State.UNKNOWN) {
             this.vehicle.invalidateHorseJump();
@@ -306,8 +306,8 @@ public class HorseTicker extends VehicleTicker {
     // The yaw, pitch and ground state are copied so the next simulated tick starts right.
     // In-game testing never hit this: the speed always came before the mount. Not checked: Geyser or other servers.
     private void notSimulated(final EntityCache cache) {
-        // A horse the rider starts to steer during the ride (saddled, or moved to the front seat) is held at the tracked horse, not where the rider is held.
-        if (this.vehicle.ticks == 0 && !this.vehicle.clientSimulatesRide && this.vehicle.riderSeat != null) {
+        // A horse the rider starts to steer is held at the tracked horse.
+        if (this.vehicle.ticks == 0 && !this.vehicle.clientSimulatesRide) {
             this.player.setPos(cache.getServerPosition().clone());
             this.seatOnShownHorse(cache);
         }

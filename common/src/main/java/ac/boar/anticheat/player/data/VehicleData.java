@@ -397,8 +397,10 @@ public class VehicleData {
     public boolean bodyIsVehicle;
     // The rider's last seat, null until the ride first seats the rider.
     public Vec3 riderSeat;
-    // The rider's seat when the last ride input began.
-    public Vec3 riderPrevSeat;
+    // The rider's feet when the last ride input began, and before the ride's first input the player's feet before the mount.
+    public Vec3 riderPrevFeet;
+    // Boar seated the rider at the link or the late attach, and no ride input has run since.
+    public boolean seatedAtLink;
     private boolean driverSwitchTickAvailable;
     private long driverSwitchDecisionTick = Long.MIN_VALUE, driverSwitchTick = Long.MIN_VALUE;
 

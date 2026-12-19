@@ -9,6 +9,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
@@ -244,12 +245,15 @@ public class VehiclePackets {
                     + ack.vehicleRuntimeId(), Boar.DebugMessage.INFO);
         }
 
+        final Vec3 feetBefore = PositionPassenger.feet(player).clone();
         player.setVehicleData(data);
         // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer. Without the actor the client rides nothing and flies on.
         if (cache != null) {
             player.abilities.setBase(Ability.FLYING, false);
-            // A held ride does not move the player until it can tick.
-            player.nativeOriginY = player.stateVector.position.y + player.getYOffset();
+            // The client runs the link in its next tick (ActorLinkSystem, 0x10506da90), where Actor::addPassenger (0x108cd0a34) seats the rider through positionPassenger (0x108ccf82c), as on every tick of the ride.
+            PositionPassenger.holdOnShownVehicle(player, cache);
+            data.riderPrevFeet = feetBefore;
+            data.seatedAtLink = true;
         }
         data.boatTakeover = BoatTakeoverTransition.arm(player, data, cache);
     }
