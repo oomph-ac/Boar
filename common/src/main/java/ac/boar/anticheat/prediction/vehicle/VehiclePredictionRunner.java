@@ -98,7 +98,7 @@ public class VehiclePredictionRunner {
         vehicle.ticks++;
 
         if (vehicle.type == VehicleType.BOAT && vehicle.driver && cache != null) {
-            cache.setBoatVelocity(this.player.stateVector.velocity.clone());
+            cache.setBoatVelocity(vehicle.body.velocity().clone());
         }
         // The rider sits on the vehicle as it was at the start of the tick.
         if ((ticker instanceof BoatTicker || ticker instanceof HorseTicker) && !ticker.held() && switchCache != null) {
@@ -110,7 +110,7 @@ public class VehiclePredictionRunner {
             vehicle.stepHorseStand(switchCache != null && switchCache.hasFlag(EntityFlag.STANDING), ticker instanceof HorseTicker);
         }
         if (awaitingBoatInput) {
-            vehicle.boatActorState = new VehicleData.BoatActorState(this.player.stateVector.position.clone(), this.player.stateVector.velocity.clone(), vehicle.box(),
+            vehicle.boatActorState = new VehicleData.BoatActorState(vehicle.body.position().clone(), vehicle.body.velocity().clone(), vehicle.box(),
                     vehicle.actorRotation.pitch, vehicle.actorRotation.yaw, vehicle.yawVelocity, vehicle.isOnGround());
             vehicle.riderCoordinates = !vehicle.inputClaimsClientPrediction;
             if (vehicle.riderCoordinates) {
@@ -182,14 +182,14 @@ public class VehiclePredictionRunner {
         if (vehicle.firstControlRenderPose != null) {
             return vehicle.firstControlRenderPose;
         }
-        return actorStart == null ? new VehicleData.BoatRenderPose(this.player.stateVector.position, vehicle.actorRotation.yaw) : new VehicleData.BoatRenderPose(actorStart, actorStartYaw);
+        return actorStart == null ? new VehicleData.BoatRenderPose(vehicle.body.position(), vehicle.actorRotation.yaw) : new VehicleData.BoatRenderPose(actorStart, actorStartYaw);
     }
 
     private void restoreActor(final VehicleData.BoatActorState actor) {
-        this.player.getVehicleData().bodyIsVehicle = true;
-        this.player.setPos(actor.position().clone());
-        this.player.stateVector.velocity = actor.velocity().clone();
         final VehicleData vehicle = this.player.getVehicleData();
+        vehicle.bodyIsVehicle = true;
+        vehicle.body.setPosition(actor.position().clone());
+        vehicle.body.setVelocity(actor.velocity().clone());
         vehicle.setBox(actor.box());
         vehicle.actorRotation.pitch = actor.pitch();
         vehicle.actorRotation.yaw = actor.yaw();

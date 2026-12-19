@@ -1,0 +1,65 @@
+package ac.boar.anticheat.player.data;
+
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
+import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.MovementSnapshotComponent;
+import ac.boar.anticheat.util.math.Vec3;
+
+// The body of a vehicle, as vehicle physics reads and writes it.
+public final class VehicleBody {
+    private final BoarPlayer player;
+
+    public VehicleBody(final BoarPlayer player) {
+        this.player = player;
+    }
+
+    public Vec3 position() {
+        return this.player.stateVector.position;
+    }
+
+    public void setPosition(final Vec3 position) {
+        this.player.setPos(position);
+    }
+
+    public void setPosition(final Vec3 position, final boolean prev) {
+        this.player.setPos(position, prev);
+    }
+
+    public Vec3 velocity() {
+        return this.player.stateVector.velocity;
+    }
+
+    public void setVelocity(final Vec3 velocity) {
+        this.player.stateVector.velocity = velocity;
+    }
+
+    // The Y the client holds and sends, with the vehicle's Y offset.
+    public float nativeOriginY() {
+        return this.player.nativeOriginY;
+    }
+
+    public void setHorizontalCollision(final boolean x, final boolean z) {
+        this.player.setHorizontalCollision(x, z);
+    }
+
+    public void setVerticalCollision(final boolean collided) {
+        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, collided);
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(MovementSnapshotComponent.extract(this.player));
+    }
+
+    // The same snapshot can be put back more than once.
+    public void restore(final Snapshot snapshot) {
+        snapshot.state.unpack(this.player);
+    }
+
+    public static final class Snapshot {
+        private final MovementSnapshotComponent state;
+
+        private Snapshot(final MovementSnapshotComponent state) {
+            this.state = state;
+        }
+    }
+}

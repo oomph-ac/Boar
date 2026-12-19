@@ -3,7 +3,6 @@ package ac.boar.anticheat.prediction.vehicle.impl;
 import ac.boar.anticheat.entity.component.AABBShapeComponent;
 import ac.boar.anticheat.entity.component.ActorRotationComponent;
 import ac.boar.anticheat.entity.component.BoatPaddleComponent;
-import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.Collider;
 import ac.boar.anticheat.entity.component.DepenetrationComponent;
@@ -13,8 +12,8 @@ import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.VehicleBody;
 import ac.boar.anticheat.player.data.VehicleData;
-import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.TickRerun;
 import ac.boar.anticheat.prediction.UncertainRunner;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
@@ -105,10 +104,10 @@ public class BoatTicker extends VehicleTicker {
             this.mountActor(cache);
         }
 
-        if (!this.player.compensatedWorld.isChunkLoadedAt(this.player.stateVector.position.x, this.player.stateVector.position.z)) {
+        if (!this.player.compensatedWorld.isChunkLoadedAt(this.vehicle.body.position().x, this.vehicle.body.position().z)) {
             // Same as on foot in an unloaded chunk: no movement.
             this.player.getMovementTrace().log("boat: unloaded chunk, held still");
-            this.player.stateVector.velocity = Vec3.ZERO.clone();
+            this.vehicle.body.setVelocity(Vec3.ZERO.clone());
             this.vehicle.yawVelocity = 0;
             return;
         }
@@ -118,19 +117,19 @@ public class BoatTicker extends VehicleTicker {
             if (step != null) {
                 // Interpolation (smooth move to a target) runs before physics. While it has steps left, it sets velocity to zero,
                 // even when the target equals the boat position. Thrust and gravity below can make velocity nonzero again.
-                this.player.setPos(step.position().clone());
-                this.player.stateVector.velocity = Vec3.ZERO.clone();
+                this.vehicle.body.setPosition(step.position().clone());
+                this.vehicle.body.setVelocity(Vec3.ZERO.clone());
                 this.vehicle.setBox(step.box());
                 this.vehicle.actorRotation.pitch = step.pitch();
                 this.vehicle.actorRotation.yaw = step.yaw();
-                this.player.getMovementTrace().log("boat: applied server interpolation step position=" + this.player.stateVector.position
-                        + " velocity=" + this.player.stateVector.velocity + " pitch=" + this.vehicle.actorRotation.pitch + " yaw=" + this.vehicle.actorRotation.yaw);
+                this.player.getMovementTrace().log("boat: applied server interpolation step position=" + this.vehicle.body.position()
+                        + " velocity=" + this.vehicle.body.velocity() + " pitch=" + this.vehicle.actorRotation.pitch + " yaw=" + this.vehicle.actorRotation.yaw);
                 this.serverStepApplied = true;
             }
         }
         final UncertainRunner uncertain = new UncertainRunner(this.player);
         final var takeoverStart = firstControl ? uncertain.boatTakeoverStart(cache) : null;
-        final Vec3 canonicalStart = this.player.stateVector.position.clone();
+        final Vec3 canonicalStart = this.vehicle.body.position().clone();
         final BoatTickState startState = takeoverStart == null ? null : BoatTickState.extract(this.player, cache);
         this.simulate(cache);
         this.publishActor(cache, takeoverStart == null ? canonicalStart : this.takeover(cache, uncertain, takeoverStart, startState, canonicalStart));
@@ -207,8 +206,8 @@ public class BoatTicker extends VehicleTicker {
         this.vehicle.actorRotation.yaw = rerun.start().actorRotation().yaw + yawShift;
         if (offset != null) {
             this.vehicle.setBox(this.vehicle.box().offset(offset.x, offset.y, offset.z));
-            this.player.setPos(VehicleData.boxPosition(this.vehicle.box()), false);
-            this.chosenStart = this.player.stateVector.position.clone();
+            this.vehicle.body.setPosition(VehicleData.boxPosition(this.vehicle.box()), false);
+            this.chosenStart = this.vehicle.body.position().clone();
         }
         try (final var reads = this.player.compensatedWorld.trackBlockReads()) {
             this.simulate(cache);
@@ -217,19 +216,20 @@ public class BoatTicker extends VehicleTicker {
     }
 
     // The vehicle's components are copies, and aabbShape is null while the vehicle has no AABBShapeComponent.
-    private record BoatTickState(MovementSnapshotComponent playerState, AABBShapeComponent aabbShape, ActorRotationComponent actorRotation, boolean onGround,
+    private record BoatTickState(VehicleBody.Snapshot body, AABBShapeComponent aabbShape, ActorRotationComponent actorRotation, boolean onGround,
                                  float yawVelocity, BoatPaddleComponent boatPaddle, DepenetrationComponent depenetration, Vec3 slowdown) {
         static BoatTickState extract(final BoarPlayer player, final EntityCache cache) {
             final var vehicle = player.getVehicleData();
+            final VehicleBody.Snapshot body = vehicle.body.snapshot();
             final AABBShapeComponent aabbShape = vehicle.entity.tryGetComponent(AABBShapeComponent.TYPE);
-            return new BoatTickState(MovementSnapshotComponent.extract(player), aabbShape == null ? null : aabbShape.copy(), vehicle.actorRotation.copy(), vehicle.isOnGround(),
+            return new BoatTickState(body, aabbShape == null ? null : aabbShape.copy(), vehicle.actorRotation.copy(), vehicle.isOnGround(),
                     vehicle.yawVelocity, vehicle.boatPaddle().copy(),
                     cache.getDepenetration().copy(), vehicle.slowdown == null ? null : vehicle.slowdown.clone());
         }
 
         void unpack(final BoarPlayer player, final EntityCache cache) {
-            this.playerState.unpack(player);
             final var vehicle = player.getVehicleData();
+            vehicle.body.restore(this.body);
             vehicle.setActorBox(this.aabbShape == null ? null : this.aabbShape.boundingBox, cache.getDimensions());
             vehicle.actorRotation.copyFrom(this.actorRotation);
             vehicle.yawVelocity = this.yawVelocity;
@@ -251,8 +251,8 @@ public class BoatTicker extends VehicleTicker {
             seed = cache.takeBoatControlStartPose();
         }
         this.vehicle.bodyIsVehicle = true;
-        this.player.setPos(seed.position().clone());
-        this.player.stateVector.velocity = seed.velocity().clone();
+        this.vehicle.body.setPosition(seed.position().clone());
+        this.vehicle.body.setVelocity(seed.velocity().clone());
         this.vehicle.setActorBox(seed.box(), cache.getDimensions());
         this.vehicle.actorRotation.pitch = seed.pitch();
         this.vehicle.actorRotation.yaw = seed.yaw();
@@ -261,13 +261,13 @@ public class BoatTicker extends VehicleTicker {
         this.vehicle.slowdown = null;
         final var before = seed.before();
         this.vehicle.firstControlRenderPose = new VehicleData.BoatRenderPose(new Vec3(before.x(), before.y() - cache.getYOffset(), before.z()), before.yaw());
-        this.player.setHorizontalCollision(false, false);
-        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);
+        this.vehicle.body.setHorizontalCollision(false, false);
+        this.vehicle.body.setVerticalCollision(false);
         final var startHistory = cache.getFollowerHistory();
         final String envelopeControl = startHistory == null || startHistory.envelopeControlSet() == null
                 ? "none"
                 : "trusted=" + startHistory.envelopeControlTrusted() + " " + startHistory.envelopeControlSet();
-        final String startLine = "boat: first control start pose position=" + this.player.stateVector.position + " velocity=" + this.player.stateVector.velocity
+        final String startLine = "boat: first control start pose position=" + this.vehicle.body.position() + " velocity=" + this.vehicle.body.velocity()
                 + " pitch=" + this.vehicle.actorRotation.pitch + " yaw=" + this.vehicle.actorRotation.yaw + " angularVelocity=" + this.vehicle.yawVelocity + " box=" + this.vehicle.box()
                 + " dpFlags=" + cache.getDepenetration().flags() + " before=(" + before.x() + "," + before.y() + "," + before.z() + ")"
                 + " envControl{" + envelopeControl + "}";
@@ -288,16 +288,16 @@ public class BoatTicker extends VehicleTicker {
         // then the step sets velocity to zero. In-game testing showed this order; it was not read in client code.
         final Vec3 push = this.firstControlTick || this.serverStepApplied
                 ? new Vec3(0, 0, 0)
-                : new EntityTicker(this.player).fluidPushFor(this.vehicle.boxAt(this.player.stateVector.position, cache.getDimensions()));
+                : new EntityTicker(this.player).fluidPushFor(this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions()));
         if (push.lengthSquared() > 0) {
-            this.player.stateVector.velocity = this.player.stateVector.velocity.add(push);
+            this.vehicle.body.setVelocity(this.vehicle.body.velocity().add(push));
             this.player.getMovementTrace().log("boat: liquid push " + push);
         }
         final BoatBuoyancy buoyancy = cache.getBoatBuoyancy();
         final Friction frictionState = this.friction(buoyancy, cache);
         final float friction = frictionState.value();
-        float vx = this.player.stateVector.velocity.x * friction;
-        float vz = this.player.stateVector.velocity.z * friction;
+        float vx = this.vehicle.body.velocity().x * friction;
+        float vz = this.vehicle.body.velocity().z * friction;
         this.vehicle.yawVelocity *= friction;
 
         // BoatPaddleInputSystem: touch with the classic layout uses the paddle buttons. All other input uses the MoveVector.
@@ -347,9 +347,9 @@ public class BoatTicker extends VehicleTicker {
         vz = (vz + thrust * (float) Math.cos(angle)) * friction;
 
         // Move and collide. For y, use the velocity from the end of the last tick plus the liquid push. Friction and thrust only change x and z.
-        float vy = this.player.stateVector.velocity.y;
+        float vy = this.vehicle.body.velocity().y;
         final EntityDimensions dimensions = cache.getDimensions();
-        final Box box = this.vehicle.boxAt(this.player.stateVector.position, dimensions);
+        final Box box = this.vehicle.boxAt(this.vehicle.body.position(), dimensions);
         Vec3 movement = new Vec3(vx, vy, vz);
         // BlockMovementSlowdownMultiplierSystem::applySlowdownOnMove (0x1050a710c, the first move system): a slowdown set after the last move
         // scales this move per axis, sets the velocity to zero and is used up.
@@ -365,14 +365,14 @@ public class BoatTicker extends VehicleTicker {
         final Collider.MoveResult result = Collider.collideActorBox(this.player, box, movement, cache.getDepenetration(), pushTowardsClosestSpace);
         final Vec3 moved = result.clippedMovement();
 
-        final Vec3 stopped = VehicleTicker.stopOnCollision(this.player, movement, moved, vx, vy, vz);
+        final Vec3 stopped = VehicleTicker.stopOnCollision(this.vehicle.body, movement, moved, vx, vy, vz);
         vx = stopped.x;
         vy = stopped.y;
         vz = stopped.z;
         this.vehicle.setOnGround(moved.y != movement.y && movement.y < 0);
 
         this.vehicle.setBox(result.finalBox());
-        this.player.setPos(VehicleData.boxPosition(this.vehicle.box()));
+        this.vehicle.body.setPosition(VehicleData.boxPosition(this.vehicle.box()));
         OneWayCollision.collectInsideActor(this.player, cache.getDepenetration(), this.vehicle.box());
 
         // Blocks the boat is inside act before gravity (see insideBlocks). Gravity comes before the float step.
@@ -388,7 +388,7 @@ public class BoatTicker extends VehicleTicker {
         if (floating.resurface() || (floating.canFloat() && buoyancy.movement() == BoatBuoyancy.Movement.NONE)) {
             vy = this.floatVelocity(buoyancy, floating, vy);
         }
-        this.player.stateVector.velocity = new Vec3(vx, vy, vz);
+        this.vehicle.body.setVelocity(new Vec3(vx, vy, vz));
 
         // Developer debug only: a long line on every boat tick.
         if (Boar.getInstance().getPlatform().developerDebug()) {
@@ -475,7 +475,7 @@ public class BoatTicker extends VehicleTicker {
     // Save only the result we picked. A takeover candidate that failed must never overwrite the boat pose in the cache.
     private void publishActor(final EntityCache cache, final Vec3 previousPosition) {
         if (this.vehicle.isLiveMount(this.player, cache) && cache.getCurrent() != null) {
-            cache.getCurrent().setSimulatedBoatState(previousPosition, this.player.stateVector.position, this.vehicle.box());
+            cache.getCurrent().setSimulatedBoatState(previousPosition, this.vehicle.body.position(), this.vehicle.box());
             cache.setActorPitch(this.vehicle.actorRotation.pitch);
             cache.setActorYaw(this.vehicle.actorRotation.yaw);
             cache.setActorOnGround(this.vehicle.isOnGround());
@@ -495,9 +495,9 @@ public class BoatTicker extends VehicleTicker {
             return new Friction(WATER_FRICTION, true, true);
         }
         // The block at the rounded-down (floored) wire position. The wire position includes the boat offset.
-        final int x = GenericMath.floor(this.player.stateVector.position.x);
-        final int y = GenericMath.floor(this.player.nativeOriginY);
-        final int z = GenericMath.floor(this.player.stateVector.position.z);
+        final int x = GenericMath.floor(this.vehicle.body.position().x);
+        final int y = GenericMath.floor(this.vehicle.body.nativeOriginY());
+        final int z = GenericMath.floor(this.vehicle.body.position().z);
         // Material checks use the liquid block. Friction values come from the normal block.
         final BoarBlockState current = this.liquidBlock(x, y, z);
         if (current.is(Blocks.WATER)) {
@@ -535,9 +535,9 @@ public class BoatTicker extends VehicleTicker {
             return BuoyancyProbe.NONE;
         }
 
-        final int x = GenericMath.floor(this.player.stateVector.position.x);
-        final int y = GenericMath.floor(this.player.nativeOriginY);
-        final int z = GenericMath.floor(this.player.stateVector.position.z);
+        final int x = GenericMath.floor(this.vehicle.body.position().x);
+        final int y = GenericMath.floor(this.vehicle.body.nativeOriginY());
+        final int z = GenericMath.floor(this.vehicle.body.position().z);
         final BoarBlockState current = this.liquidBlock(x, y, z);
         final BoarBlockState above = this.liquidBlock(x, y + 1, z);
         final BlockDefinition currentDefinition = current.definition(this.player);
@@ -547,7 +547,7 @@ public class BoatTicker extends VehicleTicker {
         final float cutoff = (float) (y + 1) - ((float) level / 9.0F + -0.11111111F);
         final boolean matchesCurrent = matchesLiquid(buoyancy, currentDefinition);
         final boolean matchesAbove = matchesLiquid(buoyancy, aboveDefinition);
-        return new BuoyancyProbe(this.player.nativeOriginY < cutoff && matchesCurrent && !matchesAbove, matchesCurrent && matchesAbove);
+        return new BuoyancyProbe(this.vehicle.body.nativeOriginY() < cutoff && matchesCurrent && !matchesAbove, matchesCurrent && matchesAbove);
     }
 
     private static boolean matchesLiquid(final BoatBuoyancy buoyancy, final BlockDefinition block) {
@@ -575,7 +575,7 @@ public class BoatTicker extends VehicleTicker {
     private float floatVelocity(final BoatBuoyancy buoyancy, final BuoyancyProbe floating, final float velocity) {
         float submerged = 1.0F;
         if (floating.canFloat()) {
-            final float fraction = this.player.nativeOriginY - (float) Math.floor(this.player.nativeOriginY);
+            final float fraction = this.vehicle.body.nativeOriginY() - (float) Math.floor(this.vehicle.body.nativeOriginY());
             submerged = (buoyancy.base() - fraction) * 0.9F + 0.1F;
             // The client's clamp treats NaN (not a number) as zero.
             submerged = submerged > 0 ? submerged : 0;

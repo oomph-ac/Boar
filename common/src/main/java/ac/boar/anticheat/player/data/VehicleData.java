@@ -5,7 +5,6 @@ import ac.boar.anticheat.check.impl.prediction.Prediction;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.entity.EntityContext;
-import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.entity.component.AABBShapeComponent;
 import ac.boar.anticheat.entity.component.ActorRotationComponent;
 import ac.boar.anticheat.entity.component.BoatPaddleComponent;
@@ -44,9 +43,11 @@ public class VehicleData {
     public final ActorRotationComponent actorRotation;
     public final JumpPendingScaleComponent jumpPendingScale;
     private final AABBShapeComponent aabbShape = new AABBShapeComponent();
+    public final VehicleBody body;
 
-    public VehicleData(final EntityRegistry registry) {
-        this.entity = registry.createEntity();
+    public VehicleData(final BoarPlayer player) {
+        this.entity = player.entityRegistry.createEntity();
+        this.body = new VehicleBody(player);
         this.actorRotation = this.entity.addComponent(ActorRotationComponent.TYPE, new ActorRotationComponent());
         this.jumpPendingScale = this.entity.addComponent(JumpPendingScaleComponent.TYPE, new JumpPendingScaleComponent());
     }

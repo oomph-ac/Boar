@@ -4,6 +4,7 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
+import ac.boar.anticheat.player.data.VehicleBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.engine.data.VectorType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
@@ -48,7 +49,7 @@ public class UncertainRunner {
                     + " serverMotionActive=" + ride.serverMotionActive + " motionAckTick=" + entity.getAcknowledgedMotionTick());
             return null;
         }
-        return new BoatTakeoverStart(transition, this.player.stateVector.position.clone(), ride.box().clone());
+        return new BoatTakeoverStart(transition, ride.body.position().clone(), ride.box().clone());
     }
 
     /** Keep the checks in this order. The first one that fails is the reason we return. Others may fail too. */
@@ -127,10 +128,10 @@ public class UncertainRunner {
         if (this.player.bestPossibility.getType() == VectorType.VELOCITY) {
             return "velocity-vector";
         }
-        if (!MathUtil.finite(this.player.stateVector.position)) {
+        if (!MathUtil.finite(ride.body.position())) {
             return "nonfinite-position";
         }
-        if (!MathUtil.finite(this.player.stateVector.velocity)) {
+        if (!MathUtil.finite(ride.body.velocity())) {
             return "nonfinite-velocity";
         }
         if (!MathUtil.finite(this.player.claim.position())) {
@@ -171,7 +172,7 @@ public class UncertainRunner {
      * In-game testing showed this in flowing water: our start was pushed up and forward onto a block edge, the client's start straight up.
      */
     public Vec3 boatTakeoverShift(final BoatTakeoverStart start, final Vec3 prior) {
-        final Vec3 rest = this.player.claim.position().subtract(this.player.stateVector.position);
+        final Vec3 rest = this.player.claim.position().subtract(this.player.getVehicleData().body.position());
         final Vec3 difference = prior == null ? rest : prior.add(rest);
         final float acceptance = this.player.getPosAcceptanceLimit();
         // A finite difference also means a finite rest: a NaN or infinite part of rest stays NaN or infinite after adding prior.
@@ -266,12 +267,13 @@ public class UncertainRunner {
     }
 
     public boolean acceptBoatTakeover(final float yawShift) {
-        final float offset = this.player.stateVector.position.distanceTo(this.player.claim.position());
-        final float velocityError = this.player.stateVector.velocity.distanceTo(this.player.claim.delta());
+        final VehicleBody body = this.player.getVehicleData().body;
+        final float offset = body.position().distanceTo(this.player.claim.position());
+        final float velocityError = body.velocity().distanceTo(this.player.claim.delta());
         final float yawError = Math.abs(MathUtil.wrapDegrees(this.player.getVehicleData().vehicleRotation.getY() - this.player.getVehicleData().actorRotation.yaw));
         // Normal physics from the new start must reach the claimed position. Never copy the claim here.
         // The normal post path then handles the sent move from this same start. A turned start must also end at the claimed yaw.
-        final boolean accepted = Float.isFinite(offset) && MathUtil.finite(this.player.stateVector.velocity) && offset < this.player.getPosAcceptanceLimit()
+        final boolean accepted = Float.isFinite(offset) && MathUtil.finite(body.velocity()) && offset < this.player.getPosAcceptanceLimit()
                 && (yawShift == 0 || yawError <= TAKEOVER_YAW_SLACK);
         takeoverLog((accepted ? "accepted" : "declined-replay") + " positionError=" + offset + " velocityError=" + velocityError + " yawShift=" + yawShift
                 + " yawError=" + yawError);
