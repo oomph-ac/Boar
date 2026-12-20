@@ -47,7 +47,7 @@ public class VehicleData {
 
     public VehicleData(final BoarPlayer player) {
         this.entity = player.entityRegistry.createEntity();
-        this.body = new VehicleBody(player);
+        this.body = new VehicleBody(player, this);
         this.actorRotation = this.entity.addComponent(ActorRotationComponent.TYPE, new ActorRotationComponent());
         this.jumpPendingScale = this.entity.addComponent(JumpPendingScaleComponent.TYPE, new JumpPendingScaleComponent());
     }

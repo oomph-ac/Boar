@@ -2,6 +2,7 @@ package ac.boar.anticheat.prediction.vehicle;
 
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.impl.BoatTicker;
@@ -122,8 +123,9 @@ public class VehiclePredictionRunner {
             }
         }
 
-        this.player.getMovementTrace().log("vehicle prediction done: predictedPos=" + this.player.stateVector.position + " clientPos=" + this.player.claim.position()
-                + " predictedVel=" + this.player.stateVector.velocity + " clientVel=" + this.player.claim.delta());
+        final MovingBody body = this.player.judged();
+        this.player.getMovementTrace().log("vehicle prediction done: predictedPos=" + body.position() + " clientPos=" + body.claim().position()
+                + " predictedVel=" + body.velocity() + " clientVel=" + body.claim().delta());
     }
 
     // The boat-format input is invalid when its position, tick end or motion is not finite. When it claims client prediction,

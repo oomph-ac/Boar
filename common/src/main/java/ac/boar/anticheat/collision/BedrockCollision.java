@@ -3,6 +3,7 @@ package ac.boar.anticheat.collision;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.util.block.BlockUtil;
 import ac.boar.anticheat.util.math.Axis;
@@ -90,7 +91,8 @@ public class BedrockCollision {
     
     // A feet height Boar takes from the claimed eye height can be up to four float steps of that height under the client's.
     private static float claimedFeetError(final BoarPlayer player, final float y) {
-        return y == player.claim.position().y || y == player.prevClaim.position().y ? 4 * Math.ulp(y + player.getYOffset()) : 0;
+        final MovingBody body = player.judged();
+        return y == body.claim().position().y || y == body.prevClaim().position().y ? 4 * Math.ulp(y + body.yOffset()) : 0;
     }
 
     public static List<Box> buildThinBarsShape(boolean north, boolean east, boolean south, boolean west) {

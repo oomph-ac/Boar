@@ -656,10 +656,19 @@ public final class BoarPlayer extends PlayerData {
         return vehicle != null && vehicle.bodyIsVehicle ? vehicle.body : this.ownBody;
     }
 
+    public float getPositionUlp() {
+        final MovingBody body = this.judged();
+        return Math.max(Math.max(Math.ulp(body.position().x), Math.ulp(body.position().z)), Math.max(Math.ulp(body.claim().position().x), Math.ulp(body.claim().position().z)));
+    }
+
+    // An offset below this is accepted: the acceptance threshold plus one float step at the position (getPositionUlp).
+    public float getPosAcceptanceLimit() {
+        return this.getPosAcceptanceThreshold() + this.getPositionUlp();
+    }
+
     // The Y offset of what player.stateVector holds: the vehicle's body or the player.
     public float getYOffset() {
-        final VehicleData vehicle = this.getVehicleData();
-        return vehicle != null && vehicle.bodyIsVehicle ? vehicle.bodyYOffset() : this.getPlayerYOffset();
+        return this.judged().yOffset();
     }
 
     // The Y offset of the position in this input. With IN_CLIENT_PREDICTED_IN_VEHICLE the client sends the position of the vehicle it rides, else its own (LocalPlayer::sendInput 0x1037bf9b4).

@@ -5,6 +5,7 @@ import ac.boar.anticheat.check.api.BaseCheck;
 import ac.boar.anticheat.check.api.impl.PacketCheck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.Pair;
@@ -103,14 +104,15 @@ public final class Reach extends BaseCheck implements PacketCheck {
         } else if (this.movesChecksThisInput < MAX_MOVES_CHECKS && (shown = entity.shownMovesOnce()) != null && shown.moves() != null) {
             this.movesChecksThisInput++;
         }
+        final MovingBody body = player.judged();
         this.pending.add(new PendingAttack(
                 packet,
                 entity,
                 new Pair<>(PositionPassenger.prevFeet(player), PositionPassenger.feet(player)),
                 new Pair<>(entity.getCurrent().getPrevPos(), entity.getCurrent().getPos()),
                 shown,
-                player.claimInStateForm() && (player.stateVector.position.squaredDistanceTo(player.claim.position()) > 0.000001
-                        || player.stateVector.prevPosition.squaredDistanceTo(player.prevClaim.position()) > 0.000001)
+                player.claimInStateForm() && (body.position().squaredDistanceTo(body.claim().position()) > 0.000001
+                        || body.prevPosition().squaredDistanceTo(body.prevClaim().position()) > 0.000001)
         ));
     }
 

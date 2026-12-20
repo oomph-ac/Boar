@@ -19,8 +19,18 @@ public final class PlayerBody implements MovingBody {
     }
 
     @Override
+    public Vec3 prevPosition() {
+        return this.player.stateVector.prevPosition;
+    }
+
+    @Override
     public void setPosition(final Vec3 position, final boolean prev) {
         this.player.setPos(position, prev);
+    }
+
+    @Override
+    public void setRawPosition(final Vec3 position) {
+        this.player.stateVector.position = position;
     }
 
     @Override
@@ -39,13 +49,28 @@ public final class PlayerBody implements MovingBody {
     }
 
     @Override
+    public float nativeOriginY() {
+        return this.player.nativeOriginY;
+    }
+
+    @Override
     public void setNativeOriginY(final float y) {
         this.player.nativeOriginY = y;
     }
 
     @Override
+    public float yOffset() {
+        return this.player.getPlayerYOffset();
+    }
+
+    @Override
     public ClientClaim claim() {
         return this.player.claim;
+    }
+
+    @Override
+    public ClientClaim prevClaim() {
+        return this.player.prevClaim;
     }
 
     @Override

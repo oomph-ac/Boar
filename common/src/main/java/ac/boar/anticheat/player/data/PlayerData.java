@@ -242,15 +242,6 @@ public class PlayerData {
         return Boar.getConfig().acceptanceThreshold();
     }
 
-    public final float getPositionUlp() {
-        return Math.max(Math.max(Math.ulp(this.stateVector.position.x), Math.ulp(this.stateVector.position.z)), Math.max(Math.ulp(this.claim.position().x), Math.ulp(this.claim.position().z)));
-    }
-
-    // An offset below this is accepted: the acceptance threshold plus one float step at the position (getPositionUlp).
-    public final float getPosAcceptanceLimit() {
-        return this.getPosAcceptanceThreshold() + this.getPositionUlp();
-    }
-
     public final void clearMovementForImmobileInput() {
         this.stateVector.velocity = Vec3.ZERO.clone();
         this.certainVelocity = null;

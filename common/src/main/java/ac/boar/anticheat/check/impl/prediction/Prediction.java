@@ -1,7 +1,5 @@
 package ac.boar.anticheat.check.impl.prediction;
 
-import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
-import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.check.api.BaseCheck;
 import ac.boar.anticheat.check.api.Check;
@@ -9,6 +7,7 @@ import ac.boar.api.anticheat.annotations.CheckInfo;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.engine.data.VectorType;
 import ac.boar.anticheat.util.MathUtil;
@@ -49,36 +48,37 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         final float acceptanceThreshold = player.getPosAcceptanceThreshold() + positionUlp;
         final float alertThreshold = Boar.getConfig().alertThreshold() + positionUlp;
         final boolean staticSeatMismatch = this.player.staticSeat != null && this.player.staticSeat.mismatchedThisTick(this.player);
+        final MovingBody body = player.judged();
 
         if (!staticSeatMismatch && posDiff < acceptanceThreshold) {
             if (player.claimInStateForm()) {
-                player.stateVector.position = player.claim.position().clone();
-                player.nativeOriginY = player.claim.nativeOriginY();
+                body.setRawPosition(body.claim().position().clone());
+                body.setNativeOriginY(body.claim().nativeOriginY());
             }
             return;
         }
 
         if (posDiff > 1e-6) {
-            Boar.debug(player.getSession().name() + ": [movement-debug] prediction posDiff tick=" + player.tick + " posDiff=" + posDiff + " acceptance/max=" + acceptanceThreshold + " alert=" + alertThreshold + " type=" + player.bestPossibility.getType() + " predictedPos=" + player.stateVector.position + " actualPos=" + player.claim.position() + " predictedDelta=" + player.stateVector.velocity + " actualDelta=" + player.claim.delta(), Boar.DebugMessage.WARNING);
+            Boar.debug(player.getSession().name() + ": [movement-debug] prediction posDiff tick=" + player.tick + " posDiff=" + posDiff + " acceptance/max=" + acceptanceThreshold + " alert=" + alertThreshold + " type=" + player.bestPossibility.getType() + " predictedPos=" + body.position() + " actualPos=" + body.claim().position() + " predictedDelta=" + body.velocity() + " actualDelta=" + body.claim().delta(), Boar.DebugMessage.WARNING);
         }
         if (!staticSeatMismatch && posDiff < alertThreshold) {
             // The difference is above the acceptance threshold but below the alert threshold.
             if (!player.disableMitigations()) {
-                this.driftTowardsClient();
+                this.driftTowardsClient(body);
             }
             return;
         }
 
         // Dump the retained movement trace so the failure can be re-created and inspected.
-        final boolean claimedHorizontal = player.claim.horizontalCollision();
-        final boolean claimedVertical = player.claim.verticalCollision();
+        final boolean claimedHorizontal = body.claim().horizontalCollision();
+        final boolean claimedVertical = body.claim().verticalCollision();
         final String failureInfo = "prediction failure tick=" + player.tick
                 + " posDiff=" + posDiff + " alertThreshold=" + alertThreshold
                 + " acceptance=" + acceptanceThreshold
                 + " type=" + player.bestPossibility.getType()
-                + " predictedPos=" + player.stateVector.position + " actualPos=" + player.claim.position()
-                + " predictedDelta=" + player.stateVector.velocity + " actualDelta=" + player.claim.delta()
-                + " serverCollision=(h=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) + ",v=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + ")"
+                + " predictedPos=" + body.position() + " actualPos=" + body.claim().position()
+                + " predictedDelta=" + body.velocity() + " actualDelta=" + body.claim().delta()
+                + " serverCollision=(h=" + body.hasHorizontalCollision() + ",v=" + body.hasVerticalCollision() + ")"
                 + " claimedCollision=(h=" + claimedHorizontal + ",v=" + claimedVertical + ")";
         player.getTeleportUtil().correct();
         this.flag(posDiff, failureInfo);
@@ -177,27 +177,27 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
      * <p>The drift applies only to the X and Z axes. The Y axis keeps the value that Boar predicts, because a vertical
      * drift can help assist with flight cheats.
      */
-    private void driftTowardsClient() {
+    private void driftTowardsClient(final MovingBody body) {
         final float maxDrift = Boar.getConfig().positionDriftAmount();
-        if (maxDrift <= 0 || !this.canDriftTowardsClient()) {
+        if (maxDrift <= 0 || !this.canDriftTowardsClient(body)) {
             return;
         }
 
-        final Vec3 diff = player.claim.position().subtract(player.stateVector.position);
-        final float nativeY = player.nativeOriginY;
-        player.setPos(player.stateVector.position.add(
+        final Vec3 diff = body.claim().position().subtract(body.position());
+        final float nativeY = body.nativeOriginY();
+        body.setPosition(body.position().add(
                 MathUtil.clamp(diff.x, -maxDrift, maxDrift),
                 0,
                 MathUtil.clamp(diff.z, -maxDrift, maxDrift)
         ), false);
-        player.nativeOriginY = nativeY;
+        body.setNativeOriginY(nativeY);
 
         if (diff.lengthSquared() > 1e-8) {
-            Boar.debug(player.getSession().name() + ": [movement-debug] drifted server position tick=" + player.tick + " newPos=" + player.stateVector.position + " remaining=" + player.stateVector.position.subtract(player.claim.position()), Boar.DebugMessage.INFO);
+            Boar.debug(player.getSession().name() + ": [movement-debug] drifted server position tick=" + player.tick + " newPos=" + body.position() + " remaining=" + body.position().subtract(body.claim().position()), Boar.DebugMessage.INFO);
         }
     }
 
-    private boolean canDriftTowardsClient() {
+    private boolean canDriftTowardsClient(final MovingBody body) {
         if (player.bestPossibility.getType() == VectorType.VELOCITY) {
             Boar.debug(player.getSession().name() + ": [movement-debug] drift skipped reason=knockback tick=" + player.tick, Boar.DebugMessage.INFO);
             return false;
@@ -206,15 +206,15 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         // While driving a vehicle that has a box, the position and the claim are the vehicle's, so both boxes are its size.
         final VehicleData vehicle = player.getVehicleData();
         final EntityDimensions dimensions = vehicle != null && vehicle.boxDimensions() != null ? vehicle.boxDimensions() : player.dimensions;
-        final Box ownBox = vehicle != null ? dimensions.getBoxAt(player.stateVector.position) : player.aabbShape.boundingBox;
+        final Box ownBox = vehicle != null ? dimensions.getBoxAt(body.position()) : player.aabbShape.boundingBox;
         final Box serverBox = ownBox.contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
-        final Box clientBox = dimensions.getBoxAt(player.claim.position()).contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
+        final Box clientBox = dimensions.getBoxAt(body.claim().position()).contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);
         final boolean serverFree = player.compensatedWorld.noCollision(serverBox);
         final boolean clientFree = player.compensatedWorld.noCollision(clientBox);
         if (serverFree != clientFree) {
             Boar.debug(player.getSession().name() + ": [movement-debug] drift skipped reason=block-contact-mismatch tick=" + player.tick
                     + " serverFree=" + serverFree + " clientFree=" + clientFree
-                    + " serverPos=" + player.stateVector.position + " clientPos=" + player.claim.position(), Boar.DebugMessage.INFO);
+                    + " serverPos=" + body.position() + " clientPos=" + body.claim().position(), Boar.DebugMessage.INFO);
             return false;
         }
         return true;
@@ -230,10 +230,11 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     }
 
     private boolean canFlagMovement() {
+        final MovingBody body = player.judged();
         return !player.insideUnloadedChunk
                 && this.canFlagOutsideChunks()
-                && player.compensatedWorld.isChunkLoadedAt(player.stateVector.position.x, player.stateVector.position.z)
-                && player.compensatedWorld.isChunkLoadedAt(player.claim.position().x, player.claim.position().z);
+                && player.compensatedWorld.isChunkLoadedAt(body.position().x, body.position().z)
+                && player.compensatedWorld.isChunkLoadedAt(body.claim().position().x, body.claim().position().z);
     }
 
     private boolean canFlagOutsideChunks() {

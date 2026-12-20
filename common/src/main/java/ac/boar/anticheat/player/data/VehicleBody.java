@@ -10,14 +10,21 @@ import ac.boar.anticheat.util.math.Vec3;
 // The body of a vehicle.
 public final class VehicleBody implements MovingBody {
     private final BoarPlayer player;
+    private final VehicleData vehicle;
 
-    public VehicleBody(final BoarPlayer player) {
+    public VehicleBody(final BoarPlayer player, final VehicleData vehicle) {
         this.player = player;
+        this.vehicle = vehicle;
     }
 
     @Override
     public Vec3 position() {
         return this.player.stateVector.position;
+    }
+
+    @Override
+    public Vec3 prevPosition() {
+        return this.player.stateVector.prevPosition;
     }
 
     public void setPosition(final Vec3 position) {
@@ -27,6 +34,11 @@ public final class VehicleBody implements MovingBody {
     @Override
     public void setPosition(final Vec3 position, final boolean prev) {
         this.player.setPos(position, prev);
+    }
+
+    @Override
+    public void setRawPosition(final Vec3 position) {
+        this.player.stateVector.position = position;
     }
 
     @Override
@@ -40,6 +52,7 @@ public final class VehicleBody implements MovingBody {
     }
 
     // The Y the client holds and sends, with the vehicle's Y offset.
+    @Override
     public float nativeOriginY() {
         return this.player.nativeOriginY;
     }
@@ -54,10 +67,20 @@ public final class VehicleBody implements MovingBody {
         return new Vec3(this.position().x, this.nativeOriginY(), this.position().z);
     }
 
+    @Override
+    public float yOffset() {
+        return this.vehicle.bodyYOffset();
+    }
+
     // What the client sent in its last input, in that input's form: the rider's feet, not this body's, for an input without IN_CLIENT_PREDICTED_IN_VEHICLE.
     @Override
     public ClientClaim claim() {
         return this.player.claim;
+    }
+
+    @Override
+    public ClientClaim prevClaim() {
+        return this.player.prevClaim;
     }
 
     @Override
