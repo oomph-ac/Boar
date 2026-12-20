@@ -1,7 +1,5 @@
 package ac.boar.anticheat.packets.input.legacy;
 
-import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
-import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.check.api.Check;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.check.impl.prediction.Prediction;
@@ -13,6 +11,7 @@ import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.UncertainRunner;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -65,12 +64,13 @@ public class LegacyAuthInputPackets {
             return;
         }
 
-        player.getTeleportUtil().updateLastKnownValid(player.nativePosition());
+        final MovingBody body = player.judged();
+        player.getTeleportUtil().updateLastKnownValid(body.nativePosition());
 
         final UncertainRunner uncertainRunner = new UncertainRunner(player);
 
         // Properly calculated offset by comparing position instead of poorly calculated velocity that get calculated using (pos - prevPos) to account for floating point errors.
-        float offset = player.stateVector.position.distanceTo(player.claim.position());
+        float offset = body.position().distanceTo(body.claim().position());
         final float rawOffset = offset;
         final boolean heldStaticSeat = player.staticSeat != null && player.staticSeat.heldThisTick(player);
         float extraOffset = heldStaticSeat ? 0 : uncertainRunner.extraOffset(offset);
@@ -81,7 +81,7 @@ public class LegacyAuthInputPackets {
 
         player.getMovementTrace().log("offset: raw=" + rawOffset + " extra=" + extraOffset
                 + " final=" + offset
-                + " predictedPos=" + player.stateVector.position + " actualPos=" + player.claim.position());
+                + " predictedPos=" + body.position() + " actualPos=" + body.claim().position());
 
         for (Map.Entry<Class<?>, Check> entry : player.getCheckHolder().entrySet()) {
             Check v = entry.getValue();
@@ -107,37 +107,38 @@ public class LegacyAuthInputPackets {
             // The client stays where it claims. The next tick takes the claimed velocity only up to Boar's after an input Boar checked, and only within what the client can reach this tick after one it did not, so a claimed speed or lift does not carry on.
             final Prediction prediction = (Prediction) player.getCheckHolder().get(Prediction.class);
             final boolean checked = prediction != null && prediction.checkedThisTick();
-            final Vec3 velocity = checked ? capped(player.claim.delta(), player.stateVector.velocity, player.getPosAcceptanceThreshold() + extraOffset) : TeleportHandler.boundExemptVelocity(player, player.stateVector.velocity);
-            if (velocity.distanceTo(player.claim.delta()) > 0) {
-                player.getMovementTrace().log("post: capped claimed velocity " + player.claim.delta() + " to " + velocity);
+            final Vec3 velocity = checked ? capped(body.claim().delta(), body.velocity(), player.getPosAcceptanceThreshold() + extraOffset) : TeleportHandler.boundExemptVelocity(player, body.velocity());
+            if (velocity.distanceTo(body.claim().delta()) > 0) {
+                player.getMovementTrace().log("post: capped claimed velocity " + body.claim().delta() + " to " + velocity);
             }
-            player.stateVector.velocity = velocity;
+            body.setVelocity(velocity);
             player.lastTickFinalVelocity = velocity.clone();
             if (player.claimInStateForm()) {
-                player.setPos(player.claim.position().clone(), false);
-                player.nativeOriginY = player.claim.nativeOriginY();
+                body.setPosition(body.claim().position().clone(), false);
+                body.setNativeOriginY(body.claim().nativeOriginY());
             }
         } else {
             final boolean acceptVelocity = canAcceptClient
-                    && player.stateVector.velocity.distanceTo(player.claim.delta()) - extraOffset < player.getPosAcceptanceThreshold();
+                    && body.velocity().distanceTo(body.claim().delta()) - extraOffset < player.getPosAcceptanceThreshold();
 
             // Have to do this due to loss precision, especially elytra!
             if (acceptVelocity) {
-                player.getMovementTrace().log("post: accepted client velocity " + player.claim.delta());
-                player.stateVector.velocity = player.claim.delta().clone();
+                player.getMovementTrace().log("post: accepted client velocity " + body.claim().delta());
+                body.setVelocity(body.claim().delta().clone());
             }
 
             if (acceptPosition) {
-                player.getMovementTrace().log("post: accepted client position " + player.claim.position());
-                player.setPos(player.claim.position().clone(), false);
-                player.nativeOriginY = player.claim.nativeOriginY();
+                player.getMovementTrace().log("post: accepted client position " + body.claim().position());
+                body.setPosition(body.claim().position().clone(), false);
+                body.setNativeOriginY(body.claim().nativeOriginY());
             }
 
             // A zero threshold never accepts velocity, even an exact one, so finishing the repair needs an exact match.
             // An accepted velocity is a copy of the client's, so it matches.
             // Compare each component. Do not test for a zero distance: squaring a tiny difference can underflow (round down) to zero.
-            final boolean repairVelocityMatches = player.stateVector.velocity.x == player.claim.delta().x && player.stateVector.velocity.y == player.claim.delta().y
-                    && player.stateVector.velocity.z == player.claim.delta().z;
+            final Vec3 velocity = body.velocity();
+            final Vec3 claimed = body.claim().delta();
+            final boolean repairVelocityMatches = velocity.x == claimed.x && velocity.y == claimed.y && velocity.z == claimed.z;
 
             if (vehicle != null && vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.inputClaimsClientPrediction
                     && vehicle.predictedVehicleUniqueId == vehicle.vehicleUniqueId && !vehicle.invalidVehicleInput && acceptPosition
@@ -188,16 +189,17 @@ public class LegacyAuthInputPackets {
         packet.getInputData().remove(PlayerAuthInputData.HORIZONTAL_COLLISION);
         packet.getInputData().remove(PlayerAuthInputData.VERTICAL_COLLISION);
 
-        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
+        final MovingBody body = player.judged();
+        if (body.hasHorizontalCollision()) {
             packet.getInputData().add(PlayerAuthInputData.HORIZONTAL_COLLISION);
         }
 
-        if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE)) {
+        if (body.hasVerticalCollision()) {
             packet.getInputData().add(PlayerAuthInputData.VERTICAL_COLLISION);
         }
 
         // Prevent player from spoofing this to trick Geyser into sending the wrong ground status.
-        packet.setDelta(player.stateVector.velocity.toVector3f());
+        packet.setDelta(body.velocity().toVector3f());
     }
 
     // The inputs that would move an immobile player up or down, which the client ignores while the player is immobile.

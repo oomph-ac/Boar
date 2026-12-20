@@ -7,14 +7,15 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.util.math.Vec3;
 
-// The body of a vehicle, as vehicle physics reads and writes it.
-public final class VehicleBody {
+// The body of a vehicle.
+public final class VehicleBody implements MovingBody {
     private final BoarPlayer player;
 
     public VehicleBody(final BoarPlayer player) {
         this.player = player;
     }
 
+    @Override
     public Vec3 position() {
         return this.player.stateVector.position;
     }
@@ -23,14 +24,17 @@ public final class VehicleBody {
         this.player.setPos(position);
     }
 
+    @Override
     public void setPosition(final Vec3 position, final boolean prev) {
         this.player.setPos(position, prev);
     }
 
+    @Override
     public Vec3 velocity() {
         return this.player.stateVector.velocity;
     }
 
+    @Override
     public void setVelocity(final Vec3 velocity) {
         this.player.stateVector.velocity = velocity;
     }
@@ -40,17 +44,34 @@ public final class VehicleBody {
         return this.player.nativeOriginY;
     }
 
+    @Override
+    public void setNativeOriginY(final float y) {
+        this.player.nativeOriginY = y;
+    }
+
+    @Override
+    public Vec3 nativePosition() {
+        return new Vec3(this.position().x, this.nativeOriginY(), this.position().z);
+    }
+
     // What the client sent in its last input, in that input's form: the rider's feet, not this body's, for an input without IN_CLIENT_PREDICTED_IN_VEHICLE.
+    @Override
     public ClientClaim claim() {
         return this.player.claim;
     }
 
+    @Override
     public boolean hasHorizontalCollision() {
         return this.player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE);
     }
 
     public void setHorizontalCollision(final boolean x, final boolean z) {
         this.player.setHorizontalCollision(x, z);
+    }
+
+    @Override
+    public boolean hasVerticalCollision() {
+        return this.player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE);
     }
 
     public void setVerticalCollision(final boolean collided) {

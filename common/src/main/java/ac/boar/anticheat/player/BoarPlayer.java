@@ -28,6 +28,8 @@ import ac.boar.anticheat.player.accessor.EntityAccessor;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.accessor.WorldAccessor;
 import ac.boar.anticheat.player.data.HorseJumpInput;
+import ac.boar.anticheat.player.data.MovingBody;
+import ac.boar.anticheat.player.data.PlayerBody;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
@@ -118,6 +120,8 @@ public final class BoarPlayer extends PlayerData {
     private final PredictedMovementComponent.InputClock inputClock = new PredictedMovementComponent.InputClock();
     // From our SEAT_OFFSET metadata: where we sit relative to the vehicle we ride.
     public Vector3f seatOffset = Vector3f.ZERO;
+
+    private final PlayerBody ownBody = new PlayerBody(this);
 
     @Getter
     private final TeleportUtil teleportUtil = new TeleportUtil(this);
@@ -644,6 +648,12 @@ public final class BoarPlayer extends PlayerData {
     // The position as the client holds it and sends it.
     public Vec3 nativePosition() {
         return new Vec3(this.stateVector.position.x, this.nativeOriginY, this.stateVector.position.z);
+    }
+
+    // The body Boar checks against the client's claim: the vehicle's while Boar simulates the vehicle the player drives, else the player's own.
+    public MovingBody judged() {
+        final VehicleData vehicle = this.getVehicleData();
+        return vehicle != null && vehicle.bodyIsVehicle ? vehicle.body : this.ownBody;
     }
 
     // The Y offset of what player.stateVector holds: the vehicle's body or the player.
