@@ -325,7 +325,7 @@ public class HorseTicker extends VehicleTicker {
         // Not covered: Jump Boost (HorseJumpPhysics.launch adds it) or a bubble column can make the horse go up faster.
         final Vec3 firstMove = this.mountStartVelocity(cache, cache.getAttribute("minecraft:horse.jump_strength", Float.MAX_VALUE));
         final boolean near = this.mountNear(cache, tracked, firstMove);
-        this.vehicle.body.setPosition(near ? this.player.claim.position().clone() : tracked.clone());
+        this.vehicle.body.setPosition(near ? this.vehicle.body.claim().position().clone() : tracked.clone());
         this.vehicle.body.setVelocity(near ? firstMove : Vec3.ZERO.clone());
 
         // The horse may already turn on the mount tick, so the tracked yaw can be far off. The rider steers it anyway.
@@ -333,7 +333,7 @@ public class HorseTicker extends VehicleTicker {
         this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
         this.vehicle.horseMountStart = null;
         if (near && this.vehicle.motionOverride == null) {
-            final Vec3 claim = this.player.claim.delta();
+            final Vec3 claim = this.vehicle.body.claim().delta();
             Vec3 seed = null;
             if (claim.x == 0 && claim.y == -0.0784F && claim.z == 0) {
                 seed = new Vec3(0, -0.0784F, 0);
@@ -355,7 +355,7 @@ public class HorseTicker extends VehicleTicker {
         }
         this.seatOnShownHorse(cache);
         this.vehicle.setOnGround(this.isOnGround(cache));
-        this.player.getMovementTrace().log("horse: mount tick, tracked=" + tracked + " client=" + this.player.claim.position() + " near=" + near
+        this.player.getMovementTrace().log("horse: mount tick, tracked=" + tracked + " client=" + this.vehicle.body.claim().position() + " near=" + near
                 + " yaw=" + this.vehicle.actorRotation.yaw + " onGround=" + this.vehicle.isOnGround());
     }
 
@@ -367,7 +367,7 @@ public class HorseTicker extends VehicleTicker {
         if (this.vehicle.motionOverride != null) {
             return this.vehicle.motionOverride.clone();
         }
-        final Vec3 client = this.player.claim.delta();
+        final Vec3 client = this.vehicle.body.claim().delta();
         if (cache.getCurrent() == null || !MathUtil.finite(client)) {
             return Vec3.ZERO.clone();
         }
@@ -397,7 +397,7 @@ public class HorseTicker extends VehicleTicker {
      * Without a trusted set for this tick we take the horse as shown where the server has it: the claim must then be within the first move's x/z length of the tracked position.
      */
     private boolean mountNear(final EntityCache cache, final Vec3 tracked, final Vec3 firstMove) {
-        final Vec3 claim = this.player.claim.position();
+        final Vec3 claim = this.vehicle.body.claim().position();
         final float allowance = (float) Math.hypot(firstMove.x, firstMove.z);
         final var history = cache.getFollowerHistory();
         final var envelope = history == null ? null : history.envelope();
@@ -446,14 +446,14 @@ public class HorseTicker extends VehicleTicker {
 
     private float distanceSquared(final Outcome prediction) {
         if (prediction instanceof Immobile) {
-            return this.vehicle.body.position().squaredDistanceTo(this.player.claim.position());
+            return this.vehicle.body.position().squaredDistanceTo(this.vehicle.body.claim().position());
         }
         return distanceSquared(((Simulation) prediction).collision().finalBox());
     }
 
     // Squared distance from the client's claimed position to the position of an end box.
     private float distanceSquared(final Box box) {
-        return VehicleData.boxPosition(box).squaredDistanceTo(this.player.claim.position());
+        return VehicleData.boxPosition(box).squaredDistanceTo(this.vehicle.body.claim().position());
     }
 
     private Outcome predictWithoutLaunch(final EntityCache cache, final Vec3 velocity, final Box box) {

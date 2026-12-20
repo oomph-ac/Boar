@@ -1,5 +1,6 @@
 package ac.boar.anticheat.player.data;
 
+import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -37,6 +38,11 @@ public final class VehicleBody {
     // The Y the client holds and sends, with the vehicle's Y offset.
     public float nativeOriginY() {
         return this.player.nativeOriginY;
+    }
+
+    // What the client sent in its last input, in that input's form: the rider's feet, not this body's, for an input without IN_CLIENT_PREDICTED_IN_VEHICLE.
+    public ClientClaim claim() {
+        return this.player.claim;
     }
 
     public boolean hasHorizontalCollision() {
