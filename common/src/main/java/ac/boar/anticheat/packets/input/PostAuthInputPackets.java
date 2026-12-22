@@ -15,7 +15,7 @@ public class PostAuthInputPackets {
         // Shouldn't desync, since we already set it to be the unvalidated position if offset is close enough
         if (!player.disableMitigations()) {
             // A teleport is pending, so the client has not received it yet. Send the teleport destination, not the old position.
-            // Not while riding: the position is then the vehicle position.
+            // Not while riding: the ride then decides the position.
             if (player.getTeleportUtil().getPendingTeleports() > 0 && player.getVehicleData() == null) {
                 packet.setPosition(player.getTeleportUtil().getPendingTeleportPosition().toVector3f());
             } else {

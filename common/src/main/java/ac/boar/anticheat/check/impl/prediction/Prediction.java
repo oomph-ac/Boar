@@ -203,8 +203,8 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
             return false;
         }
 
-        // While driving a vehicle that has a box, the position and the claim are the vehicle's, so both boxes are its size.
-        final VehicleData vehicle = player.getVehicleData();
+        // For an input that describes the vehicle, the position and the claim are the vehicle's, so both boxes are its size.
+        final VehicleData vehicle = player.claim.vehicle() ? player.getVehicleData() : null;
         final EntityDimensions dimensions = vehicle != null && vehicle.boxDimensions() != null ? vehicle.boxDimensions() : player.dimensions;
         final Box ownBox = vehicle != null ? dimensions.getBoxAt(body.position()) : player.aabbShape.boundingBox;
         final Box serverBox = ownBox.contract(DRIFT_CONTACT_EPSILON, 0, DRIFT_CONTACT_EPSILON);

@@ -38,7 +38,7 @@ public abstract class VehicleTicker {
     }
 
     protected final void stopBody() {
-        final MovingBody body = this.player.judged();
+        final MovingBody body = this.player.mover();
         body.setVelocity(Vec3.ZERO.clone());
         body.setHorizontalCollision(false, false);
         body.setVerticalCollision(false);

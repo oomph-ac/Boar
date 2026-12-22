@@ -12,6 +12,7 @@ import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
+import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.UncertainRunner;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -39,7 +40,10 @@ public class LegacyAuthInputPackets {
                 MathUtil.clamp(packet.getDelta().getY(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA),
                 MathUtil.clamp(packet.getDelta().getZ(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA)
         );
-        return new ClientClaim(new Vec3(packet.getPosition().down(player.claimYOffset(packet))), packet.getPosition().getY(), delta, packet.getMotion(),
+        // With IN_CLIENT_PREDICTED_IN_VEHICLE the client sends the position and the delta of the vehicle it drives, else its own (LocalPlayer::sendInput 0x1037bf9b4).
+        final VehicleData vehicle = player.getVehicleData();
+        final boolean ofVehicle = vehicle != null && packet.getInputData().contains(PlayerAuthInputData.IN_CLIENT_PREDICTED_IN_VEHICLE);
+        return new ClientClaim(ofVehicle, new Vec3(packet.getPosition().down(ofVehicle ? vehicle.bodyYOffset() : player.getPlayerYOffset())), packet.getPosition().getY(), delta, packet.getMotion(),
                 packet.getInputData().contains(PlayerAuthInputData.HORIZONTAL_COLLISION), packet.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION));
     }
 
@@ -99,7 +103,7 @@ public class LegacyAuthInputPackets {
 
         final var vehicle = player.getVehicleData();
         if (vehicle != null && vehicle.type == VehicleType.HORSE) {
-            vehicle.finishSlidingClear(acceptPosition && vehicle.matchesMountedEntity(player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId)));
+            vehicle.finishSlidingClear(acceptPosition && player.claim.vehicle() && vehicle.matchesMountedEntity(player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId)));
             vehicle.acceptMatchedClaim(player, packet, rawOffset, acceptPosition);
         }
 
@@ -245,8 +249,15 @@ public class LegacyAuthInputPackets {
             }
         }
 
-        player.prevClaim = player.claim.copy();
+        final ClientClaim last = player.claim;
         player.claim = claim;
+        if (last.vehicle() == claim.vehicle()) {
+            player.prevClaim = last.copy();
+        } else {
+            // The last input described the other body, so the previous claim is Boar's own state.
+            final MovingBody body = player.judged();
+            player.prevClaim = new ClientClaim(claim.vehicle(), body.position().clone(), body.nativeOriginY(), body.velocity().clone(), last.motion(), last.horizontalCollision(), last.verticalCollision());
+        }
     }
 
     private static boolean flagAtTickStart(BoarPlayer player, EntityFlag flag, PlayerAuthInputData start, PlayerAuthInputData stop) {

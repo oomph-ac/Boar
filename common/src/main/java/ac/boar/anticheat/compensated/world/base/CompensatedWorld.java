@@ -193,7 +193,7 @@ public class CompensatedWorld {
             return;
         }
 
-        final Vec3 position = this.player.judged().position();
+        final Vec3 position = this.player.mover().position();
         final int playerChunkX = GenericMath.floor(position.x) >> 4;
         final int playerChunkZ = GenericMath.floor(position.z) >> 4;
         final long playerChunk = MathUtil.chunkPositionToLong(playerChunkX, playerChunkZ);
@@ -232,7 +232,7 @@ public class CompensatedWorld {
         // again. A column Boar dropped stays sent only within the margin the client may keep.
         final LongSet sent = this.sentColumns.get(this.dimension);
         if (sent != null && this.player != null) {
-            final Vec3 position = this.player.judged().position();
+            final Vec3 position = this.player.mover().position();
             final int playerChunkX = GenericMath.floor(position.x) >> 4;
             final int playerChunkZ = GenericMath.floor(position.z) >> 4;
             sent.removeIf(key -> !isChunkInView(this.viewDistance + CLIENT_VIEW_MARGIN_CHUNKS, (int) key, (int) (key >> 32), playerChunkX, playerChunkZ)
@@ -248,7 +248,7 @@ public class CompensatedWorld {
         final int chunkX = blockX >> 4;
         final int chunkZ = blockZ >> 4;
         // Boar's position, as a claimed one far away would drop the chunks around the player.
-        final Vec3 position = this.player.judged().position();
+        final Vec3 position = this.player.mover().position();
         final int playerChunkX = GenericMath.floor(position.x) >> 4;
         final int playerChunkZ = GenericMath.floor(position.z) >> 4;
         return !isChunkInView(this.viewDistance, chunkX, chunkZ, playerChunkX, playerChunkZ);

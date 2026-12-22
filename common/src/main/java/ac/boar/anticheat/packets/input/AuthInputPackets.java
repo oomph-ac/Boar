@@ -188,7 +188,7 @@ public class AuthInputPackets extends TeleportHandler {
 
     private boolean validChunkFilter(final InputTick tick) {
         final BoarPlayer player = tick.player;
-        final Vec3 position = player.judged().position();
+        final Vec3 position = player.mover().position();
         final int chunkX = GenericMath.floor(position.x) >> 4;
         final int chunkZ = GenericMath.floor(position.z) >> 4;
         final BoarChunk chunkInside = player.compensatedWorld.getChunk(chunkX, chunkZ);
@@ -301,7 +301,7 @@ public class AuthInputPackets extends TeleportHandler {
                         vehicle.logFollowerDeath(player, "decision result=left feet=" + followerStart.feet() + " actorY=" + followerStart.actorY());
                     } else if (horseDeathExit) {
                         final VehicleData vehicle = player.getVehicleData();
-                        final ExitStart start = vehicle.parkedTeleport == null ? exitStart(player, player.judged().position(), false, null, 0) : null;
+                        final ExitStart start = vehicle.parkedTeleport == null ? exitStart(player, player.mover().position(), false, null, 0) : null;
                         if (start == null) {
                             vehicle.logHorseDeath(player, "decline reason=" + (vehicle.parkedTeleport != null ? "parked-teleport" : "geometry"));
                         } else {
@@ -436,7 +436,7 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean chunksAfterMove(final InputTick tick) {
         final BoarPlayer player = tick.player;
         player.lostStateInput = false;
-        final Vec3 position = player.judged().position();
+        final Vec3 position = player.mover().position();
         player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(position.x, position.y, position.z);
         player.compensatedWorld.cleanChunksAtPlayerPosition();
         return true;
@@ -582,7 +582,7 @@ public class AuthInputPackets extends TeleportHandler {
             return null;
         }
         vehicle.localExitDecided = true;
-        final Vec3 position = player.judged().position();
+        final Vec3 position = player.mover().position();
         final String decline;
         ExitStart start = null;
         if (!VehicleTicker.clientSimulates(player, vehicle)) {

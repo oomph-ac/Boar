@@ -153,8 +153,10 @@ public class HorseTicker extends VehicleTicker {
             this.vehicle.body.setVelocity(this.vehicle.body.velocity().add(push));
             this.player.getMovementTrace().log("horse: liquid push " + push);
         }
-        this.travelYaw = HorseJumpPhysics.turn(this.vehicle.actorRotation.yaw, this.player.actorRotation.yaw);
-        this.travelPitch = MathUtil.wrapYaw(this.player.actorRotation.pitch * 0.5F);
+        // The rider turns and launches the horse only while the client steers it (DesiredMoveDirectionSystem::doPassengerTick 0x1051683fc).
+        final boolean steered = this.player.claim.vehicle();
+        this.travelYaw = steered ? HorseJumpPhysics.turn(this.vehicle.actorRotation.yaw, this.player.actorRotation.yaw) : this.vehicle.actorRotation.yaw;
+        this.travelPitch = steered ? MathUtil.wrapYaw(this.player.actorRotation.pitch * 0.5F) : this.vehicle.actorRotation.pitch;
         final HorseGround.State mountGround = cache.getHorseGround().state();
         if (mountAlternatives && mountGround != HorseGround.State.TRUE) {
             this.mountTrial = new MountTrial(mountGround, predictSimulation(cache, this.vehicle.body.velocity(), box, false, false));
@@ -169,7 +171,7 @@ public class HorseTicker extends VehicleTicker {
         if (this.noAiMode != NoAiMode.NORMAL) {
             this.immobileTrial = new Immobile();
         }
-        final boolean controls = !this.vehicle.pendingLeave && this.vehicle.matchesMountedEntity(cache) && cache.isControlledBy(this.player.uniqueEntityId)
+        final boolean controls = steered && !this.vehicle.pendingLeave && this.vehicle.matchesMountedEntity(cache) && cache.isControlledBy(this.player.uniqueEntityId)
                 && HorseJumpPhysics.hasControlFlag(cache) && cache.hasFlag(EntityFlag.CAN_POWER_JUMP)
                 && cache.getAttributes().containsKey("minecraft:horse.jump_strength");
         final boolean unknownRelease = unknownJump && release && this.vehicle.isOnGround() && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
@@ -306,12 +308,16 @@ public class HorseTicker extends VehicleTicker {
         // A horse the rider starts to steer is held at the tracked horse.
         if (this.vehicle.ticks == 0 && !this.vehicle.clientSimulatesRide) {
             this.vehicle.body.setPosition(cache.getServerPosition().clone());
+            this.vehicle.actorRotation.yaw = cache.getYaw();
+            this.vehicle.actorRotation.pitch = cache.getPitch();
             this.seatOnShownHorse(cache);
         }
         this.player.getMovementTrace().log("horse: not simulated, no minecraft:movement, held still");
         this.vehicle.body.setVelocity(Vec3.ZERO.clone());
-        this.vehicle.actorRotation.yaw = this.vehicle.vehicleRotation.getY();
-        this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
+        if (this.player.claim.vehicle()) {
+            this.vehicle.actorRotation.yaw = this.vehicle.vehicleRotation.getY();
+            this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
+        }
         this.vehicle.setOnGround(this.isOnGround(cache));
     }
 
@@ -322,13 +328,14 @@ public class HorseTicker extends VehicleTicker {
         // The upward start velocity is capped at the horse's jump strength.
         // Not covered: Jump Boost (HorseJumpPhysics.launch adds it) or a bubble column can make the horse go up faster.
         final Vec3 firstMove = this.mountStartVelocity(cache, cache.getAttribute("minecraft:horse.jump_strength", Float.MAX_VALUE));
-        final boolean near = this.mountNear(cache, tracked, firstMove);
+        final boolean steered = this.player.claim.vehicle();
+        final boolean near = steered && this.mountNear(cache, tracked, firstMove);
         this.vehicle.body.setPosition(near ? this.vehicle.body.claim().position().clone() : tracked.clone());
         this.vehicle.body.setVelocity(near ? firstMove : Vec3.ZERO.clone());
 
-        // The horse may already turn on the mount tick, so the tracked yaw can be far off. The rider steers it anyway.
-        this.vehicle.actorRotation.yaw = this.vehicle.vehicleRotation.getY();
-        this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
+        // A steered horse may already turn on the mount tick, so the tracked yaw can be far off.
+        this.vehicle.actorRotation.yaw = steered ? this.vehicle.vehicleRotation.getY() : cache.getYaw();
+        this.vehicle.actorRotation.pitch = steered ? this.vehicle.vehicleRotation.getX() : cache.getPitch();
         this.vehicle.horseMountStart = null;
         if (near && this.vehicle.motionOverride == null) {
             final Vec3 claim = this.vehicle.body.claim().delta();
@@ -444,14 +451,18 @@ public class HorseTicker extends VehicleTicker {
 
     private float distanceSquared(final Outcome prediction) {
         if (prediction instanceof Immobile) {
-            return this.vehicle.body.position().squaredDistanceTo(this.vehicle.body.claim().position());
+            return this.distanceSquared(this.vehicle.body.position());
         }
         return distanceSquared(((Simulation) prediction).collision().finalBox());
     }
 
-    // Squared distance from the client's claimed position to the position of an end box.
     private float distanceSquared(final Box box) {
-        return VehicleData.boxPosition(box).squaredDistanceTo(this.vehicle.body.claim().position());
+        return this.distanceSquared(VehicleData.boxPosition(box));
+    }
+
+    // Squared distance from the client's claimed position, or from the horse's start when the input does not describe the horse, so the trial that moves it least wins.
+    private float distanceSquared(final Vec3 position) {
+        return position.squaredDistanceTo(this.player.claim.vehicle() ? this.player.claim.position() : this.vehicle.body.position());
     }
 
     private Outcome predictWithoutLaunch(final EntityCache cache, final Vec3 velocity, final Box box) {

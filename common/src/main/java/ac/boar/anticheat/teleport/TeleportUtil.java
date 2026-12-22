@@ -271,7 +271,7 @@ public class TeleportUtil {
             return;
         }
 
-        final MovingBody body = this.player.judged();
+        final MovingBody body = this.player.mover();
         final CorrectPlayerMovePredictionPacket correction = new CorrectPlayerMovePredictionPacket();
         final boolean vehicleCorrection = this.player.getVehicleData() != null && this.player.getVehicleData().clientSimulatesRide;
         final var boatActor = vehicleCorrection && this.player.getVehicleData().awaitingBoatFormatInput ? this.player.getVehicleData().boatActorState : null;
@@ -326,7 +326,7 @@ public class TeleportUtil {
     }
 
     private void syncBlocks() {
-        final Vec3 pos = player.judged().position();
+        final Vec3 pos = player.mover().position();
         final int minX = (int) Math.floor(pos.x - 0.05F), maxX = (int) Math.ceil(pos.x + 0.05F);
         final int minZ = (int) Math.floor(pos.z - 0.05F), maxZ = (int) Math.ceil(pos.z + 0.05F);
 

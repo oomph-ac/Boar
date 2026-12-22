@@ -90,7 +90,7 @@ public final class VehicleBody implements MovingBody {
         return this.vehicle.bodyYOffset();
     }
 
-    // What the client sent in its last input, in that input's form: the rider's feet, not this body's, for an input without IN_CLIENT_PREDICTED_IN_VEHICLE.
+    // The rider's claim. Without IN_CLIENT_PREDICTED_IN_VEHICLE it is not of this body.
     @Override
     public ClientClaim claim() {
         return this.player.claim;

@@ -650,8 +650,13 @@ public final class BoarPlayer extends PlayerData {
         return new Vec3(this.stateVector.position.x, this.nativeOriginY, this.stateVector.position.z);
     }
 
-    // The body Boar checks against the client's claim: the vehicle's while Boar simulates the vehicle the player drives, else the player's own.
+    // The body the last input describes, which Boar checks against it.
     public MovingBody judged() {
+        return this.claim.vehicle() ? this.mover() : this.ownBody;
+    }
+
+    // The body the player's inputs move: the vehicle's while Boar simulates the vehicle the player drives, else the player's own.
+    public MovingBody mover() {
         final VehicleData vehicle = this.getVehicleData();
         return vehicle != null && vehicle.bodyIsVehicle ? vehicle.body : this.ownBody;
     }
@@ -671,16 +676,9 @@ public final class BoarPlayer extends PlayerData {
         return this.judged().yOffset();
     }
 
-    // The Y offset of the position in this input. With IN_CLIENT_PREDICTED_IN_VEHICLE the client sends the position of the vehicle it rides, else its own (LocalPlayer::sendInput 0x1037bf9b4).
-    public float claimYOffset(final PlayerAuthInputPacket packet) {
-        final VehicleData vehicle = this.getVehicleData();
-        return vehicle != null && packet.getInputData().contains(PlayerAuthInputData.IN_CLIENT_PREDICTED_IN_VEHICLE) ? vehicle.bodyYOffset() : this.getPlayerYOffset();
-    }
-
-    // Whether the claim is in the form of the body Boar checks, so that body may take it: a client can send its own position where Boar checks the vehicle's body, or the reverse.
+    // Whether the claim is of the body Boar checks, so that body may take it. It is not when the client sends the position of a vehicle Boar does not simulate.
     public boolean claimInStateForm() {
-        final VehicleData vehicle = this.getVehicleData();
-        return vehicle == null || vehicle.bodyIsVehicle == vehicle.inputClaimsClientPrediction;
+        return !this.claim.vehicle() || this.mover() != this.ownBody;
     }
 
     // MovePlayer, Respawn and ChangeDimension positions for ourselves use this Y offset, even while riding.

@@ -55,7 +55,8 @@ public final class HorseJumpInput {
         final EntityCache cache = vehicle == null ? null : player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
         final boolean controlling = vehicle != null && !vehicle.pendingLeave && vehicle.type == VehicleType.HORSE && vehicle.matchesMountedEntity(cache)
                 && cache.isControlledBy(player.uniqueEntityId) && VehicleTicker.clientSimulates(player, vehicle);
-        final boolean gate = controlling && HorseJumpPhysics.hasControlFlag(cache) && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
+        // Without IN_CLIENT_PREDICTED_IN_VEHICLE the client neither charges nor releases a jump (RideJumpTriggerSystem::tickPassengerJumpTriggerSystem 0x104c0b6b8).
+        final boolean gate = controlling && player.claim.vehicle() && HorseJumpPhysics.hasControlFlag(cache) && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
         advance(held, gate, vehicle);
     }
 

@@ -29,9 +29,12 @@ public class VehiclePredictionRunner {
         }
         final boolean invalidInput = awaitingBoatInput && this.hasInvalidBoatInput(vehicle);
         vehicle.invalidVehicleInput = invalidInput;
-        if (invalidInput) {
+        // Without IN_CLIENT_PREDICTED_IN_VEHICLE the client does not steer the vehicle, so its keys do not move it.
+        if (invalidInput || !this.player.claim.vehicle()) {
             vehicle.motion = Vector2f.ZERO;
             vehicle.up = vehicle.paddleLeft = vehicle.paddleRight = false;
+        }
+        if (invalidInput) {
             this.player.getMovementTrace().log("boat: invalid predicted vehicle identity or payload, kept server actor prediction");
         }
         final EntityCache lookedUp = this.player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
@@ -74,7 +77,7 @@ public class VehiclePredictionRunner {
             vehicle.setMobJumping(false);
         }
         // The vehicle's position before this tick, if the body holds it: after an earlier tick of the ride, or in a boat's kept actor state while the driver's input is rider format.
-        final Vec3 actorStart = (awaitingBoatInput ? vehicle.boatActorState != null : vehicle.ticks > 0) ? this.player.judged().position().clone() : null;
+        final Vec3 actorStart = (awaitingBoatInput ? vehicle.boatActorState != null : vehicle.ticks > 0) ? this.player.mover().position().clone() : null;
         final float actorStartYaw = vehicle.actorRotation.yaw;
         final VehicleTicker ticker = VehicleTicker.forVehicle(this.player, vehicle);
 
@@ -95,11 +98,11 @@ public class VehiclePredictionRunner {
         }
         vehicle.clientSimulatesRide = VehicleTicker.clientSimulates(this.player, vehicle);
 
-        vehicle.moveTo(this.player.judged().position().clone());
+        vehicle.moveTo(this.player.mover().position().clone());
         vehicle.ticks++;
 
         if (vehicle.type == VehicleType.BOAT && vehicle.driver && cache != null) {
-            cache.setBoatVelocity(this.player.judged().velocity().clone());
+            cache.setBoatVelocity(this.player.mover().velocity().clone());
         }
         // The rider sits on the vehicle as it was at the start of the tick.
         if ((ticker instanceof BoatTicker || ticker instanceof HorseTicker) && !ticker.held() && switchCache != null) {
@@ -111,7 +114,7 @@ public class VehiclePredictionRunner {
             vehicle.stepHorseStand(switchCache != null && switchCache.hasFlag(EntityFlag.STANDING), ticker instanceof HorseTicker);
         }
         if (awaitingBoatInput) {
-            final MovingBody body = this.player.judged();
+            final MovingBody body = this.player.mover();
             vehicle.boatActorState = new VehicleData.BoatActorState(body.position().clone(), body.velocity().clone(), vehicle.box(),
                     vehicle.actorRotation.pitch, vehicle.actorRotation.yaw, vehicle.yawVelocity, vehicle.isOnGround());
             vehicle.riderCoordinates = !vehicle.inputClaimsClientPrediction;
@@ -124,7 +127,7 @@ public class VehiclePredictionRunner {
             }
         }
 
-        final MovingBody body = this.player.judged();
+        final MovingBody body = this.player.mover();
         this.player.getMovementTrace().log("vehicle prediction done: predictedPos=" + body.position() + " clientPos=" + body.claim().position()
                 + " predictedVel=" + body.velocity() + " clientVel=" + body.claim().delta());
     }
@@ -185,7 +188,7 @@ public class VehiclePredictionRunner {
         if (vehicle.firstControlRenderPose != null) {
             return vehicle.firstControlRenderPose;
         }
-        return actorStart == null ? new VehicleData.BoatRenderPose(this.player.judged().position(), vehicle.actorRotation.yaw) : new VehicleData.BoatRenderPose(actorStart, actorStartYaw);
+        return actorStart == null ? new VehicleData.BoatRenderPose(this.player.mover().position(), vehicle.actorRotation.yaw) : new VehicleData.BoatRenderPose(actorStart, actorStartYaw);
     }
 
     private void restoreActor(final VehicleData.BoatActorState actor) {

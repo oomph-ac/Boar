@@ -91,7 +91,7 @@ public class BedrockCollision {
     
     // A feet height Boar takes from the claimed eye height can be up to four float steps of that height under the client's.
     private static float claimedFeetError(final BoarPlayer player, final float y) {
-        final MovingBody body = player.judged();
+        final MovingBody body = player.mover();
         return y == body.claim().position().y || y == body.prevClaim().position().y ? 4 * Math.ulp(y + body.yOffset()) : 0;
     }
 
@@ -131,7 +131,7 @@ public class BedrockCollision {
 
         if (state.is(Blocks.POWDER_SNOW)) {
             boolean leatherBoostOn = BoarItemStack.of(player.getSession(), player.compensatedInventory.armorContainer.getBacking(3).getData()).is(Items.LEATHER_BOOTS);
-            final float y = player.judged().position().y;
+            final float y = player.mover().position().y;
             // PowderSnowBlock::getCollisionShape (109d2e484) holds the player from FLT_EPSILON under the block's top.
             if (leatherBoostOn && y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, y)) && !(player.input.has(PlayerAuthInputData.SNEAKING)|| player.input.has(PlayerAuthInputData.DESCEND_BLOCK))) {
                 return SOLID_SHAPE;

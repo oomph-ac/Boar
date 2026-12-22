@@ -35,7 +35,7 @@ public class FollowVehicleTicker extends VehicleTicker {
 
         if (cache == null || cache.getCurrent() == null) {
             this.vehicle.needsVehicleRestart = true;
-            this.player.getMovementTrace().log("follow: server-driven, missing acknowledged actor; retained position=" + this.player.judged().position());
+            this.player.getMovementTrace().log("follow: server-driven, missing acknowledged actor; retained position=" + this.player.mover().position());
             return;
         }
 
