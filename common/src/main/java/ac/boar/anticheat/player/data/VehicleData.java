@@ -47,7 +47,7 @@ public class VehicleData {
 
     public VehicleData(final BoarPlayer player) {
         this.entity = player.entityRegistry.createEntity();
-        this.body = new VehicleBody(player, this);
+        this.body = new VehicleBody(this);
         this.actorRotation = this.entity.addComponent(ActorRotationComponent.TYPE, new ActorRotationComponent());
         this.jumpPendingScale = this.entity.addComponent(JumpPendingScaleComponent.TYPE, new JumpPendingScaleComponent());
     }
@@ -388,11 +388,8 @@ public class VehicleData {
     public long predictedVehicleUniqueId;
     public boolean vehicleRotationPresent;
 
-    // A driver switch tick that is already set uses the actor state. It does not depend on the rider-format prediction output.
     public boolean awaitingBoatFormatInput;
-    public boolean riderCoordinates;
     public boolean invalidVehicleInput;
-    public BoatActorState boatActorState;
     // Set only on the first controlled tick, before its interpolation and movement.
     public BoatRenderPose firstControlRenderPose;
     // True while Boar simulates the vehicle's body, for a vehicle the client drives.
@@ -431,11 +428,8 @@ public class VehicleData {
         return false;
     }
 
-    // Reads the finished rider projection for the driver switch input that an ack armed.
-    // It does not use up or arm a transition from the packet fields set after prediction.
     public boolean isDriverSwitchRiderTick(final long inputTick) {
-        return this.driverSwitchTick == inputTick && this.type == VehicleType.BOAT && this.driver && this.awaitingBoatFormatInput && this.ticks == 0
-                && !this.inputClaimsClientPrediction && this.riderCoordinates && this.boatActorState != null;
+        return this.driverSwitchTick == inputTick && this.ticks == 0;
     }
 
     // The Y offset of the vehicle's body: the boat's, else 0.
@@ -444,8 +438,6 @@ public class VehicleData {
     }
 
     public record BoatRenderPose(Vec3 position, float yaw) {}
-
-    public record BoatActorState(Vec3 position, Vec3 velocity, Box box, float pitch, float yaw, float angularVelocity, boolean onGround) {}
 
     public Vector2f vehicleRotation = Vector2f.ZERO;
 

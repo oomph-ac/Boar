@@ -663,17 +663,12 @@ public final class BoarPlayer extends PlayerData {
 
     public float getPositionUlp() {
         final MovingBody body = this.judged();
-        return Math.max(Math.max(Math.ulp(body.position().x), Math.ulp(body.position().z)), Math.max(Math.ulp(body.claim().position().x), Math.ulp(body.claim().position().z)));
+        return Math.max(Math.max(Math.ulp(body.position().x), Math.ulp(body.position().z)), Math.max(Math.ulp(this.claim.position().x), Math.ulp(this.claim.position().z)));
     }
 
     // An offset below this is accepted: the acceptance threshold plus one float step at the position (getPositionUlp).
     public float getPosAcceptanceLimit() {
         return this.getPosAcceptanceThreshold() + this.getPositionUlp();
-    }
-
-    // The Y offset of the body Boar checks.
-    public float getYOffset() {
-        return this.judged().yOffset();
     }
 
     // Whether the claim is of the body Boar checks, so that body may take it. It is not when the client sends the position of a vehicle Boar does not simulate.

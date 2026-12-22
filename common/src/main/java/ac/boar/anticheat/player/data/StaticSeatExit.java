@@ -92,7 +92,7 @@ public final class StaticSeatExit {
         final float x = box.minX + (box.maxX - box.minX) * .5F;
         final float y = box.minY + (box.maxY - box.minY) * .5F;
         final float z = box.minZ + (box.maxZ - box.minZ) * .5F;
-        return new Result(new Vec3(x, (player.getYOffset() + y) + .001F, z), 0);
+        return new Result(new Vec3(x, (player.getPlayerYOffset() + y) + .001F, z), 0);
     }
 
     private static Float floorHeight(BoarPlayer player, int x, int y, int z) {

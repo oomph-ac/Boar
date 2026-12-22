@@ -92,7 +92,7 @@ public class BedrockCollision {
     // A feet height Boar takes from the claimed eye height can be up to four float steps of that height under the client's.
     private static float claimedFeetError(final BoarPlayer player, final float y) {
         final MovingBody body = player.mover();
-        return y == body.claim().position().y || y == body.prevClaim().position().y ? 4 * Math.ulp(y + body.yOffset()) : 0;
+        return y == player.claim.position().y || y == player.prevClaim.position().y ? 4 * Math.ulp(y + body.yOffset()) : 0;
     }
 
     public static List<Box> buildThinBarsShape(boolean north, boolean east, boolean south, boolean west) {

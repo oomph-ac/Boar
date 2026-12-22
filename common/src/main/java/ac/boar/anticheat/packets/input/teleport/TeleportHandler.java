@@ -6,7 +6,6 @@ import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
-import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
@@ -134,13 +133,12 @@ public class TeleportHandler {
 
     // The claimed velocity within the bound of the input in its run: y between the bound's lowest and highest, and the horizontal length at most the bound's. Boar's own velocity for the input, if it has one, is within the bound. The run's next input starts from it.
     public static Vec3 boundExemptVelocity(final BoarPlayer player, final Vec3 own) {
-        final MovingBody body = player.judged();
         if (player.boundTick != player.tick) {
             player.boundTick = player.tick;
             player.boundInputs++;
-            bound(player, body, own);
+            bound(player, own);
         }
-        final Vec3 claimed = body.claim().delta();
+        final Vec3 claimed = player.claim.delta();
         final float claimedLength = claimed.horizontalLength();
         final float scale = claimedLength > player.boundLength ? player.boundLength / claimedLength : 1;
         player.boundVelocity = new Vec3(claimed.x * scale, MathUtil.clamp(claimed.y, player.boundMinY, player.boundY), claimed.z * scale);
@@ -148,11 +146,11 @@ public class TeleportHandler {
     }
 
     // The first input of a run reaches 0.5 above and below the velocity the run starts from, Boar's or the server's, and its horizontal length plus 0.5. A later input reaches the last input's bounded velocity after the gravity, drag and friction of the medium Boar sees the player in, the air's where it sees none (0.08, 0.98, and 0.91 or 0.91 times the friction of the block under the feet), with the push of its own tick, so a lift, a fall or a speed is not held over the run. Each input also reaches the largest lift of its own tick.
-    private static void bound(final BoarPlayer player, final MovingBody body, final Vec3 own) {
+    private static void bound(final BoarPlayer player, final Vec3 own) {
         final boolean first = player.boundInputs == 1;
         final Vec3 velocity = player.boundVelocity;
         final float length = velocity.horizontalLength();
-        final Vec3 start = body.prevClaim().position(), end = body.claim().position();
+        final Vec3 start = player.prevClaim.position(), end = player.claim.position();
         final Box startBox = player.dimensions.getBoxAt(start), endBox = player.dimensions.getBoxAt(end);
         // Boar's ground before the input, or a block right under the box there. The box from a claimed centre can miss an edge the player stands on.
         final boolean groundAtStart = player.boundStartOnGround || groundUnder(player, start.x, start.y, start.z);
@@ -163,7 +161,7 @@ public class TeleportHandler {
         // The y above which a glide's lift costs it horizontal speed
         float liftFrom = Float.MAX_VALUE;
         // The highest lift of the tick that is not a glide's: a glide's lift costs it horizontal speed only above it. A landing on a block stops a glide's fall with its speed.
-        float lift = body.claim().verticalCollision() && (groundUnder(player, end.x, end.y, end.z) || bounceUnder(player, end)) ? 0 : Float.NEGATIVE_INFINITY;
+        float lift = player.claim.verticalCollision() && (groundUnder(player, end.x, end.y, end.z) || bounceUnder(player, end)) ? 0 : Float.NEGATIVE_INFINITY;
         if (first) {
             maxY = velocity.y + EXEMPT_VELOCITY_MARGIN;
             minY = velocity.y - EXEMPT_VELOCITY_MARGIN;
@@ -212,7 +210,7 @@ public class TeleportHandler {
             lift = Math.max(lift, player.getJumpPower());
         }
         // Boar accepts the sideways collision this claim or the last one reports
-        final boolean collided = body.claim().horizontalCollision() || body.prevClaim().horizontalCollision();
+        final boolean collided = player.claim.horizontalCollision() || player.prevClaim.horizontalCollision();
         final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING);
         final boolean climbable = climbs(player, start) || climbs(player, end);
         // MobMovementClimb::tickAutoClimbingMob (105b3bc3c) sets the velocity to 0.2 after the move for a wall climber, or on a climbable block or powder snow it can walk on at the feet, when the move collided sideways. MobJumpSystem::doMobJumpSystem (104af4e4c) sets it to 0.2 before the move for a wall climber, or on a climbable block or powder snow it can walk on at the feet, with the jump held.
@@ -271,7 +269,7 @@ public class TeleportHandler {
         }
         liftFrom = Math.max(liftFrom, lift);
         if (liftFrom != Float.MAX_VALUE) {
-            maxLength = Math.max(0, maxLength - 0.28F * Math.max(0, MathUtil.clamp(body.claim().delta().y, minY, maxY) - liftFrom));
+            maxLength = Math.max(0, maxLength - 0.28F * Math.max(0, MathUtil.clamp(player.claim.delta().y, minY, maxY) - liftFrom));
         }
         if (own != null) {
             maxLength = Math.max(maxLength, own.horizontalLength());

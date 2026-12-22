@@ -1,23 +1,19 @@
 package ac.boar.anticheat.player.data;
 
-import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.StateVectorComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
-import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Vec3;
 
 // The body of a vehicle, on the vehicle's own entity.
 public final class VehicleBody implements MovingBody {
-    private final BoarPlayer player;
     private final VehicleData vehicle;
     private final StateVectorComponent stateVector;
     private final HorizontalCollisionFlagComponent horizontalCollisionFlag = new HorizontalCollisionFlagComponent();
     // The Y the client holds and sends, with the vehicle's Y offset.
     private float nativeOriginY;
 
-    public VehicleBody(final BoarPlayer player, final VehicleData vehicle) {
-        this.player = player;
+    public VehicleBody(final VehicleData vehicle) {
         this.vehicle = vehicle;
         this.stateVector = vehicle.entity.addComponent(StateVectorComponent.TYPE, new StateVectorComponent());
     }
@@ -88,17 +84,6 @@ public final class VehicleBody implements MovingBody {
     @Override
     public float yOffset() {
         return this.vehicle.bodyYOffset();
-    }
-
-    // The rider's claim. Without IN_CLIENT_PREDICTED_IN_VEHICLE it is not of this body.
-    @Override
-    public ClientClaim claim() {
-        return this.player.claim;
-    }
-
-    @Override
-    public ClientClaim prevClaim() {
-        return this.player.prevClaim;
     }
 
     @Override

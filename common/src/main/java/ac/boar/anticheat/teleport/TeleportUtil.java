@@ -274,20 +274,15 @@ public class TeleportUtil {
         final MovingBody body = this.player.mover();
         final CorrectPlayerMovePredictionPacket correction = new CorrectPlayerMovePredictionPacket();
         final boolean vehicleCorrection = this.player.getVehicleData() != null && this.player.getVehicleData().clientSimulatesRide;
-        final var boatActor = vehicleCorrection && this.player.getVehicleData().awaitingBoatFormatInput ? this.player.getVehicleData().boatActorState : null;
-        final Vec3 position = boatActor != null ? boatActor.position().up(VehicleType.BOAT_OFFSET) : body.nativePosition();
-        correction.setPosition(position.add(0, vehicleCorrection ? 0 : 0.001f, 0).toVector3f());
+        correction.setPosition(body.nativePosition().add(0, vehicleCorrection ? 0 : 0.001f, 0).toVector3f());
         correction.setOnGround(vehicleCorrection ? this.player.getVehicleData().isOnGround() : this.player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         correction.setTick(player.simulationFrame);
-        correction.setDelta((boatActor != null ? boatActor.velocity() : body.velocity()).toVector3f());
+        correction.setDelta(body.velocity().toVector3f());
         // A vehicle correction only works for a vehicle the client simulates. Other riders get a player correction: the client ignores a vehicle one.
         // The client puts the vehicle at this rotation, so ZERO would turn the boat.
         // The angular velocity is the boat's yaw velocity. Without it, the client keeps its own.
         if (!vehicleCorrection) {
             correction.setVehicleRotation(Vector2f.ZERO);
-        } else if (boatActor != null) {
-            correction.setVehicleRotation(Vector2f.from(boatActor.pitch(), boatActor.yaw()));
-            correction.setVehicleAngularVelocity(boatActor.angularVelocity());
         } else {
             correction.setVehicleRotation(Vector2f.from(this.player.getVehicleData().actorRotation.pitch, this.player.getVehicleData().actorRotation.yaw));
             correction.setVehicleAngularVelocity(this.player.getVehicleData().yawVelocity);

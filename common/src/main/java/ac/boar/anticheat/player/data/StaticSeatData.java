@@ -47,7 +47,7 @@ public final class StaticSeatData {
             final StaticSeatExit.Result exit = StaticSeatExit.select(player, this.actor);
             if (exit != null) {
                 player.staticSeat = null;
-                player.setPos(new Vec3(exit.origin().x, exit.origin().y - player.getYOffset(), exit.origin().z));
+                player.setPos(new Vec3(exit.origin().x, exit.origin().y - player.getPlayerYOffset(), exit.origin().z));
                 player.nativeOriginY = exit.origin().y;
                 player.getMovementTrace().log("path: static seat, consumed exit candidate=" + exit.candidate() + " origin=" + exit.origin());
                 return false;
@@ -75,7 +75,7 @@ public final class StaticSeatData {
 
     public void hold(BoarPlayer player) {
         final Vector3f origin = seatOrigin(player);
-        player.setPos(new Vec3(origin.getX(), origin.getY() - player.getYOffset(), origin.getZ()));
+        player.setPos(new Vec3(origin.getX(), origin.getY() - player.getPlayerYOffset(), origin.getZ()));
         player.nativeOriginY = origin.getY();
         player.boxFromPosition = true;
         player.clearMovementForImmobileInput();

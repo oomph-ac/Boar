@@ -257,7 +257,7 @@ public class AuthInputPackets extends TeleportHandler {
             switch (localExit != null ? DismountState.LOCAL_EXIT : this.serverDismount(player, packet)) {
                 case LOCAL_EXIT -> {
                     // horseJumpInput already has the client's reset from the leave request (VehiclePackets), so keep it.
-                    leaveRide(player, packet, localExit);
+                    leaveRide(player, localExit);
                     player.getMovementTrace().log("path: vehicle, the client left it on its own before the server answered, feet=" + localExit.feet()
                             + " actorY=" + localExit.actorY());
                 }
@@ -281,8 +281,6 @@ public class AuthInputPackets extends TeleportHandler {
                     player.getVehicleData().invalidateJumpInputUnlessLeaving(player);
                     player.setVehicleData(null);
                     player.getTeleportUtil().apply(teleport);
-                    // This input already has the player position, not the vehicle position.
-                    player.claim = player.claim.withPosition(new Vec3(packet.getPosition().down(player.getYOffset())));
                     player.getMovementTrace().log("path: vehicle, left it with the dismount teleport " + teleport.getPosition());
                     if (handledEarlier) {
                         // The client handled the teleport on the input we held (it had HANDLE_TELEPORT, so that tick skipped travel).
@@ -297,7 +295,7 @@ public class AuthInputPackets extends TeleportHandler {
                     if (followerStart != null) {
                         final VehicleData vehicle = player.getVehicleData();
                         vehicle.invalidateJumpInputUnlessLeaving(player);
-                        leaveRide(player, packet, followerStart);
+                        leaveRide(player, followerStart);
                         vehicle.logFollowerDeath(player, "decision result=left feet=" + followerStart.feet() + " actorY=" + followerStart.actorY());
                     } else if (horseDeathExit) {
                         final VehicleData vehicle = player.getVehicleData();
@@ -306,7 +304,7 @@ public class AuthInputPackets extends TeleportHandler {
                             vehicle.logHorseDeath(player, "decline reason=" + (vehicle.parkedTeleport != null ? "parked-teleport" : "geometry"));
                         } else {
                             vehicle.invalidateJumpInputUnlessLeaving(player);
-                            leaveRide(player, packet, start);
+                            leaveRide(player, start);
                             vehicle.logHorseDeath(player, "decision result=left feet=" + start.feet() + " actorY=" + start.actorY());
                         }
                     }
@@ -478,8 +476,8 @@ public class AuthInputPackets extends TeleportHandler {
     // The rider's exit pose when it leaves a vehicle (after a mount died, or on its own): feet position and the actor (eye) Y the client stores.
     private record ExitStart(Vec3 feet, float actorY) {}
 
-    // Ends the ride on this input, with the rider at start. Clear vehicleData first: setPos and getYOffset read it.
-    private static void leaveRide(final BoarPlayer player, final PlayerAuthInputPacket packet, final ExitStart start) {
+    // Ends the ride on this input, with the rider at start.
+    private static void leaveRide(final BoarPlayer player, final ExitStart start) {
         player.setVehicleData(null);
         player.setPos(start.feet());
         player.boxFromPosition = true;
@@ -487,7 +485,6 @@ public class AuthInputPackets extends TeleportHandler {
         player.nativeOriginY = start.actorY();
         player.stateVector.velocity = Vec3.ZERO.clone();
         player.certainVelocity = null;
-        player.claim = player.claim.withPosition(new Vec3(packet.getPosition().down(player.getYOffset())));
     }
 
     // Follower death exit, see VehicleData.isFollowerDeathExitMount.
@@ -572,7 +569,6 @@ public class AuthInputPackets extends TeleportHandler {
      * - A vehicle that moved in one of our last two ticks (the client then turns the directions toward the move).
      * - A blocked first candidate, a floor that is not a full block (a boat on water), a seat that is not centered.
      * - A vehicle the client does not simulate (VehicleTicker.clientSimulates).
-     * - A server that sets the server-only dismount flag. The input then keeps IN_CLIENT_PREDICTED_IN_VEHICLE, so we never get here.
      * - The legacy actor pattern, used for worlds older than NetherUpdate_U3 (VehicleUtils::getActorExitPatternStrategy).
      */
     private static ExitStart localExitStart(final BoarPlayer player) {
@@ -587,6 +583,8 @@ public class AuthInputPackets extends TeleportHandler {
         ExitStart start = null;
         if (!VehicleTicker.clientSimulates(player, vehicle)) {
             decline = "not-client-simulated";
+        } else if (vehicle.mountedEntity.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT)) {
+            decline = "server-only-dismount";
         } else if (vehicle.parkedTeleport != null) {
             // The client handled a server teleport, which ends the ride there. The LEFT path (serverDismount) does that.
             decline = "parked-teleport";

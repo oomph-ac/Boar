@@ -134,10 +134,10 @@ public class UncertainRunner {
         if (!MathUtil.finite(ride.body.velocity())) {
             return "nonfinite-velocity";
         }
-        if (!MathUtil.finite(ride.body.claim().position())) {
+        if (!MathUtil.finite(this.player.claim.position())) {
             return "nonfinite-claim-position";
         }
-        if (!MathUtil.finite(ride.body.claim().delta())) {
+        if (!MathUtil.finite(this.player.claim.delta())) {
             return "nonfinite-claim-velocity";
         }
         if (ride.box() == null) {
@@ -173,7 +173,7 @@ public class UncertainRunner {
      */
     public Vec3 boatTakeoverShift(final BoatTakeoverStart start, final Vec3 prior) {
         final VehicleBody body = this.player.getVehicleData().body;
-        final Vec3 rest = body.claim().position().subtract(body.position());
+        final Vec3 rest = this.player.claim.position().subtract(body.position());
         final Vec3 difference = prior == null ? rest : prior.add(rest);
         final float acceptance = this.player.getPosAcceptanceLimit();
         // A finite difference also means a finite rest: a NaN or infinite part of rest stays NaN or infinite after adding prior.
@@ -269,8 +269,8 @@ public class UncertainRunner {
 
     public boolean acceptBoatTakeover(final float yawShift) {
         final VehicleBody body = this.player.getVehicleData().body;
-        final float offset = body.position().distanceTo(body.claim().position());
-        final float velocityError = body.velocity().distanceTo(body.claim().delta());
+        final float offset = body.position().distanceTo(this.player.claim.position());
+        final float velocityError = body.velocity().distanceTo(this.player.claim.delta());
         final float yawError = Math.abs(MathUtil.wrapDegrees(this.player.getVehicleData().vehicleRotation.getY() - this.player.getVehicleData().actorRotation.yaw));
         // Normal physics from the new start must reach the claimed position. Never copy the claim here.
         // The normal post path then handles the sent move from this same start. A turned start must also end at the claimed yaw.

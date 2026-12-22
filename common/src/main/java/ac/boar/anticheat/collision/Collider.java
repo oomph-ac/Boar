@@ -3,7 +3,6 @@ package ac.boar.anticheat.collision;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.Boar;
-import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.util.math.Box;
@@ -17,12 +16,6 @@ public class Collider {
     public static boolean canFallAtLeast(final BoarPlayer player, float offsetX, float offsetZ, float f) {
         Box probe = player.aabbShape.boundingBox.expand(-0.025F, 0, -0.025F).offset(offsetX, -f, offsetZ);
         return player.compensatedWorld.noCollision(probe);
-    }
-
-    public static boolean canStandUp(final BoarPlayer player) {
-        // should we just use 1.8 here??? maybe account for scaling and whatnot later on
-        final Box standing = EntityDimensions.changing(player.dimensions.width(), 1.8F).getBoxAt(player.stateVector.position).contract(1.0E-4F);
-        return player.compensatedWorld.noCollision(standing);
     }
 
     public static Vec3 maybeBackOffFromEdge(final BoarPlayer player, final Vec3 movement) {

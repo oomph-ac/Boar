@@ -1,6 +1,5 @@
 package ac.boar.anticheat.player.data;
 
-import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.util.math.Vec3;
 
 // A body Boar moves and checks against what the client sent.
@@ -27,10 +26,6 @@ public interface MovingBody {
 
     // The distance from this body's feet to the Y the client sends.
     float yOffset();
-
-    ClientClaim claim();
-
-    ClientClaim prevClaim();
 
     boolean hasHorizontalCollision();
 

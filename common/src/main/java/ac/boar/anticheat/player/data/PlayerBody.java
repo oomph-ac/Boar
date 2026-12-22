@@ -1,6 +1,5 @@
 package ac.boar.anticheat.player.data;
 
-import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -61,16 +60,6 @@ public final class PlayerBody implements MovingBody {
     @Override
     public float yOffset() {
         return this.player.getPlayerYOffset();
-    }
-
-    @Override
-    public ClientClaim claim() {
-        return this.player.claim;
-    }
-
-    @Override
-    public ClientClaim prevClaim() {
-        return this.player.prevClaim;
     }
 
     @Override

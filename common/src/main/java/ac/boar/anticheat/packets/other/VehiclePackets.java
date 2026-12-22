@@ -183,8 +183,6 @@ public class VehiclePackets {
                 vehicle.preDriverSwitchTeleport = vehicle.parkedTeleport;
             }
             vehicle.armDriverSwitchTick(vehicle.awaitingBoatFormatInput);
-            vehicle.boatActorState = null;
-            vehicle.riderCoordinates = false;
             // The client switches between steering the vehicle and following it: start the other way like a mount.
             vehicle.ticks = 0;
             vehicle.stillTicks = 0;

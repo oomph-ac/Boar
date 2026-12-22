@@ -111,8 +111,8 @@ public final class Reach extends BaseCheck implements PacketCheck {
                 new Pair<>(PositionPassenger.prevFeet(player), PositionPassenger.feet(player)),
                 new Pair<>(entity.getCurrent().getPrevPos(), entity.getCurrent().getPos()),
                 shown,
-                player.claimInStateForm() && (body.position().squaredDistanceTo(body.claim().position()) > 0.000001
-                        || body.prevPosition().squaredDistanceTo(body.prevClaim().position()) > 0.000001)
+                player.claimInStateForm() && (body.position().squaredDistanceTo(player.claim.position()) > 0.000001
+                        || body.prevPosition().squaredDistanceTo(player.prevClaim.position()) > 0.000001)
         ));
     }
 
