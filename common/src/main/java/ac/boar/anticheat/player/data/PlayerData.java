@@ -228,6 +228,7 @@ public class PlayerData {
         final VehicleData previous = this.vehicleData;
         this.vehicleData = vehicle;
         if (previous != null && previous != vehicle) {
+            previous.setBodyIsVehicle(false);
             this.entityRegistry.destroyEntity(previous.entity);
         }
     }
@@ -321,17 +322,8 @@ public class PlayerData {
         this.aabbShape.boundingBox = this.dimensions.getBoxAt(vec3.x, vec3.y, vec3.z);
     }
 
-    // Sets x and z, and removes the component when neither holds, as FinalizeMoveSystemImpl::tickFinalizeMoveSystem (1051a3204) does.
     public final void setHorizontalCollision(final boolean x, final boolean z) {
-        if (!x && !z) {
-            this.entityContext.removeComponent(HorizontalCollisionFlagComponent.TYPE);
-            return;
-        }
-        if (!this.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
-            this.entityContext.addComponent(HorizontalCollisionFlagComponent.TYPE, this.horizontalCollisionFlag);
-        }
-        this.horizontalCollisionFlag.x = x;
-        this.horizontalCollisionFlag.z = z;
+        HorizontalCollisionFlagComponent.set(this.entityContext, this.horizontalCollisionFlag, x, z);
     }
 
     public int fromRawBlockId(int id) {

@@ -37,7 +37,7 @@ public final class PositionPassenger {
     // Puts player.stateVector at the seat in the form it has on foot, as the client keeps a rider: feet under the seat and the native Y at the seat.
     // For a ride whose vehicle body Boar does not simulate.
     public static void hold(final BoarPlayer player, final Vec3 seat) {
-        player.getVehicleData().bodyIsVehicle = false;
+        player.getVehicleData().setBodyIsVehicle(false);
         player.setPos(under(player, seat));
         player.nativeOriginY = seat.y;
     }

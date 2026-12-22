@@ -832,7 +832,7 @@ public class BlockBreak extends BaseCheck {
         if (!player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE)) {
             return false;
         }
-        final float headY = player.nativeOriginY - player.headSampleOffsetY;
+        final float headY = player.judged().nativeOriginY() - player.headSampleOffsetY;
         final int y = GenericMath.floor(headY);
         final Vec3 feet = PositionPassenger.feet(player);
         final BoarBlockState block = player.compensatedWorld.getBlockState(GenericMath.floor(feet.x), y, GenericMath.floor(feet.z), 0);

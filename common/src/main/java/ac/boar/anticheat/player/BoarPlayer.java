@@ -642,7 +642,7 @@ public final class BoarPlayer extends PlayerData {
     @Override
     public void setPos(final Vec3 vec3, final boolean prev) {
         super.setPos(vec3, prev);
-        this.nativeOriginY = this.getYOffset() + vec3.y; // done in FinalizeMoveSystemImpl::tickFinalizeMoveSystem
+        this.nativeOriginY = this.getPlayerYOffset() + vec3.y; // done in FinalizeMoveSystemImpl::tickFinalizeMoveSystem
     }
 
     // The position as the client holds it and sends it.
@@ -653,7 +653,7 @@ public final class BoarPlayer extends PlayerData {
     // The body Boar checks against the client's claim: the vehicle's while Boar simulates the vehicle the player drives, else the player's own.
     public MovingBody judged() {
         final VehicleData vehicle = this.getVehicleData();
-        return vehicle != null && vehicle.bodyIsVehicle ? vehicle.body : this.ownBody;
+        return vehicle != null && vehicle.bodyIsVehicle() ? vehicle.body : this.ownBody;
     }
 
     public float getPositionUlp() {
@@ -666,7 +666,7 @@ public final class BoarPlayer extends PlayerData {
         return this.getPosAcceptanceThreshold() + this.getPositionUlp();
     }
 
-    // The Y offset of what player.stateVector holds: the vehicle's body or the player.
+    // The Y offset of the body Boar checks.
     public float getYOffset() {
         return this.judged().yOffset();
     }
@@ -677,10 +677,10 @@ public final class BoarPlayer extends PlayerData {
         return vehicle != null && packet.getInputData().contains(PlayerAuthInputData.IN_CLIENT_PREDICTED_IN_VEHICLE) ? vehicle.bodyYOffset() : this.getPlayerYOffset();
     }
 
-    // Whether the claim is in the form player.stateVector holds, so the state may take it: a client can send its own position where Boar holds the vehicle's body, or the reverse.
+    // Whether the claim is in the form of the body Boar checks, so that body may take it: a client can send its own position where Boar checks the vehicle's body, or the reverse.
     public boolean claimInStateForm() {
         final VehicleData vehicle = this.getVehicleData();
-        return vehicle == null || vehicle.bodyIsVehicle == vehicle.inputClaimsClientPrediction;
+        return vehicle == null || vehicle.bodyIsVehicle() == vehicle.inputClaimsClientPrediction;
     }
 
     // MovePlayer, Respawn and ChangeDimension positions for ourselves use this Y offset, even while riding.
@@ -767,14 +767,14 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public float getBlockJumpFactor() {
-        float f = this.compensatedWorld.getBlockState(this.stateVector.position.toVector3i(), 0).getJumpFactor();
+        float f = this.compensatedWorld.getBlockState(this.judged().position().toVector3i(), 0).getJumpFactor();
         float g = this.compensatedWorld.getBlockState(this.getBlockPosBelowThatAffectsMyMovement(), 0).getJumpFactor();
         return f == 1.0 ? g : f;
     }
 
     public Vector3i getBlockPosBelowThatAffectsMyMovement() {
         // This is correct, not getOnPos, try moving on the edge of the slime block on JE/BE and you will see the difference.
-        return stateVector.position.down(0.1F).toVector3i();
+        return this.judged().position().down(0.1F).toVector3i();
     }
 
     public Vector3i cachedOnPos;

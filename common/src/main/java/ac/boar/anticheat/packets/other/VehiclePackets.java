@@ -107,7 +107,7 @@ public class VehiclePackets {
     // Returns true when it applied a dismount teleport.
     public static boolean endRide(final BoarPlayer player, final VehicleData vehicle, final TeleportData lastTeleport) {
         player.setVehicleData(null);
-        // While riding, player.stateVector.velocity was the controlled vehicle's velocity. The rider has its own frozen velocity.
+        // The ride can leave the vehicle's velocity in the player's state. The rider has its own frozen velocity.
         player.stateVector.velocity = Vec3.ZERO.clone();
         // The box did not follow the position during the ride: move it there and drop the cached block.
         player.setBoundingBox(player.stateVector.position);

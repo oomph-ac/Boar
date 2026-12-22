@@ -67,7 +67,7 @@ public class VehiclePredictionRunner {
             this.runDriverSwitchTick(switchCache);
             return;
         }
-        // A horse saddled during the ride becomes the client's to steer: start it like a mount, from the horse, since the player's state still holds the rider.
+        // A horse saddled during the ride becomes the client's to steer: start it like a mount, from the horse, since Boar is not simulating its body.
         if (vehicle.type == VehicleType.HORSE && !vehicle.clientSimulatesRide && vehicle.ticks > 0 && VehicleTicker.clientSimulates(this.player, vehicle)) {
             vehicle.ticks = 0;
             vehicle.stillTicks = 0;
@@ -99,7 +99,7 @@ public class VehiclePredictionRunner {
         vehicle.ticks++;
 
         if (vehicle.type == VehicleType.BOAT && vehicle.driver && cache != null) {
-            cache.setBoatVelocity(vehicle.body.velocity().clone());
+            cache.setBoatVelocity(this.player.judged().velocity().clone());
         }
         // The rider sits on the vehicle as it was at the start of the tick.
         if ((ticker instanceof BoatTicker || ticker instanceof HorseTicker) && !ticker.held() && switchCache != null) {
@@ -111,7 +111,8 @@ public class VehiclePredictionRunner {
             vehicle.stepHorseStand(switchCache != null && switchCache.hasFlag(EntityFlag.STANDING), ticker instanceof HorseTicker);
         }
         if (awaitingBoatInput) {
-            vehicle.boatActorState = new VehicleData.BoatActorState(vehicle.body.position().clone(), vehicle.body.velocity().clone(), vehicle.box(),
+            final MovingBody body = this.player.judged();
+            vehicle.boatActorState = new VehicleData.BoatActorState(body.position().clone(), body.velocity().clone(), vehicle.box(),
                     vehicle.actorRotation.pitch, vehicle.actorRotation.yaw, vehicle.yawVelocity, vehicle.isOnGround());
             vehicle.riderCoordinates = !vehicle.inputClaimsClientPrediction;
             if (vehicle.riderCoordinates) {
@@ -184,12 +185,12 @@ public class VehiclePredictionRunner {
         if (vehicle.firstControlRenderPose != null) {
             return vehicle.firstControlRenderPose;
         }
-        return actorStart == null ? new VehicleData.BoatRenderPose(vehicle.body.position(), vehicle.actorRotation.yaw) : new VehicleData.BoatRenderPose(actorStart, actorStartYaw);
+        return actorStart == null ? new VehicleData.BoatRenderPose(this.player.judged().position(), vehicle.actorRotation.yaw) : new VehicleData.BoatRenderPose(actorStart, actorStartYaw);
     }
 
     private void restoreActor(final VehicleData.BoatActorState actor) {
         final VehicleData vehicle = this.player.getVehicleData();
-        vehicle.bodyIsVehicle = true;
+        vehicle.setBodyIsVehicle(true);
         vehicle.body.setPosition(actor.position().clone());
         vehicle.body.setVelocity(actor.velocity().clone());
         vehicle.setBox(actor.box());

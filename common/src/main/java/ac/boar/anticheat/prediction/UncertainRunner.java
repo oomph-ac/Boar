@@ -328,7 +328,7 @@ public class UncertainRunner {
         However, without the flag getting into crawling mode is annoying and who knows is mojang going to break it or not.
     **/
     public void uncertainPushTowardsTheClosetSpace() {
-        // The push is the player's. While riding, the velocity is the vehicle's, and the player's box is the rider's at the seat.
+        // The push is the player's. While riding, the player does not move on its velocity, and its box is the rider's at the seat.
         if (player.getVehicleData() != null) {
             return;
         }

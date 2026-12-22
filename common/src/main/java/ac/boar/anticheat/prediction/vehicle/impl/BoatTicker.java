@@ -250,7 +250,7 @@ public class BoatTicker extends VehicleTicker {
             cache.resetToLocalControl(history);
             seed = cache.takeBoatControlStartPose();
         }
-        this.vehicle.bodyIsVehicle = true;
+        this.vehicle.setBodyIsVehicle(true);
         this.vehicle.body.setPosition(seed.position().clone());
         this.vehicle.body.setVelocity(seed.velocity().clone());
         this.vehicle.setActorBox(seed.box(), cache.getDimensions());

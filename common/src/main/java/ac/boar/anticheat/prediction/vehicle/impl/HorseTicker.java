@@ -88,9 +88,9 @@ public class HorseTicker extends VehicleTicker {
         // (see the class comment), and the mount tick (ticks == 0) returns in travelTick before commitOutcome.
         this.matchedClaimEligible = this.vehicle.horseMountWindow == VehicleData.HorseMountWindow.NONE;
         final EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
-        // From here Boar simulates the horse in the player's state, which held the rider under the seat: start it at the tracked horse.
-        if (!this.vehicle.bodyIsVehicle) {
-            this.vehicle.bodyIsVehicle = true;
+        // The body starts from the player's state, which held the rider under the seat: start it at the tracked horse.
+        if (!this.vehicle.bodyIsVehicle()) {
+            this.vehicle.setBodyIsVehicle(true);
             this.vehicle.body.setPosition(cache.getServerPosition().clone(), false);
         }
         if (cache.getHorseGround().state() == HorseGround.State.UNKNOWN) {
