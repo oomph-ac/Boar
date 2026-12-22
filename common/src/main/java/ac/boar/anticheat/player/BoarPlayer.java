@@ -549,7 +549,7 @@ public final class BoarPlayer extends PlayerData {
     // AuthInput handles a trusted dismount first, then this runs. Normal entity interpolation (smooth movement) still runs earlier.
     public void tickFollowerHistories() {
         final boolean clockSlipped = this.inputClock.slipped(this.inputArrivalNs, this.tick);
-        final Vec3 position = this.judged().position();
+        final Vec3 position = this.stateVector.position;
         try {
             for (final EntityCache cache : this.compensatedWorld.getEntities().values()) {
                 final FollowerHistory history = cache.getFollowerHistory();
@@ -653,7 +653,7 @@ public final class BoarPlayer extends PlayerData {
     // The body Boar checks against the client's claim: the vehicle's while Boar simulates the vehicle the player drives, else the player's own.
     public MovingBody judged() {
         final VehicleData vehicle = this.getVehicleData();
-        return vehicle != null && vehicle.bodyIsVehicle() ? vehicle.body : this.ownBody;
+        return vehicle != null && vehicle.bodyIsVehicle ? vehicle.body : this.ownBody;
     }
 
     public float getPositionUlp() {
@@ -680,7 +680,7 @@ public final class BoarPlayer extends PlayerData {
     // Whether the claim is in the form of the body Boar checks, so that body may take it: a client can send its own position where Boar checks the vehicle's body, or the reverse.
     public boolean claimInStateForm() {
         final VehicleData vehicle = this.getVehicleData();
-        return vehicle == null || vehicle.bodyIsVehicle() == vehicle.inputClaimsClientPrediction;
+        return vehicle == null || vehicle.bodyIsVehicle == vehicle.inputClaimsClientPrediction;
     }
 
     // MovePlayer, Respawn and ChangeDimension positions for ourselves use this Y offset, even while riding.

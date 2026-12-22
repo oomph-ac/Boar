@@ -15,7 +15,6 @@ import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.entity.component.PredictedMovementComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
-import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
@@ -41,6 +40,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 
 import static ac.boar.anticheat.packets.other.VehiclePackets.endRide;
+import static ac.boar.anticheat.packets.other.VehiclePackets.leaveAtVehicle;
 
 public class ServerEntityPackets {
     public void onEntityEvent(final BoarPlayer player, final BoarPacketContext context, final EntityEventPacket packet) {
@@ -436,6 +436,8 @@ public class ServerEntityPackets {
                 // Store the client's float, like AuthInputPackets.leaveRide.
                 player.nativeOriginY = exit.actorY();
                 player.getMovementTrace().log("ride: vehicle removed, exit at the rider's body point feet=" + exit.feet() + " actorY=" + exit.actorY());
+            } else if (!teleported) {
+                leaveAtVehicle(player, vehicle);
             }
         }
         player.compensatedWorld.removeEntity(ack.uniqueEntityId(), ack.entity());
@@ -466,10 +468,9 @@ public class ServerEntityPackets {
             }
         }
         final float riderOffset = player.getPlayerYOffset();
-        final MovingBody body = player.judged();
-        final float bodyY = body.nativeOriginY() - riderOffset + player.dimensions.height() * 0.5F;
+        final float bodyY = player.nativeOriginY - riderOffset + player.dimensions.height() * 0.5F;
         final float actorY = riderOffset + bodyY + 0.001F;
-        return new RemovedVehicleExit(new Vec3(body.position().x, actorY - riderOffset, body.position().z), actorY);
+        return new RemovedVehicleExit(new Vec3(player.stateVector.position.x, actorY - riderOffset, player.stateVector.position.z), actorY);
     }
 
     private static boolean knownAir(final BoarPlayer player, final int x, final int y, final int z) {

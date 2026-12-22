@@ -30,6 +30,7 @@ public class FollowVehicleTicker extends VehicleTicker {
             this.vehicle.needsVehicleRestart = true;
             cache = this.vehicle.matchesMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
         }
+        this.vehicle.bodyIsVehicle = false;
         this.stopBody();
 
         if (cache == null || cache.getCurrent() == null) {

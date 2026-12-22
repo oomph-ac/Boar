@@ -396,7 +396,7 @@ public class VehicleData {
     // Set only on the first controlled tick, before its interpolation and movement.
     public BoatRenderPose firstControlRenderPose;
     // True while Boar simulates the vehicle's body, for a vehicle the client drives.
-    private boolean bodyIsVehicle;
+    public boolean bodyIsVehicle;
     // The rider's last seat, null until the ride first seats the rider.
     public Vec3 riderSeat;
     // The rider's feet when the last ride input began, and before the ride's first input the player's feet before the mount.
@@ -436,23 +436,6 @@ public class VehicleData {
     public boolean isDriverSwitchRiderTick(final long inputTick) {
         return this.driverSwitchTick == inputTick && this.type == VehicleType.BOAT && this.driver && this.awaitingBoatFormatInput && this.ticks == 0
                 && !this.inputClaimsClientPrediction && this.riderCoordinates && this.boatActorState != null;
-    }
-
-    public boolean bodyIsVehicle() {
-        return this.bodyIsVehicle;
-    }
-
-    // The player's own position, velocity, native Y and collision flags do not change while Boar simulates the vehicle's body.
-    public void setBodyIsVehicle(final boolean bodyIsVehicle) {
-        if (this.bodyIsVehicle == bodyIsVehicle) {
-            return;
-        }
-        this.bodyIsVehicle = bodyIsVehicle;
-        if (bodyIsVehicle) {
-            this.body.takeFromPlayer();
-        } else {
-            this.body.giveToPlayer();
-        }
     }
 
     // The Y offset of the vehicle's body: the boat's, else 0.

@@ -250,9 +250,7 @@ public class BoatTicker extends VehicleTicker {
             cache.resetToLocalControl(history);
             seed = cache.takeBoatControlStartPose();
         }
-        this.vehicle.setBodyIsVehicle(true);
-        this.vehicle.body.setPosition(seed.position().clone());
-        this.vehicle.body.setVelocity(seed.velocity().clone());
+        this.vehicle.body.start(seed.position().clone(), seed.velocity().clone());
         this.vehicle.setActorBox(seed.box(), cache.getDimensions());
         this.vehicle.actorRotation.pitch = seed.pitch();
         this.vehicle.actorRotation.yaw = seed.yaw();
@@ -261,8 +259,6 @@ public class BoatTicker extends VehicleTicker {
         this.vehicle.slowdown = null;
         final var before = seed.before();
         this.vehicle.firstControlRenderPose = new VehicleData.BoatRenderPose(new Vec3(before.x(), before.y() - cache.getYOffset(), before.z()), before.yaw());
-        this.vehicle.body.setHorizontalCollision(false, false);
-        this.vehicle.body.setVerticalCollision(false);
         final var startHistory = cache.getFollowerHistory();
         final String envelopeControl = startHistory == null || startHistory.envelopeControlSet() == null
                 ? "none"

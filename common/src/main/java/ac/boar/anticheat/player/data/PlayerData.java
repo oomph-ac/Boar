@@ -228,7 +228,6 @@ public class PlayerData {
         final VehicleData previous = this.vehicleData;
         this.vehicleData = vehicle;
         if (previous != null && previous != vehicle) {
-            previous.setBodyIsVehicle(false);
             this.entityRegistry.destroyEntity(previous.entity);
         }
     }
@@ -302,12 +301,7 @@ public class PlayerData {
         }
 
         this.stateVector.position = vec3;
-        if (this.vehicleData != null) {
-            return;
-        }
-
         this.setBoundingBox(vec3);
-
         this.inBlockState = null;
     }
 

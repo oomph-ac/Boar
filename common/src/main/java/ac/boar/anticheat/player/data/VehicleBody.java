@@ -1,7 +1,6 @@
 package ac.boar.anticheat.player.data;
 
 import ac.boar.anticheat.data.input.ClientClaim;
-import ac.boar.anticheat.entity.EntityContext;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.StateVectorComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
@@ -35,6 +34,16 @@ public final class VehicleBody implements MovingBody {
 
     public void setPosition(final Vec3 position) {
         this.setPosition(position, true);
+    }
+
+    // Starts the simulation of this body here, with no earlier move.
+    public void start(final Vec3 position, final Vec3 velocity) {
+        this.vehicle.bodyIsVehicle = true;
+        this.setPosition(position, false);
+        this.stateVector.prevPosition = position.clone();
+        this.stateVector.velocity = velocity;
+        this.setHorizontalCollision(false, false);
+        this.setVerticalCollision(false);
     }
 
     @Override
@@ -113,7 +122,8 @@ public final class VehicleBody implements MovingBody {
     }
 
     public Snapshot snapshot() {
-        return Snapshot.of(this.vehicle.entity, this.nativeOriginY);
+        final HorizontalCollisionFlagComponent horizontalCollision = this.vehicle.entity.tryGetComponent(HorizontalCollisionFlagComponent.TYPE);
+        return new Snapshot(this.stateVector.copy(), this.nativeOriginY, horizontalCollision != null && horizontalCollision.x, horizontalCollision != null && horizontalCollision.z, this.hasVerticalCollision());
     }
 
     // The same snapshot can be put back more than once.
@@ -124,22 +134,5 @@ public final class VehicleBody implements MovingBody {
         this.setVerticalCollision(snapshot.verticalCollision);
     }
 
-    void takeFromPlayer() {
-        this.restore(Snapshot.of(this.player.entityContext, this.player.nativeOriginY));
-    }
-
-    void giveToPlayer() {
-        final Snapshot snapshot = this.snapshot();
-        this.player.stateVector.copyFrom(snapshot.stateVector);
-        this.player.nativeOriginY = snapshot.nativeOriginY;
-        this.player.setHorizontalCollision(snapshot.horizontalCollisionX, snapshot.horizontalCollisionZ);
-        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, snapshot.verticalCollision);
-    }
-
-    public record Snapshot(StateVectorComponent stateVector, float nativeOriginY, boolean horizontalCollisionX, boolean horizontalCollisionZ, boolean verticalCollision) {
-        private static Snapshot of(final EntityContext entity, final float nativeOriginY) {
-            final HorizontalCollisionFlagComponent horizontalCollision = entity.tryGetComponent(HorizontalCollisionFlagComponent.TYPE);
-            return new Snapshot(entity.getComponent(StateVectorComponent.TYPE).copy(), nativeOriginY, horizontalCollision != null && horizontalCollision.x, horizontalCollision != null && horizontalCollision.z, entity.hasComponent(VerticalCollisionFlagComponent.TYPE));
-        }
-    }
+    public record Snapshot(StateVectorComponent stateVector, float nativeOriginY, boolean horizontalCollisionX, boolean horizontalCollisionZ, boolean verticalCollision) {}
 }

@@ -13,14 +13,14 @@ public final class PositionPassenger {
 
     // The seat is the vehicle's render position plus SEAT_OFFSET turned by its render yaw (VehicleClientPositionPassenger::setPositionRequestSystem, 0x105ab51a4), and the
     // rider's box has its feet the player's Y offset under the seat (ActorSetPosSystemImpl::_tickActorUpdatePositionAndAABBSystem2, 0x10505c6f4).
-    // actor: the vehicle's position with its own Y offset, as at the start of the tick. Returns the seat.
-    public static Vec3 seat(final BoarPlayer player, final Vec3 actor, final float yaw) {
+    // actor: the vehicle's position with its own Y offset, as at the start of the tick.
+    public static void seat(final BoarPlayer player, final Vec3 actor, final float yaw) {
         final VehicleData vehicle = player.getVehicleData();
         final Vec3 seat = rear(vehicle, actor, yaw, MathUtil.seatPosition(actor, yaw, player.seatOffset));
         vehicle.riderSeat = seat;
-        player.setBoundingBox(feet(player));
-        player.inBlockState = null;
-        return seat;
+        player.setPos(under(player, seat));
+        player.nativeOriginY = seat.y;
+        player.stateVector.velocity = Vec3.ZERO.clone();
     }
 
     // A rearing horse puts its rider at its own X and Z moved back along its yaw, and lifts the seat, by its stand amount (StandingVehiclePostPositionPassengerSystem::_impl, 0x104c79e50).
@@ -34,14 +34,6 @@ public final class PositionPassenger {
         return new Vec3(actor.x + MathUtil.sin(index) * lean, seat.y + stand * 0.15F, actor.z - lean * MathUtil.sin(index + 16384.0F));
     }
 
-    // Puts player.stateVector at the seat in the form it has on foot, as the client keeps a rider: feet under the seat and the native Y at the seat.
-    // For a ride whose vehicle body Boar does not simulate.
-    public static void hold(final BoarPlayer player, final Vec3 seat) {
-        player.getVehicleData().setBodyIsVehicle(false);
-        player.setPos(under(player, seat));
-        player.nativeOriginY = seat.y;
-    }
-
     // Holds the rider on the vehicle as the client shows it: its render pose if its follower history ticked in this input (a history that stopped ticking far away
     // holds an old pose), else its tracked pose before its last move. Returns the yaw used.
     public static float holdOnShownVehicle(final BoarPlayer player, final EntityCache cache) {
@@ -51,7 +43,7 @@ public final class PositionPassenger {
                 ? new Vec3(history.renderX(), history.renderY(), history.renderZ())
                 : cache.getCurrent().getPrevPos().add(0, cache.getYOffset(), 0);
         final float yaw = rendered ? history.renderYaw() : cache.getYaw();
-        hold(player, seat(player, actor, yaw));
+        seat(player, actor, yaw);
         return yaw;
     }
 

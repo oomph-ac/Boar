@@ -102,17 +102,12 @@ public class VehiclePackets {
         player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, player.tick, System.nanoTime()));
     }
 
-    // Ends the ride and applies its dismount teleport, if there is one. Without it, the position stays in the seat's coordinates.
+    // Ends the ride and applies its dismount teleport, if there is one. Without it, the rider stays at its last seat.
     // Callers reset the jump input first. Each caller has its own rule for that.
     // Returns true when it applied a dismount teleport.
     public static boolean endRide(final BoarPlayer player, final VehicleData vehicle, final TeleportData lastTeleport) {
         player.setVehicleData(null);
-        // The ride can leave the vehicle's velocity in the player's state. The rider has its own frozen velocity.
-        player.stateVector.velocity = Vec3.ZERO.clone();
-        // The box did not follow the position during the ride: move it there and drop the cached block.
-        player.setBoundingBox(player.stateVector.position);
         player.boxFromPosition = true;
-        player.inBlockState = null;
 
         // A teleport accepted while riding only counts if it is the one the server sent right before the dismount.
         final TeleportData accepted = player.getTeleportUtil().takeAcceptedTeleport();
@@ -122,6 +117,13 @@ public class VehiclePackets {
             return true;
         }
         return false;
+    }
+
+    // For a rider with an exit flag, and when the vehicle is removed, the client looks for the exit from the vehicle. Where Boar cannot tell where that search ends, it puts the rider at the vehicle's feet while it simulates the vehicle's body.
+    public static void leaveAtVehicle(final BoarPlayer player, final VehicleData vehicle) {
+        if (vehicle.bodyIsVehicle) {
+            player.setPos(vehicle.body.position().clone());
+        }
     }
 
     public static void applyPassengerLink(final BoarPlayer player, final PassengerLinkAck ack) {
@@ -199,13 +201,10 @@ public class VehiclePackets {
             return;
         }
         vehicle.invalidateJumpInputUnlessLeaving(player);
-        if (!endRide(player, vehicle, ack.lastTeleport()) && !ack.exitBit() && vehicle.riderSeat != null) {
-            // Without the rider-initiated or the immediate bit, Actor::stopRiding (0x108cd32c4) gives the rider no exit flag, as with Geyser's link removal.
-            // ExitVehicleSystemImpl::_tickExitVehicle (0x10519c508) then leaves the rider where its last tick seated it, also when it drove the vehicle.
-            final Vec3 feet = vehicle.riderSeat.down(player.getPlayerYOffset());
-            player.setPos(feet, false);
-            player.stateVector.prevPosition = feet.clone();
-            player.nativeOriginY = vehicle.riderSeat.y;
+        // Without the rider-initiated or the immediate bit, Actor::stopRiding (0x108cd32c4) gives the rider no exit flag, as with Geyser's link removal.
+        // ExitVehicleSystemImpl::_tickExitVehicle (0x10519c508) then leaves the rider where its last tick seated it, also when it drove the vehicle.
+        if (!endRide(player, vehicle, ack.lastTeleport()) && ack.exitBit()) {
+            leaveAtVehicle(player, vehicle);
         }
     }
 

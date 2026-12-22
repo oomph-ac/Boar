@@ -59,7 +59,7 @@ public class VehiclePredictionRunner {
                     && MathUtil.finite(motion)) {
                 vehicle.motionOverride = motion.clone();
                 vehicle.serverMotionActive = true;
-                this.player.judged().setVelocity(motion.clone());
+                vehicle.body.setVelocity(motion.clone());
             }
         }
         final EntityCache switchCache = cache != null ? cache : vehicle.matchesMountedEntity(vehicle.lastKnownEntity) ? vehicle.lastKnownEntity : null;
@@ -190,7 +190,7 @@ public class VehiclePredictionRunner {
 
     private void restoreActor(final VehicleData.BoatActorState actor) {
         final VehicleData vehicle = this.player.getVehicleData();
-        vehicle.setBodyIsVehicle(true);
+        vehicle.bodyIsVehicle = true;
         vehicle.body.setPosition(actor.position().clone());
         vehicle.body.setVelocity(actor.velocity().clone());
         vehicle.setBox(actor.box());
@@ -202,8 +202,8 @@ public class VehiclePredictionRunner {
 
     private void projectRider(final Vec3 actorPosition, final float actorYaw) {
         final Vec3 actor = new Vec3(actorPosition.x, actorPosition.y + VehicleType.BOAT_OFFSET, actorPosition.z);
-        PositionPassenger.hold(this.player, PositionPassenger.seat(this.player, actor, actorYaw));
-        this.player.stateVector.velocity = Vec3.ZERO.clone();
+        this.player.getVehicleData().bodyIsVehicle = false;
+        PositionPassenger.seat(this.player, actor, actorYaw);
         this.player.getMovementTrace().log("boat: rider-format validation seat=" + this.player.getVehicleData().riderSeat
                 + ", retained actor=" + this.player.getVehicleData().boatActorState.position());
     }
