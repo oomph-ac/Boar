@@ -7,6 +7,7 @@ import ac.boar.anticheat.ack.types.TeleportAcceptAck;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.geyser.BoarChunk;
@@ -270,14 +271,15 @@ public class TeleportUtil {
             return;
         }
 
+        final MovingBody body = this.player.judged();
         final CorrectPlayerMovePredictionPacket correction = new CorrectPlayerMovePredictionPacket();
         final boolean vehicleCorrection = this.player.getVehicleData() != null && this.player.getVehicleData().clientSimulatesRide;
         final var boatActor = vehicleCorrection && this.player.getVehicleData().awaitingBoatFormatInput ? this.player.getVehicleData().boatActorState : null;
-        final Vec3 position = boatActor != null ? boatActor.position().up(VehicleType.BOAT_OFFSET) : this.player.nativePosition();
+        final Vec3 position = boatActor != null ? boatActor.position().up(VehicleType.BOAT_OFFSET) : body.nativePosition();
         correction.setPosition(position.add(0, vehicleCorrection ? 0 : 0.001f, 0).toVector3f());
         correction.setOnGround(vehicleCorrection ? this.player.getVehicleData().isOnGround() : this.player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         correction.setTick(player.simulationFrame);
-        correction.setDelta((boatActor != null ? boatActor.velocity() : this.player.stateVector.velocity).toVector3f());
+        correction.setDelta((boatActor != null ? boatActor.velocity() : body.velocity()).toVector3f());
         // A vehicle correction only works for a vehicle the client simulates. Other riders get a player correction: the client ignores a vehicle one.
         // The client puts the vehicle at this rotation, so ZERO would turn the boat.
         // The angular velocity is the boat's yaw velocity. Without it, the client keeps its own.
@@ -324,7 +326,7 @@ public class TeleportUtil {
     }
 
     private void syncBlocks() {
-        final Vec3 pos = player.stateVector.position;
+        final Vec3 pos = player.judged().position();
         final int minX = (int) Math.floor(pos.x - 0.05F), maxX = (int) Math.ceil(pos.x + 0.05F);
         final int minZ = (int) Math.floor(pos.z - 0.05F), maxZ = (int) Math.ceil(pos.z + 0.05F);
 

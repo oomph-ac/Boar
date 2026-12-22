@@ -188,11 +188,12 @@ public class AuthInputPackets extends TeleportHandler {
 
     private boolean validChunkFilter(final InputTick tick) {
         final BoarPlayer player = tick.player;
-        final int chunkX = GenericMath.floor(player.stateVector.position.x) >> 4;
-        final int chunkZ = GenericMath.floor(player.stateVector.position.z) >> 4;
+        final Vec3 position = player.judged().position();
+        final int chunkX = GenericMath.floor(position.x) >> 4;
+        final int chunkZ = GenericMath.floor(position.z) >> 4;
         final BoarChunk chunkInside = player.compensatedWorld.getChunk(chunkX, chunkZ);
         if (chunkInside != null) {
-            player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
+            player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(position.x, position.y, position.z);
             if (Boar.DEBUG_CHUNKS && !chunkInside.hasAllSections() && chunkInside.warnForMissingSections()) {
                 StringBuilder missing = null;
                 for (int idx = 0; idx < chunkInside.sections().length; idx++) {
@@ -300,7 +301,7 @@ public class AuthInputPackets extends TeleportHandler {
                         vehicle.logFollowerDeath(player, "decision result=left feet=" + followerStart.feet() + " actorY=" + followerStart.actorY());
                     } else if (horseDeathExit) {
                         final VehicleData vehicle = player.getVehicleData();
-                        final ExitStart start = vehicle.parkedTeleport == null ? exitStart(player, player.stateVector.position, false, null, 0) : null;
+                        final ExitStart start = vehicle.parkedTeleport == null ? exitStart(player, player.judged().position(), false, null, 0) : null;
                         if (start == null) {
                             vehicle.logHorseDeath(player, "decline reason=" + (vehicle.parkedTeleport != null ? "parked-teleport" : "geometry"));
                         } else {
@@ -325,7 +326,7 @@ public class AuthInputPackets extends TeleportHandler {
         final PlayerAuthInputPacket packet = tick.packet;
         // A run of inputs whose claimed velocity Boar bounds starts from this input's velocity after an input Boar did not bound, and again at a velocity from the server.
         if (player.certainVelocity != null || player.boundTick != player.tick - 1) {
-            startRun(player, player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.stateVector.velocity);
+            startRun(player, player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.judged().velocity());
         }
         player.boundStartOnGround = player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
         if (player.getVehicleData() != null) {
@@ -435,7 +436,8 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean chunksAfterMove(final InputTick tick) {
         final BoarPlayer player = tick.player;
         player.lostStateInput = false;
-        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
+        final Vec3 position = player.judged().position();
+        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(position.x, position.y, position.z);
         player.compensatedWorld.cleanChunksAtPlayerPosition();
         return true;
     }
@@ -580,6 +582,7 @@ public class AuthInputPackets extends TeleportHandler {
             return null;
         }
         vehicle.localExitDecided = true;
+        final Vec3 position = player.judged().position();
         final String decline;
         ExitStart start = null;
         if (!VehicleTicker.clientSimulates(player, vehicle)) {
@@ -589,10 +592,10 @@ public class AuthInputPackets extends TeleportHandler {
             decline = "parked-teleport";
         } else if (vehicle.stillTicks < 2) {
             decline = "vehicle-moved stillTicks=" + vehicle.stillTicks;
-        } else if (player.stateVector.position.x != vehicle.position.x || player.stateVector.position.y != vehicle.position.y || player.stateVector.position.z != vehicle.position.z) {
+        } else if (position.x != vehicle.position.x || position.y != vehicle.position.y || position.z != vehicle.position.z) {
             decline = "position-changed";
         } else {
-            start = exitStart(player, player.stateVector.position, false, null, -1);
+            start = exitStart(player, position, false, null, -1);
             decline = start == null ? "geometry" : null;
         }
         if (start == null) {

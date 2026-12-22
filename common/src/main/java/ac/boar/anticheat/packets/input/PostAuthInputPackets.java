@@ -13,14 +13,13 @@ public class PostAuthInputPackets {
 
         // Although I'd like to avoid to do this at all times, it's justttt to be safe.
         // Shouldn't desync, since we already set it to be the unvalidated position if offset is close enough
-        // Look at LegacyAuthInputPackets#doPostPrediction line 58
         if (!player.disableMitigations()) {
             // A teleport is pending, so the client has not received it yet. Send the teleport destination, not the old position.
             // Not while riding: the position is then the vehicle position.
             if (player.getTeleportUtil().getPendingTeleports() > 0 && player.getVehicleData() == null) {
                 packet.setPosition(player.getTeleportUtil().getPendingTeleportPosition().toVector3f());
             } else {
-                packet.setPosition(player.nativePosition().toVector3f());
+                packet.setPosition(player.judged().nativePosition().toVector3f());
             }
         }
         LegacyAuthInputPackets.correctInputData(player, packet);

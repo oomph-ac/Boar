@@ -59,7 +59,7 @@ public class VehiclePredictionRunner {
                     && MathUtil.finite(motion)) {
                 vehicle.motionOverride = motion.clone();
                 vehicle.serverMotionActive = true;
-                this.player.stateVector.velocity = motion.clone();
+                this.player.judged().setVelocity(motion.clone());
             }
         }
         final EntityCache switchCache = cache != null ? cache : vehicle.matchesMountedEntity(vehicle.lastKnownEntity) ? vehicle.lastKnownEntity : null;
@@ -73,8 +73,8 @@ public class VehiclePredictionRunner {
             vehicle.stillTicks = 0;
             vehicle.setMobJumping(false);
         }
-        // The vehicle's position before this tick, if the player's state holds it: after an earlier tick of the ride, or in a boat's kept actor state while the driver's input is rider format.
-        final Vec3 actorStart = (awaitingBoatInput ? vehicle.boatActorState != null : vehicle.ticks > 0) ? this.player.stateVector.position.clone() : null;
+        // The vehicle's position before this tick, if the body holds it: after an earlier tick of the ride, or in a boat's kept actor state while the driver's input is rider format.
+        final Vec3 actorStart = (awaitingBoatInput ? vehicle.boatActorState != null : vehicle.ticks > 0) ? this.player.judged().position().clone() : null;
         final float actorStartYaw = vehicle.actorRotation.yaw;
         final VehicleTicker ticker = VehicleTicker.forVehicle(this.player, vehicle);
 
@@ -95,7 +95,7 @@ public class VehiclePredictionRunner {
         }
         vehicle.clientSimulatesRide = VehicleTicker.clientSimulates(this.player, vehicle);
 
-        vehicle.moveTo(this.player.stateVector.position.clone());
+        vehicle.moveTo(this.player.judged().position().clone());
         vehicle.ticks++;
 
         if (vehicle.type == VehicleType.BOAT && vehicle.driver && cache != null) {

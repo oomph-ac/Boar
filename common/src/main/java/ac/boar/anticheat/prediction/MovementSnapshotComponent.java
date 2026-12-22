@@ -76,20 +76,12 @@ public final class MovementSnapshotComponent {
     }
 
     // The readers below return copies or values that never change, so the snapshot stays as it was taken.
-    public StateVectorComponent stateVector() {
-        return this.stateVector.copy();
-    }
-
     public Box boundingBox() {
         return this.aabbShape.boundingBox;
     }
 
     public boolean hasFlag(final TypeInfo<?> flag) {
         return (this.flags & flag.bit()) != 0;
-    }
-
-    public boolean hasHorizontalCollision() {
-        return this.horizontalCollision != null;
     }
 
     public Vec3 stuckSpeedMultiplier() {

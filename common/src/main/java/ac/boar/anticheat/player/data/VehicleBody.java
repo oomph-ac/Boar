@@ -2,9 +2,9 @@ package ac.boar.anticheat.player.data;
 
 import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.StateVectorComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
-import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.util.math.Vec3;
 
 // The body of a vehicle.
@@ -88,6 +88,7 @@ public final class VehicleBody implements MovingBody {
         return this.player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE);
     }
 
+    @Override
     public void setHorizontalCollision(final boolean x, final boolean z) {
         this.player.setHorizontalCollision(x, z);
     }
@@ -97,24 +98,23 @@ public final class VehicleBody implements MovingBody {
         return this.player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE);
     }
 
+    @Override
     public void setVerticalCollision(final boolean collided) {
         this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, collided);
     }
 
     public Snapshot snapshot() {
-        return new Snapshot(MovementSnapshotComponent.extract(this.player));
+        final HorizontalCollisionFlagComponent horizontalCollision = this.player.entityContext.tryGetComponent(HorizontalCollisionFlagComponent.TYPE);
+        return new Snapshot(this.player.stateVector.copy(), this.nativeOriginY(), horizontalCollision != null && horizontalCollision.x, horizontalCollision != null && horizontalCollision.z, this.hasVerticalCollision());
     }
 
     // The same snapshot can be put back more than once.
     public void restore(final Snapshot snapshot) {
-        snapshot.state.unpack(this.player);
+        this.player.stateVector.copyFrom(snapshot.stateVector);
+        this.setNativeOriginY(snapshot.nativeOriginY);
+        this.setHorizontalCollision(snapshot.horizontalCollisionX, snapshot.horizontalCollisionZ);
+        this.setVerticalCollision(snapshot.verticalCollision);
     }
 
-    public static final class Snapshot {
-        private final MovementSnapshotComponent state;
-
-        private Snapshot(final MovementSnapshotComponent state) {
-            this.state = state;
-        }
-    }
+    public record Snapshot(StateVectorComponent stateVector, float nativeOriginY, boolean horizontalCollisionX, boolean horizontalCollisionZ, boolean verticalCollision) {}
 }

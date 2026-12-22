@@ -34,5 +34,9 @@ public interface MovingBody {
 
     boolean hasHorizontalCollision();
 
+    void setHorizontalCollision(boolean x, boolean z);
+
     boolean hasVerticalCollision();
+
+    void setVerticalCollision(boolean collided);
 }

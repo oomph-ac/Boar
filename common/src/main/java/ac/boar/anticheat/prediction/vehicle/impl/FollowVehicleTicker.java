@@ -1,12 +1,10 @@
 package ac.boar.anticheat.prediction.vehicle.impl;
 
-import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
-import ac.boar.anticheat.util.math.Vec3;
 
 // The server drives these rides (it moves the vehicle).
 // We keep the rider under a seat estimated from acked data. It is used for transitions (such as the exit start), and as the player position
@@ -32,13 +30,11 @@ public class FollowVehicleTicker extends VehicleTicker {
             this.vehicle.needsVehicleRestart = true;
             cache = this.vehicle.matchesMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
         }
-        this.player.stateVector.velocity = Vec3.ZERO.clone();
-        this.player.setHorizontalCollision(false, false);
-        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);
+        this.stopBody();
 
         if (cache == null || cache.getCurrent() == null) {
             this.vehicle.needsVehicleRestart = true;
-            this.player.getMovementTrace().log("follow: server-driven, missing acknowledged actor; retained position=" + this.player.stateVector.position);
+            this.player.getMovementTrace().log("follow: server-driven, missing acknowledged actor; retained position=" + this.player.judged().position());
             return;
         }
 

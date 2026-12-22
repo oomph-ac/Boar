@@ -549,14 +549,14 @@ public final class BoarPlayer extends PlayerData {
     // AuthInput handles a trusted dismount first, then this runs. Normal entity interpolation (smooth movement) still runs earlier.
     public void tickFollowerHistories() {
         final boolean clockSlipped = this.inputClock.slipped(this.inputArrivalNs, this.tick);
+        final Vec3 position = this.judged().position();
         try {
             for (final EntityCache cache : this.compensatedWorld.getEntities().values()) {
                 final FollowerHistory history = cache.getFollowerHistory();
                 final boolean riding = this.getVehicleData() != null && this.getVehicleData().vehicleRuntimeId == cache.getRuntimeId();
                 // A far actor's moves are not ticked. They resync when it comes close.
                 final PredictedMovementComponent predictedMovement = cache.getPredictedMovement();
-                if (predictedMovement != null && predictedMovement.latestMoveDistanceSquared(this.stateVector.position.x, this.stateVector.position.y,
-                        this.stateVector.position.z) <= PREDICTED_MOVEMENT_TICK_DISTANCE_SQUARED) {
+                if (predictedMovement != null && predictedMovement.latestMoveDistanceSquared(position.x, position.y, position.z) <= PREDICTED_MOVEMENT_TICK_DISTANCE_SQUARED) {
                     predictedMovement.tick(this.getLatencyUtil().answerWaitNs(), this.tick, clockSlipped);
                 }
                 // The client shows its own moves of a vehicle it rides or steers, not the server's.
@@ -582,8 +582,8 @@ public final class BoarPlayer extends PlayerData {
                 // After a teleport into range it stays at the old place, the history never ticks, and the first tick (the mount) resyncs with a box
                 // over the whole teleport path. In-game testing showed this for horse mounts soon after a long teleport.
                 if (history != null && (riding || history.isLocallyPredicted() || cache.getVehicleType() == VehicleType.BOAT
-                        || history.distanceSquared(this.stateVector.position.x, this.stateVector.position.y, this.stateVector.position.z) <= FOLLOWER_TICK_DISTANCE_SQUARED
-                        || history.latestMoveDistanceSquared(this.stateVector.position.x, this.stateVector.position.y, this.stateVector.position.z) <= FOLLOWER_TICK_DISTANCE_SQUARED)) {
+                        || history.distanceSquared(position.x, position.y, position.z) <= FOLLOWER_TICK_DISTANCE_SQUARED
+                        || history.latestMoveDistanceSquared(position.x, position.y, position.z) <= FOLLOWER_TICK_DISTANCE_SQUARED)) {
                     this.tickRemoteFollowerHistory(cache, history, false);
                 }
             }

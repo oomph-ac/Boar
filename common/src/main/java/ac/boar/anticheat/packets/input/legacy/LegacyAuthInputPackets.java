@@ -46,10 +46,11 @@ public class LegacyAuthInputPackets {
     public static void doPostPrediction(final BoarPlayer player, final PlayerAuthInputPacket packet) {
         player.postTick();
 
+        final MovingBody body = player.judged();
         final boolean driverSwitchRider = player.getVehicleData() != null && player.getVehicleData().isDriverSwitchRiderTick(player.tick);
         if (VehicleTicker.serverDriven(player, player.getVehicleData()) || driverSwitchRider) {
             // The server places the rider. Do not correct the rider's client view. Do not use that view as the position or velocity after the ride.
-            player.getTeleportUtil().updateLastKnownValid(player.nativePosition());
+            player.getTeleportUtil().updateLastKnownValid(body.nativePosition());
             player.getMovementTrace().log(driverSwitchRider ? "post: boat driver switch rider, kept acknowledged seat"
                     : "post: server-driven rider, kept acknowledged seat");
             if (!player.getTeleportUtil().hasPendingCorrection() && player.getTeleportUtil().isCorrectionCooldown()) {
@@ -64,7 +65,6 @@ public class LegacyAuthInputPackets {
             return;
         }
 
-        final MovingBody body = player.judged();
         player.getTeleportUtil().updateLastKnownValid(body.nativePosition());
 
         final UncertainRunner uncertainRunner = new UncertainRunner(player);

@@ -1,8 +1,6 @@
 package ac.boar.anticheat.util;
 
-import ac.boar.anticheat.entity.component.StateVectorComponent;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
-import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.effect.Effect;
@@ -11,10 +9,12 @@ import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.PlayerFieldSnapshot;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.util.math.Box;
+import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.InputMode;
@@ -112,6 +112,9 @@ public final class MovementTrace {
         private final ClientClaim claim, prevClaim;
         private final float yaw, pitch;
         private final MovementSnapshotComponent state;
+        private final Vec3 position, prevPosition, velocity;
+        private final float nativeOriginY;
+        private final boolean horizontalCollision, verticalCollision;
         private final ReplayableActorInput input;
         private final InputMode inputMode;
         private final GameType gameType;
@@ -133,6 +136,13 @@ public final class MovementTrace {
             this.yaw = player.actorRotation.yaw;
             this.pitch = player.actorRotation.pitch;
             this.state = MovementSnapshotComponent.extract(player);
+            final MovingBody body = player.judged();
+            this.position = body.position().clone();
+            this.prevPosition = body.prevPosition().clone();
+            this.velocity = body.velocity().clone();
+            this.nativeOriginY = body.nativeOriginY();
+            this.horizontalCollision = body.hasHorizontalCollision();
+            this.verticalCollision = body.hasVerticalCollision();
             this.input = player.input;
             this.inputMode = player.inputMode;
             this.gameType = player.actorGameType.gameType;
@@ -160,7 +170,6 @@ public final class MovementTrace {
 
         @Override
         public String toString() {
-            final StateVectorComponent stateVector = this.state.stateVector();
             final PlayerFieldSnapshot fields = this.state.fields();
             final Vector certainVelocity = fields.certainVelocity();
             final Box box = this.state.boundingBox();
@@ -169,12 +178,12 @@ public final class MovementTrace {
                     "client: pos=" + this.claim.position() + " prevPos=" + this.prevClaim.position()
                             + " claimedDelta=" + this.claim.delta() + " analogMotion=" + this.claim.motion()
                             + " yaw=" + this.yaw + " pitch=" + this.pitch,
-                    "server: pos=" + stateVector.position + " prevPos=" + stateVector.prevPosition
-                            + " nativeOriginY=" + fields.nativeOriginY() + " claimedNativeOriginY=" + this.claim.nativeOriginY()
-                            + " vel=" + stateVector.velocity + " lastTickFinalVel=" + fields.lastTickFinalVelocity()
+                    "server: pos=" + this.position + " prevPos=" + this.prevPosition
+                            + " nativeOriginY=" + this.nativeOriginY + " claimedNativeOriginY=" + this.claim.nativeOriginY()
+                            + " vel=" + this.velocity + " lastTickFinalVel=" + fields.lastTickFinalVelocity()
                             + " certainVel=" + (certainVelocity == null ? "none" : certainVelocity.getType() + ":" + certainVelocity.getVelocity()),
-                    "state: onGround=" + this.state.hasFlag(OnGroundFlagComponent.TYPE) + " hColl=" + this.state.hasHorizontalCollision()
-                            + " vColl=" + this.state.hasFlag(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + this.state.hasFlag(WasInWaterFlagComponent.TYPE)
+                    "state: onGround=" + this.state.hasFlag(OnGroundFlagComponent.TYPE) + " hColl=" + this.horizontalCollision
+                            + " vColl=" + this.verticalCollision + " touchingWater=" + this.state.hasFlag(WasInWaterFlagComponent.TYPE)
                             + " fluidHeights=" + fields.fluidHeight()
                             + " stuckMul=" + this.state.stuckSpeedMultiplier() + " consecutivelyPenetrated=" + this.state.consecutivelyPenetrated(),
                     "input: vec=" + this.input.moveVector() + " data=" + this.input.inputData()

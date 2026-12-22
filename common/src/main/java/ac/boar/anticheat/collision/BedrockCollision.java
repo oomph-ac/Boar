@@ -131,8 +131,9 @@ public class BedrockCollision {
 
         if (state.is(Blocks.POWDER_SNOW)) {
             boolean leatherBoostOn = BoarItemStack.of(player.getSession(), player.compensatedInventory.armorContainer.getBacking(3).getData()).is(Items.LEATHER_BOOTS);
+            final float y = player.judged().position().y;
             // PowderSnowBlock::getCollisionShape (109d2e484) holds the player from FLT_EPSILON under the block's top.
-            if (leatherBoostOn && player.stateVector.position.y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, player.stateVector.position.y)) && !(player.input.has(PlayerAuthInputData.SNEAKING)|| player.input.has(PlayerAuthInputData.DESCEND_BLOCK))) {
+            if (leatherBoostOn && y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, y)) && !(player.input.has(PlayerAuthInputData.SNEAKING)|| player.input.has(PlayerAuthInputData.DESCEND_BLOCK))) {
                 return SOLID_SHAPE;
             }
         }

@@ -79,7 +79,17 @@ public final class PlayerBody implements MovingBody {
     }
 
     @Override
+    public void setHorizontalCollision(final boolean x, final boolean z) {
+        this.player.setHorizontalCollision(x, z);
+    }
+
+    @Override
     public boolean hasVerticalCollision() {
         return this.player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE);
+    }
+
+    @Override
+    public void setVerticalCollision(final boolean collided) {
+        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, collided);
     }
 }

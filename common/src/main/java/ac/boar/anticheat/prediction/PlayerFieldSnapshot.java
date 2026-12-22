@@ -99,10 +99,6 @@ public final class PlayerFieldSnapshot {
         player.riptideItem = this.riptideItem;
     }
 
-    public float nativeOriginY() {
-        return this.nativeOriginY;
-    }
-
     public Vec3 lastTickFinalVelocity() {
         return this.lastTickFinalVelocity.clone();
     }

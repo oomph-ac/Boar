@@ -1,8 +1,8 @@
 package ac.boar.anticheat.prediction.vehicle;
 
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
-import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
@@ -33,10 +33,15 @@ public abstract class VehicleTicker {
         this.vehicle.yawVelocity = 0;
         this.vehicle.setOnGround(false);
         this.vehicle.setBox(null);
-        this.player.stateVector.velocity = Vec3.ZERO.clone();
-        this.player.setHorizontalCollision(false, false);
-        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, false);
+        this.stopBody();
         this.player.getMovementTrace().log("vehicle: held still, " + reason);
+    }
+
+    protected final void stopBody() {
+        final MovingBody body = this.player.judged();
+        body.setVelocity(Vec3.ZERO.clone());
+        body.setHorizontalCollision(false, false);
+        body.setVerticalCollision(false);
     }
 
     // No horse travel this tick: drop a pending forced move (logged with reason), clear horseGroundFromTravel, and the stand state becomes unknown.
