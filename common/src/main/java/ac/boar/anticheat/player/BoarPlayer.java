@@ -121,6 +121,7 @@ public final class BoarPlayer extends PlayerData {
     // From our SEAT_OFFSET metadata: where we sit relative to the vehicle we ride.
     public Vector3f seatOffset = Vector3f.ZERO;
 
+    @Getter
     private final PlayerBody ownBody = new PlayerBody(this);
 
     @Getter

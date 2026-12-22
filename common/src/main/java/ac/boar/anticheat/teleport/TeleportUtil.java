@@ -271,9 +271,9 @@ public class TeleportUtil {
             return;
         }
 
-        final MovingBody body = this.player.mover();
         final CorrectPlayerMovePredictionPacket correction = new CorrectPlayerMovePredictionPacket();
-        final boolean vehicleCorrection = this.player.getVehicleData() != null && this.player.getVehicleData().clientSimulatesRide;
+        final boolean vehicleCorrection = this.player.getVehicleData() != null && this.player.getVehicleData().clientSimulatesRide && this.player.getVehicleData().bodyIsVehicle;
+        final MovingBody body = vehicleCorrection ? this.player.getVehicleData().body : this.player.getOwnBody();
         correction.setPosition(body.nativePosition().add(0, vehicleCorrection ? 0 : 0.001f, 0).toVector3f());
         correction.setOnGround(vehicleCorrection ? this.player.getVehicleData().isOnGround() : this.player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         correction.setTick(player.simulationFrame);
