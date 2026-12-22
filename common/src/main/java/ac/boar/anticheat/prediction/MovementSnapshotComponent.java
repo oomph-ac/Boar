@@ -84,6 +84,10 @@ public final class MovementSnapshotComponent {
         return (this.flags & flag.bit()) != 0;
     }
 
+    public boolean hasHorizontalCollision() {
+        return this.horizontalCollision != null;
+    }
+
     public Vec3 stuckSpeedMultiplier() {
         return this.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.clone();
     }

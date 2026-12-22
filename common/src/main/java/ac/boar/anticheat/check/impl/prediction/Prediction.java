@@ -6,6 +6,8 @@ import ac.boar.anticheat.check.api.Check;
 import ac.boar.api.anticheat.annotations.CheckInfo;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.data.EntityDimensions;
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -78,7 +80,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
                 + " type=" + player.bestPossibility.getType()
                 + " predictedPos=" + body.position() + " actualPos=" + player.claim.position()
                 + " predictedDelta=" + body.velocity() + " actualDelta=" + player.claim.delta()
-                + " serverCollision=(h=" + body.hasHorizontalCollision() + ",v=" + body.hasVerticalCollision() + ")"
+                + " serverCollision=(h=" + player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) + ",v=" + player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) + ")"
                 + " claimedCollision=(h=" + claimedHorizontal + ",v=" + claimedVertical + ")";
         player.getTeleportUtil().correct();
         this.flag(posDiff, failureInfo);

@@ -1,7 +1,5 @@
 package ac.boar.anticheat.player.data;
 
-import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
-import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Vec3;
 
@@ -60,25 +58,5 @@ public final class PlayerBody implements MovingBody {
     @Override
     public float yOffset() {
         return this.player.getPlayerYOffset();
-    }
-
-    @Override
-    public boolean hasHorizontalCollision() {
-        return this.player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE);
-    }
-
-    @Override
-    public void setHorizontalCollision(final boolean x, final boolean z) {
-        this.player.setHorizontalCollision(x, z);
-    }
-
-    @Override
-    public boolean hasVerticalCollision() {
-        return this.player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE);
-    }
-
-    @Override
-    public void setVerticalCollision(final boolean collided) {
-        this.player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, collided);
     }
 }

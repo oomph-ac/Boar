@@ -637,7 +637,7 @@ public class HorseTicker extends VehicleTicker {
         final Vec3 moved = result.clippedMovement();
         final float startY = this.vehicle.body.position().y;
 
-        final Vec3 stopped = VehicleTicker.stopOnCollision(this.vehicle.body, movement, moved, vx, vy, vz);
+        final Vec3 stopped = VehicleTicker.stopOnCollision(movement, moved, vx, vy, vz);
         vx = stopped.x;
         vy = stopped.y;
         vz = stopped.z;
@@ -679,7 +679,7 @@ public class HorseTicker extends VehicleTicker {
             vz = Math.abs(vz) <= GenericMath.FLT_EPSILON ? 0 : vz * friction;
         }
         this.vehicle.setBox(result.finalBox());
-        if (this.inWater && this.vehicle.body.hasHorizontalCollision()) {
+        if (this.inWater && (moved.x != movement.x || moved.z != movement.z)) {
             // ClimbOutOfLiquid (0x105b3cd8c): after drag and gravity, a horizontal collision in water sets vy = 0.3 (CLIMB_OUT_VELOCITY) if the box
             // moved by (vx, start y - end y + 0.6 + vy, vz) holds no liquid and hits no block. Same test as the player's edge hop. Lava is not modeled.
             final float lift = (startY - VehicleData.boxPosition(this.vehicle.box()).y) + CLIMB_OUT_LIFT + vy;

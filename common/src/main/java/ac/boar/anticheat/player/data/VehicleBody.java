@@ -1,15 +1,12 @@
 package ac.boar.anticheat.player.data;
 
-import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.StateVectorComponent;
-import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.util.math.Vec3;
 
 // The body of a vehicle, on the vehicle's own entity.
 public final class VehicleBody implements MovingBody {
     private final VehicleData vehicle;
     private final StateVectorComponent stateVector;
-    private final HorizontalCollisionFlagComponent horizontalCollisionFlag = new HorizontalCollisionFlagComponent();
     // The Y the client holds and sends, with the vehicle's Y offset.
     private float nativeOriginY;
 
@@ -38,8 +35,6 @@ public final class VehicleBody implements MovingBody {
         this.setPosition(position, false);
         this.stateVector.prevPosition = position.clone();
         this.stateVector.velocity = velocity;
-        this.setHorizontalCollision(false, false);
-        this.setVerticalCollision(false);
     }
 
     @Override
@@ -86,38 +81,15 @@ public final class VehicleBody implements MovingBody {
         return this.vehicle.bodyYOffset();
     }
 
-    @Override
-    public boolean hasHorizontalCollision() {
-        return this.vehicle.entity.hasComponent(HorizontalCollisionFlagComponent.TYPE);
-    }
-
-    @Override
-    public void setHorizontalCollision(final boolean x, final boolean z) {
-        HorizontalCollisionFlagComponent.set(this.vehicle.entity, this.horizontalCollisionFlag, x, z);
-    }
-
-    @Override
-    public boolean hasVerticalCollision() {
-        return this.vehicle.entity.hasComponent(VerticalCollisionFlagComponent.TYPE);
-    }
-
-    @Override
-    public void setVerticalCollision(final boolean collided) {
-        this.vehicle.entity.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, collided);
-    }
-
     public Snapshot snapshot() {
-        final HorizontalCollisionFlagComponent horizontalCollision = this.vehicle.entity.tryGetComponent(HorizontalCollisionFlagComponent.TYPE);
-        return new Snapshot(this.stateVector.copy(), this.nativeOriginY, horizontalCollision != null && horizontalCollision.x, horizontalCollision != null && horizontalCollision.z, this.hasVerticalCollision());
+        return new Snapshot(this.stateVector.copy(), this.nativeOriginY);
     }
 
     // The same snapshot can be put back more than once.
     public void restore(final Snapshot snapshot) {
         this.stateVector.copyFrom(snapshot.stateVector);
         this.nativeOriginY = snapshot.nativeOriginY;
-        this.setHorizontalCollision(snapshot.horizontalCollisionX, snapshot.horizontalCollisionZ);
-        this.setVerticalCollision(snapshot.verticalCollision);
     }
 
-    public record Snapshot(StateVectorComponent stateVector, float nativeOriginY, boolean horizontalCollisionX, boolean horizontalCollisionZ, boolean verticalCollision) {}
+    public record Snapshot(StateVectorComponent stateVector, float nativeOriginY) {}
 }

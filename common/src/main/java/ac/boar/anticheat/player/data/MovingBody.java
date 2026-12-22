@@ -26,12 +26,4 @@ public interface MovingBody {
 
     // The distance from this body's feet to the Y the client sends.
     float yOffset();
-
-    boolean hasHorizontalCollision();
-
-    void setHorizontalCollision(boolean x, boolean z);
-
-    boolean hasVerticalCollision();
-
-    void setVerticalCollision(boolean collided);
 }

@@ -1,5 +1,6 @@
 package ac.boar.anticheat.util;
 
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
@@ -114,7 +115,6 @@ public final class MovementTrace {
         private final MovementSnapshotComponent state;
         private final Vec3 position, prevPosition, velocity;
         private final float nativeOriginY;
-        private final boolean horizontalCollision, verticalCollision;
         private final ReplayableActorInput input;
         private final InputMode inputMode;
         private final GameType gameType;
@@ -141,8 +141,6 @@ public final class MovementTrace {
             this.prevPosition = body.prevPosition().clone();
             this.velocity = body.velocity().clone();
             this.nativeOriginY = body.nativeOriginY();
-            this.horizontalCollision = body.hasHorizontalCollision();
-            this.verticalCollision = body.hasVerticalCollision();
             this.input = player.input;
             this.inputMode = player.inputMode;
             this.gameType = player.actorGameType.gameType;
@@ -182,8 +180,8 @@ public final class MovementTrace {
                             + " nativeOriginY=" + this.nativeOriginY + " claimedNativeOriginY=" + this.claim.nativeOriginY()
                             + " vel=" + this.velocity + " lastTickFinalVel=" + fields.lastTickFinalVelocity()
                             + " certainVel=" + (certainVelocity == null ? "none" : certainVelocity.getType() + ":" + certainVelocity.getVelocity()),
-                    "state: onGround=" + this.state.hasFlag(OnGroundFlagComponent.TYPE) + " hColl=" + this.horizontalCollision
-                            + " vColl=" + this.verticalCollision + " touchingWater=" + this.state.hasFlag(WasInWaterFlagComponent.TYPE)
+                    "state: onGround=" + this.state.hasFlag(OnGroundFlagComponent.TYPE) + " hColl=" + this.state.hasHorizontalCollision()
+                            + " vColl=" + this.state.hasFlag(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + this.state.hasFlag(WasInWaterFlagComponent.TYPE)
                             + " fluidHeights=" + fields.fluidHeight()
                             + " stuckMul=" + this.state.stuckSpeedMultiplier() + " consecutivelyPenetrated=" + this.state.consecutivelyPenetrated(),
                     "input: vec=" + this.input.moveVector() + " data=" + this.input.inputData()

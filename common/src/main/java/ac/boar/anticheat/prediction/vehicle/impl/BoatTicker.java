@@ -361,7 +361,7 @@ public class BoatTicker extends VehicleTicker {
         final Collider.MoveResult result = Collider.collideActorBox(this.player, box, movement, cache.getDepenetration(), pushTowardsClosestSpace);
         final Vec3 moved = result.clippedMovement();
 
-        final Vec3 stopped = VehicleTicker.stopOnCollision(this.vehicle.body, movement, moved, vx, vy, vz);
+        final Vec3 stopped = VehicleTicker.stopOnCollision(movement, moved, vx, vy, vz);
         vx = stopped.x;
         vy = stopped.y;
         vz = stopped.z;

@@ -9,6 +9,8 @@ import ac.boar.anticheat.data.PlayerItemInUse;
 import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
+import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
@@ -191,17 +193,17 @@ public class LegacyAuthInputPackets {
         packet.getInputData().remove(PlayerAuthInputData.HORIZONTAL_COLLISION);
         packet.getInputData().remove(PlayerAuthInputData.VERTICAL_COLLISION);
 
-        final MovingBody body = player.judged();
-        if (body.hasHorizontalCollision()) {
+        // The client sends its own player's flags, also when it drives a vehicle (LocalPlayer::sendInput 0x1037bf57c).
+        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
             packet.getInputData().add(PlayerAuthInputData.HORIZONTAL_COLLISION);
         }
 
-        if (body.hasVerticalCollision()) {
+        if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE)) {
             packet.getInputData().add(PlayerAuthInputData.VERTICAL_COLLISION);
         }
 
         // Prevent player from spoofing this to trick Geyser into sending the wrong ground status.
-        packet.setDelta(body.velocity().toVector3f());
+        packet.setDelta(player.judged().velocity().toVector3f());
     }
 
     // The inputs that would move an immobile player up or down, which the client ignores while the player is immobile.
