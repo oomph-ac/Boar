@@ -107,8 +107,7 @@ public class CompensatedWorld {
 
     /**
      * Get an entity the server has spawned, even when the client has not acknowledged the spawn
-     * yet. Only outbound packet handlers must use this — they mirror what the server has sent so
-     * far. Checks and prediction must use {@link #getEntity(long)} so they only see entities that
+     * yet. Checks and prediction must use {@link #getEntity(long)} so they only see entities that
      * exist on the client.
      */
     public EntityCache getTrackedEntity(long id) {
