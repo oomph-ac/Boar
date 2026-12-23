@@ -9,14 +9,17 @@ import java.util.UUID;
 
 public record GeyserNetworkSession(GeyserSession session) implements NetworkSession {
 
+    // The name and the UUID are the Java account's, or the Bedrock account's until the Java login.
     @Override
     public String name() {
-        return this.session.name();
+        final String name = this.session.javaUsername();
+        return name == null ? this.session.bedrockUsername() : name;
     }
 
     @Override
     public UUID uuid() {
-        return this.session.playerUuid();
+        final UUID uuid = this.session.javaUuid();
+        return uuid == null ? this.session.getAuthData().uuid() : uuid;
     }
 
     @Override
@@ -65,6 +68,7 @@ public record GeyserNetworkSession(GeyserSession session) implements NetworkSess
 
     @Override
     public boolean hasPermission(String permission) {
-        return this.session.hasPermission(permission);
+        // Geyser's plugin platforms look it up on the Java player and throw while there is none, as at the login form. A spawned session has one.
+        return this.session.isSpawned() && this.session.hasPermission(permission);
     }
 }
