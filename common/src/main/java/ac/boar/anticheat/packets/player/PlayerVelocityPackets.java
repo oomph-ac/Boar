@@ -33,9 +33,13 @@ public class PlayerVelocityPackets {
     }
 
     public static void applyMovementEffect(final BoarPlayer player, final MovementEffectAck ack) {
+        // TickMovementEffectsSystem (1051fd98c) never ends an effect of -1 ticks, and ends one of 0 only after the tick's move.
+        final int ticks = ack.duration() == -1 ? Integer.MAX_VALUE : Math.max(1, ack.duration());
         if (ack.type() == MovementEffectType.GEYSER_BOOST) {
-            // TickMovementEffectsSystem (1051fd98c) never ends an effect of -1 ticks, and ends one of 0 only after the tick's move.
-            player.movementEffects.geyserBoostTicks = ack.duration() == -1 ? Integer.MAX_VALUE : Math.max(1, ack.duration());
+            player.movementEffects.geyserBoostTicks = ticks;
+        } else if (ack.type() == MovementEffectType.DOLPHIN_BOOST) {
+            player.movementEffects.dolphinBoostTicks = ticks;
+            player.movementEffects.dolphinBoost = true;
         } else if (ack.type() == MovementEffectType.GLIDE_BOOST) {
             final boolean single = player.movementEffects.glideBoostTicks == 0 && ack.duration() == 0 || ack.duration() == Integer.MAX_VALUE;
             player.movementEffects.glideBoostTicks = single ? 1 : Math.max(1, ack.duration() / 2);
