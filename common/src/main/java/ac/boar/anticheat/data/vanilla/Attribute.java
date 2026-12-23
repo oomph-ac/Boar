@@ -1,11 +1,16 @@
 package ac.boar.anticheat.data.vanilla;
 
-import java.util.Locale;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
+// The attributes of a player that Boar reads, each with the value the client starts a player with
+@Getter
+@RequiredArgsConstructor
 public enum Attribute {
-    MOVEMENT;
+    MOVEMENT("minecraft:movement", 0.1F),
+    FRICTION_MODIFIER("minecraft:friction_modifier", 1),
+    AIR_DRAG_MODIFIER("minecraft:air_drag_modifier", 1);
 
-    public String getIdentifier() {
-        return "minecraft:" + this.name().toLowerCase(Locale.ROOT);
-    }
+    private final String identifier;
+    private final float defaultValue;
 }
