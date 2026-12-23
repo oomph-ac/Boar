@@ -39,6 +39,7 @@ public class TeleportHandler {
         final TeleportData data = teleports.takeAcceptedTeleport();
         if (data != null) {
             player.staticSeat = null;
+            player.fallDistance.fallDistance = 0;
             teleports.markCorrected();
             player.getMovementTrace().log("teleport: accepted source=" + data.getSource()
                     + " target=" + data.getPosition() + " onGround=" + data.isOnGround());
@@ -118,6 +119,7 @@ public class TeleportHandler {
         final boolean onGround = to.y - from.y <= PlayerData.STEP_HEIGHT + feetError(player, to.y) && !player.input.has(PlayerAuthInputData.START_JUMPING)
                 && (groundUnder(player, to.x, to.y, to.z) || withinBound && freeOverGround(player, from.x, to.y, from.z) && groundUnder(player, from.x, to.y, from.z));
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, onGround);
+        player.fallDistance.move(to.y - from.y, onGround);
 
         // Clear velocity out manually since we haven't handled em.
         player.certainVelocity = null;
