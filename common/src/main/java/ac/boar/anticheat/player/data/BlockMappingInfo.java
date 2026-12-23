@@ -102,11 +102,7 @@ public record BlockMappingInfo(
         return this.waterDefinition.getRuntimeId();
     }
 
-    /**
-     * Can Boar trust what this runtime ID means for collision? False when the palette does not define it (rawIdDefined), or when the
-     * collision mapping turns a non-air ID into air: the mapping could not resolve it (Geyser maps an unknown Bedrock ID to Java air).
-     * An unknown ID is never treated as air. Used by KnownBlockReads, the vehicle exit starts, the static seat exits and HorseJumpBlocks.
-     */
+    /** Whether Boar can trust this runtime ID for collision: not when the palette does not define it, or when the collision mapping turns a non-air ID into air because it could not resolve it. */
     public boolean isKnownRawId(final int runtimeId) {
         if (!this.rawIdDefined.test(runtimeId)) {
             return false;

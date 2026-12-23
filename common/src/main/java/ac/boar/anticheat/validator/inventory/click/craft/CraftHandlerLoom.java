@@ -26,7 +26,6 @@ public final class CraftHandlerLoom extends CraftHandlerBase {
         final int numCrafts = Math.max(1, loom.getTimesCrafted());
         final ItemData banner = this.uiItem(ContainerSlotType.LOOM_INPUT);
         final ItemData dye = this.uiItem(ContainerSlotType.LOOM_DYE);
-        // By the Bedrock name, as Boar's item references are Java items on Geyser, where a banner of each color is an item of its own.
         if (!isNamed(banner, "minecraft:banner") || ItemTransactionValidator.isEmpty(dye) || banner.getCount() < numCrafts || dye.getCount() < numCrafts) {
             return Craft.failed("CRAFT_LOOM: " + numCrafts + " crafts from " + ItemTransactionValidator.describe(banner) + " and " + ItemTransactionValidator.describe(dye));
         }

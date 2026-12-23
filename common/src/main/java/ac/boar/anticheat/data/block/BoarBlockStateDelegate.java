@@ -10,8 +10,7 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 import java.util.List;
 
-// Platform-specific portion of a block state. Holds the underlying platform representation (e.g. Geyser's BlockState) and answers identity/property/collision questions.
-// Vanilla physics lives in AbstractBoarBlockState and is computed from these answers.
+// The platform's part of a block state, which answers identity, property and collision questions.
 public interface BoarBlockStateDelegate {
 
     int intermediaryId();
@@ -76,14 +75,8 @@ public interface BoarBlockStateDelegate {
         return false;
     }
 
-    // Bedrock shapes that cannot round-trip through a Java block state (thin bars, walls): built
-    // straight from the neighbours into local boxes. Returns null when the block has no override and
-    // the applyConnectionShape path should be used instead.
+    // The local boxes of a block built from the blocks around it (fences, panes, walls), or null to use the state's own boxes.
     default List<Box> connectionCollisionOverride(BoarPlayer player, Vector3i pos) {
         return null;
     }
-
-    // Returns a reshaped state with connection properties applied (fences, iron bars, chests, stairs).
-    // Returns self when no reshape is needed.
-    BoarBlockState applyConnectionShape(BoarPlayer player, BoarBlockState self, Vector3i pos);
 }

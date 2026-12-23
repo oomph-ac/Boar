@@ -1,11 +1,10 @@
 package ac.oomph.boarium.boar;
 
+import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.util.Reference;
 import ac.boar.anticheat.util.ReferencePopulator;
 import ac.boar.mappings.entity.EntityDefinition;
 import ac.boar.mappings.entity.EntityType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.Set;
@@ -17,7 +16,6 @@ import java.util.TreeSet;
  * The table holds the player, the boats, minecarts and mounts, and the shulker, with the sizes and offsets of Geyser 2.11.3-b1248's VanillaEntities; any other identifier gets a player's size.
  */
 final class BedrockEntities {
-    private static final Logger LOG = LoggerFactory.getLogger(BedrockEntities.class);
 
     private static final Map<String, Definition> TABLE = Map.ofEntries(
             entry("minecraft:player", 0.6F, 1.8F, 1.62001F),
@@ -77,7 +75,7 @@ final class BedrockEntities {
         types.ensurePopulated(false);
         definitions.ensurePopulated(false);
         if (!unmatched.isEmpty()) {
-            LOG.info("Boar's entity references with no Bedrock entity, left empty: {}", unmatched);
+            Boar.getInstance().getPlatform().logger().info("Boar's entity references with no Bedrock entity, left empty: " + unmatched);
         }
     }
 

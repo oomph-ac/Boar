@@ -45,8 +45,6 @@ public final class HorseJumpBlocks {
         if (raw.isEmpty()) {
             return HorseJumpMaterial.UNKNOWN;
         }
-        // Never null. The only adapter (GeyserHorseJumpMaterials.create) maps every ID to a material.
-        // Also, BlockMappingInfo's horse jump constructor marks an ID with a null material as not defined, so isKnownRawId in getKnownMappedRawBlockAt already failed.
         return player.gameContent.blocks().horseJumpMaterial().apply(raw.getAsInt());
     }
 }
