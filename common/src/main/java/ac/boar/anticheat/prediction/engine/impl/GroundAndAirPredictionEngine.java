@@ -2,8 +2,6 @@ package ac.boar.anticheat.prediction.engine.impl;
 
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
-import ac.boar.anticheat.data.effect.Effect;
-import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
@@ -35,20 +33,18 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
 
     @Override
     public void finalizeMovement(final BounceGravityCorrection correction) {
-        if (!player.scaffoldDescend || player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
-            final StatusEffect effect = player.getEffect(Effect.LEVITATION);
-            if (effect != null) {
-                player.stateVector.velocity.y += (0.05f * (effect.getAmplifier() + 1) - player.stateVector.velocity.y) * 0.2f;
-            } else {
-                player.stateVector.velocity.y = BounceGravityCorrection.applyGravity(player.stateVector.velocity.y, -player.getEffectiveGravity(), correction);
-            }
+        // MobMovementClimb::tickAutoClimbingMob (105b3bc3c). A climb has no gravity and no drag.
+        final boolean climbing = player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.climbs(player.stateVector.position);
+        if (climbing) {
+            player.stateVector.velocity.y = 0.2F;
         }
 
-        player.stateVector.velocity.y *= player.getVerticalDrag();
-
-        // MobMovementClimb::tickAutoClimbingMob (105b3bc3c)
-        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.climbs(player.stateVector.position)) {
-            player.stateVector.velocity.y = 0.2F;
+        final boolean levitating = this.levitate();
+        if (!climbing) {
+            if (!levitating && (!player.scaffoldDescend || player.entityContext.hasComponent(OnGroundFlagComponent.TYPE))) {
+                player.stateVector.velocity.y = BounceGravityCorrection.applyGravity(player.stateVector.velocity.y, -player.getEffectiveGravity(), correction);
+            }
+            player.stateVector.velocity.y *= player.getVerticalDrag();
         }
 
         // MobMovementFriction::tickNormalFriction<Ground/Air> (105b713bc, 105b738f4), which zeroes a horizontal velocity of at most FLT_EPSILON instead of the multiply.

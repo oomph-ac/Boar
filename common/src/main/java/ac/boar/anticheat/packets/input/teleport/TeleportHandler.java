@@ -178,11 +178,6 @@ public class TeleportHandler {
             final boolean jumped = player.input.has(PlayerAuthInputData.START_JUMPING) && player.actorDataFlag.has(EntityFlag.SPRINTING) && (player.claim.nativeOriginY() > player.prevClaim.nativeOriginY() || ceilingOver(player, start.x, start.y, start.z));
             final float ratio = 0.54600006F / (blockFriction * 0.91F);
             final float push = groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
-            final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
-            if (levitation != null) {
-                // After the move the levitation moves the velocity a fifth of the way to 0.05 for each level, then the drag.
-                lift = Math.max(lift, (velocity.y + (0.05F * (levitation.getAmplifier() + 1) - velocity.y) * 0.2F) * drag);
-            }
             if (water) {
                 // A swim up adds 0.04, or the swim control at most 0.085 of the way to 1 with no gravity, and the water keeps 0.8 of the velocity, or 0.9 of the horizontal in a sprint.
                 maxY = Math.max(maxY, (velocity.y + Math.max(0.04F, 0.085F * Math.max(0, 1 - velocity.y))) * 0.8F);
@@ -226,6 +221,11 @@ public class TeleportHandler {
         final boolean ascends = jumping || player.input.has(PlayerAuthInputData.ASCEND_BLOCK);
         if (ascends && (player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING) || player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK) || anyIn(player, startBox, pos -> isScaffolding(player, pos)) || anyIn(player, endBox, pos -> isScaffolding(player, pos)))) {
             lift = Math.max(lift, 0.15F);
+        }
+        final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
+        if (levitation != null) {
+            // After the move the levitation keeps 0.8 of the velocity, also of a jump or a climb, and adds 0.01 for each level.
+            lift = Math.max(lift, Math.max(velocity.y, Math.max(maxY, lift)) * 0.8F + (levitation.getAmplifier() + 1) * 0.01F);
         }
         if ((water || lava) && collided) {
             // MobMovementClimbOutOfLiquid::climbOutOfLiquid (105b3cd8c) sets the velocity to 0.3 for a hop out of a liquid at a wall.
