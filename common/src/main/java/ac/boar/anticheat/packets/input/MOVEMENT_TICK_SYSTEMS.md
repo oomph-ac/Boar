@@ -13,32 +13,33 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `Collision
 | # | Boar step | Code | Client system | Registered in | CMC |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `Boar: ItemInUse.preTick` | `PlayerItemInUse.preTick` | Boar | | |
-| 2 | `MovementInputSystems` | `LegacyAuthInputPackets.processAuthInput` | `CurrentSwimAmountSystem`; `ClientInputUpdateSystem` and `SneakingSystem` for the sneak slowdown; the trigger systems (`IntentSprintTriggerSystem`, `ActionSprintTriggerSystem`, `SwimTriggerSystem`, `FlyTriggerActionSystem`, `StartGlidingActionServerSystem`, `StopGlidingActionServerSystem`, `SneakTriggerActionSystem`); `UpdateHorizontalPoseSystem`; `VanillaOffsetSystem` | `registerActorMovementTickSystems` 101612d14 (`CurrentSwimAmountSystem`); `registerMovementInputSystems` 1015f4928 (the others) | yes |
-| 3 | `Boar: ack debug` | debug log | Boar | | |
-| 4 | `InitialTickFilterSystem::ValidChunkFilter` | `insideUnloadedChunk` | `InitialTickFilterSystem::ValidChunkFilter` (the name string at 10d6a2912; the entity tick `validChunkFilterTickEntity` 104a540bc) | `registerActorMovementTickSystems` 101612d14 | yes |
-| 5 | `Boar: MovementTrace.begin` | `MovementTrace.begin` | Boar | | |
-| 6 | `Boar: Reach.validatePending` | `Reach.validatePending` | Boar | | |
-| 7 | `Boar: BoarPlayer.tick, with TickMobEffectsSystem` | `BoarPlayer.tick` | `TickMobEffectsSystem` for the effects; Boar for the remote actors | `TickMobEffectsSystem::registerSystems` 1051dc17c | yes |
-| 8 | `VehicleManagementSystems` | the ride and dismount code of `AuthInputPackets` | `TryExitVehicleSystem` and `ExitVehicleCleanupSystem`; `ExitVehicleSystem` and the other StopRiding systems | `registerActorNormalTickSystems` 101603b70 (the first two); `registerVehicleManagementSystems` 10160c62c (the others) | yes for the first two; no for `ExitVehicleSystem` and most StopRiding systems |
-| 9 | `Boar: follower histories` | `BoarPlayer.tickFollowerHistories` | Boar; `BoatMoveFrictionSystem` for the ticks under water of the boats this player does not steer | `BoatMove::registerMoveIntentSystems` 105b37620 | yes (`BoatMoveFrictionSystem`) |
-| 10 | `Boar: path of the input` | vehicle, bed, teleport, seat, dead, loading screen, unloaded chunk, exempt, immobile (NO_AI), or prediction | Boar. The dead, loading screen and immobile paths copy `MobTravelImmobileFilterSystem` and `ImmobileSystem`. | `registerActorAiStepSystems` 1015fc6a4 (`MobTravelImmobileFilterSystem`, `ImmobileSystem`) | yes (`ImmobileSystem`) |
-| 11 R | `Boar: start velocity` | `PredictionRunner.findBestTickStartVelocity` | Boar | | |
-| 12 R | `ActorNormalTickSystems` | `PredictionRunner.tick`, which runs `PlayerTicker.tick` (next table) | The water sensing, AI step, travel and move systems | `registerActorNormalTickSystems` 101603b70 | see the next table |
-| 13 R | `MoveTowardsClosestSpaceSystem` | `MoveTowardsClosestSpaceSystem.tick` | `MoveTowardsClosestSpaceSystem` | `registerActorMovementTickSystems` 101612d14 | yes |
-| 14 R | `BlockClimberSystem` | `BlockClimberSystem.tick`, the flags for scaffolding and powder snow at and under the feet | `BlockClimberSystem` | `registerActorMovementTickSystems` 101612d14 | yes |
-| 15 R | `Boar: prediction result` | `PredictionRunner.storeResult` | Boar | | |
-| 16 | `Boar: SpinHitRetry` | `SpinHitRetry.attempt` | Boar | | |
-| 17 | `Boar: CollisionRetry` | `CollisionRetry.attempt` | Boar | | |
-| 18 | `Boar: BoatTopRetry` | `BoatTopRetry.attempt` | Boar | | |
-| 19 | `Boar: EarlyVelocityRetry` | `EarlyVelocityRetry.attempt` | Boar | | |
-| 20 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
-| 21 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
-| 22 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
-| 23 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
+| 2 | `Player::normalTick, the sleep` | `PlayerSleep.tick` | The sleep part of `Player::normalTick` 1094454cc, which runs before the movement systems of the tick | | |
+| 3 | `MovementInputSystems` | `LegacyAuthInputPackets.processAuthInput` | `CurrentSwimAmountSystem`; `ClientInputUpdateSystem` and `SneakingSystem` for the sneak slowdown; the trigger systems (`IntentSprintTriggerSystem`, `ActionSprintTriggerSystem`, `SwimTriggerSystem`, `FlyTriggerActionSystem`, `StartGlidingActionServerSystem`, `StopGlidingActionServerSystem`, `SneakTriggerActionSystem`); `UpdateHorizontalPoseSystem`; `VanillaOffsetSystem` | `registerActorMovementTickSystems` 101612d14 (`CurrentSwimAmountSystem`); `registerMovementInputSystems` 1015f4928 (the others) | yes |
+| 4 | `Boar: ack debug` | debug log | Boar | | |
+| 5 | `InitialTickFilterSystem::ValidChunkFilter` | `insideUnloadedChunk` | `InitialTickFilterSystem::ValidChunkFilter` (the name string at 10d6a2912; the entity tick `validChunkFilterTickEntity` 104a540bc) | `registerActorMovementTickSystems` 101612d14 | yes |
+| 6 | `Boar: MovementTrace.begin` | `MovementTrace.begin` | Boar | | |
+| 7 | `Boar: Reach.validatePending` | `Reach.validatePending` | Boar | | |
+| 8 | `Boar: BoarPlayer.tick, with TickMobEffectsSystem` | `BoarPlayer.tick` | `TickMobEffectsSystem` for the effects; Boar for the remote actors | `TickMobEffectsSystem::registerSystems` 1051dc17c | yes |
+| 9 | `VehicleManagementSystems` | the ride and dismount code of `AuthInputPackets` | `TryExitVehicleSystem` and `ExitVehicleCleanupSystem`; `ExitVehicleSystem` and the other StopRiding systems | `registerActorNormalTickSystems` 101603b70 (the first two); `registerVehicleManagementSystems` 10160c62c (the others) | yes for the first two; no for `ExitVehicleSystem` and most StopRiding systems |
+| 10 | `Boar: follower histories` | `BoarPlayer.tickFollowerHistories` | Boar; `BoatMoveFrictionSystem` for the ticks under water of the boats this player does not steer | `BoatMove::registerMoveIntentSystems` 105b37620 | yes (`BoatMoveFrictionSystem`) |
+| 11 | `Boar: path of the input` | vehicle, teleport, seat, dead, loading screen, unloaded chunk, exempt, immobile (NO_AI or a sleep), or prediction | Boar. The dead, loading screen and immobile paths copy `MobTravelImmobileFilterSystem` and `ImmobileSystem`. | `registerActorAiStepSystems` 1015fc6a4 (`MobTravelImmobileFilterSystem`, `ImmobileSystem`) | yes (`ImmobileSystem`) |
+| 12 R | `Boar: start velocity` | `PredictionRunner.findBestTickStartVelocity` | Boar | | |
+| 13 R | `ActorNormalTickSystems` | `PredictionRunner.tick`, which runs `PlayerTicker.tick` (next table) | The water sensing, AI step, travel and move systems | `registerActorNormalTickSystems` 101603b70 | see the next table |
+| 14 R | `MoveTowardsClosestSpaceSystem` | `MoveTowardsClosestSpaceSystem.tick` | `MoveTowardsClosestSpaceSystem` | `registerActorMovementTickSystems` 101612d14 | yes |
+| 15 R | `BlockClimberSystem` | `BlockClimberSystem.tick`, the flags for scaffolding and powder snow at and under the feet | `BlockClimberSystem` | `registerActorMovementTickSystems` 101612d14 | yes |
+| 16 R | `Boar: prediction result` | `PredictionRunner.storeResult` | Boar | | |
+| 17 | `Boar: SpinHitRetry` | `SpinHitRetry.attempt` | Boar | | |
+| 18 | `Boar: CollisionRetry` | `CollisionRetry.attempt` | Boar | | |
+| 19 | `Boar: BoatTopRetry` | `BoatTopRetry.attempt` | Boar | | |
+| 20 | `Boar: EarlyVelocityRetry` | `EarlyVelocityRetry.attempt` | Boar | | |
+| 21 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
+| 22 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
+| 23 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
+| 24 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
 
-Steps 11 to 19 and step 21 run only on the prediction path, but step 14 runs on every path with the player's column loaded, and step 12 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 8, the bed in step 10) skips the steps after it.
+Steps 12 to 20 and step 22 run only on the prediction path, but step 15 runs on every path with the player's column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it.
 
-## Inside step 12: PlayerTicker.tick
+## Inside step 13: PlayerTicker.tick
 
 These are calls inside the tickers and the engines, in the order they run. They are not entries of the list yet.
 
@@ -68,7 +69,7 @@ The other steps of `aiStep` (the clamp of a very small velocity and the stop of 
 
 Boar keeps its own order in these places:
 
-- **The input systems run before the water sensing.** The client runs `LiquidBlocksFetch`, `InWaterSensingSystem` and `UnderWaterSensingSystem` in the normal tick before the AI step, and the AI step runs `registerMovementInputSystems`. Boar runs step 2 before step 12, which senses the water.
-- **The effects tick before the move.** The client registers `TickMobEffectsSystem` after `registerActorNormalTickSystems`. Boar counts the effect times down in step 7, before the move.
-- **The chunk filter runs after the input.** The client registers `InitialTickFilterSystem::ValidChunkFilter` first. Boar runs it as step 4, after step 2.
+- **The input systems run before the water sensing.** The client runs `LiquidBlocksFetch`, `InWaterSensingSystem` and `UnderWaterSensingSystem` in the normal tick before the AI step, and the AI step runs `registerMovementInputSystems`. Boar runs step 3 before step 13, which senses the water.
+- **The effects tick before the move.** The client registers `TickMobEffectsSystem` after `registerActorNormalTickSystems`. Boar counts the effect times down in step 8, before the move.
+- **The chunk filter runs after the input.** The client registers `InitialTickFilterSystem::ValidChunkFilter` first. Boar runs it as step 5, after step 3.
 - **The entity inside systems run inside the AI step.** The client registers `registerEntityInsideSystems` after the normal tick. Boar runs `applyEffectsFromBlocks` after the travel in the same `aiStep`.
