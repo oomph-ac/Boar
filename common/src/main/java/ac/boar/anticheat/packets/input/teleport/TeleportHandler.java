@@ -105,6 +105,7 @@ public class TeleportHandler {
 
     // An exempt input writes the claimed position into the player's state, and the claimed velocity, which Boar never checked, only within what the client can reach this tick.
     protected void processExempted(BoarPlayer player) {
+        LivingTicker.descend(player);
         final Vec3 velocity = boundExemptVelocity(player, null);
         player.setPos(player.claim.position().clone());
         player.nativeOriginY = player.claim.nativeOriginY();
@@ -222,7 +223,7 @@ public class TeleportHandler {
         if ((collided || jumping) && climber) {
             lift = Math.max(lift, 0.2F);
         }
-        // MobJumpSystem::doMobJumpSystem (104af4e4c) sets the velocity to 0.15 in scaffolding, with the jump or the ascend held.
+        // MobJumpSystem::doMobJumpSystem (104af4e4c) sets the velocity to 0.15 in scaffolding, or in powder snow it can walk on, with the jump or the ascend held.
         final boolean ascends = jumping || player.input.has(PlayerAuthInputData.ASCEND_BLOCK);
         if (ascends && (player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING) || player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK) || anyIn(player, startBox, pos -> isScaffolding(player, pos)) || anyIn(player, endBox, pos -> isScaffolding(player, pos)))) {
             lift = Math.max(lift, 0.15F);
