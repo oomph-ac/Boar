@@ -50,7 +50,7 @@ public class ItemCache {
 
     public static ItemCache build(final CompensatedInventory inventory, final ItemData data) {
         final ItemCache cache = new ItemCache(data);
-        final BoarItemStack itemStack = BoarItemStack.of(inventory.getPlayer().getSession(), data);
+        final BoarItemStack itemStack = inventory.getPlayer().gameContent.items().stack(data);
         if (ItemMappings.get().getBundleItems().contains(itemStack.item())) {
             int id = -1;
 

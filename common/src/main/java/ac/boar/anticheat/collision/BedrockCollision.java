@@ -1,7 +1,6 @@
 package ac.boar.anticheat.collision;
 
 import ac.boar.anticheat.data.block.BoarBlockState;
-import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -130,7 +129,7 @@ public class BedrockCollision {
         }
 
         if (state.is(Blocks.POWDER_SNOW)) {
-            boolean leatherBoostOn = BoarItemStack.of(player.getSession(), player.compensatedInventory.armorContainer.getBacking(3).getData()).is(Items.LEATHER_BOOTS);
+            boolean leatherBoostOn = player.gameContent.items().stack(player.compensatedInventory.armorContainer.getBacking(3).getData()).is(Items.LEATHER_BOOTS);
             final float y = player.mover().position().y;
             // PowderSnowBlock::getCollisionShape (109d2e484) holds the player from FLT_EPSILON under the block's top.
             if (leatherBoostOn && y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, y)) && !(player.input.has(PlayerAuthInputData.SNEAKING)|| player.input.has(PlayerAuthInputData.DESCEND_BLOCK))) {
