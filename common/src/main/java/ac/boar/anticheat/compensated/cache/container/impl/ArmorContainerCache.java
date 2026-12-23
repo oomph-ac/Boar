@@ -4,10 +4,9 @@ import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.data.inventory.ItemCache;
+import ac.boar.anticheat.player.BoarPlayer;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerId;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerType;
-
-import java.util.Map;
 
 public class ArmorContainerCache extends ContainerCache {
     // The head, chest, legs and feet, and the body slot that only animals use.
@@ -26,18 +25,13 @@ public class ArmorContainerCache extends ContainerCache {
     @Override
     protected void changed(int slot, ItemCache old, ItemCache cache) {
         if (slot == 2) { // Accounting for swift sneak.
-            Map<Enchantment, Integer> oldEnchantments = CompensatedInventory.getEnchantments(old.getData());
-            Map<Enchantment, Integer> newEnchantments = CompensatedInventory.getEnchantments(cache.getData());
-
-            if (!newEnchantments.containsKey(Enchantment.SWIFT_SNEAK)) {
-                inventory.getPlayer().sneakingAttributeModifier = 0;
-            } else {
-                // If the old item have swift sneak, new item also have swift sneak, then the attribute won't change (even if it's 1->20 lmao)
-                // So only changes this if the player goes from non-swift sneak item to a swift sneak enchanted item.
-                if (!oldEnchantments.containsKey(Enchantment.SWIFT_SNEAK)) {
-                    Integer level = newEnchantments.get(Enchantment.SWIFT_SNEAK);
-                    inventory.getPlayer().sneakingAttributeModifier = 0.15f + 0.15f * (float)(level - 1);
-                }
+            final BoarPlayer player = this.inventory.getPlayer();
+            final int level = CompensatedInventory.getEnchantments(cache.getData()).getOrDefault(Enchantment.SWIFT_SNEAK, 0);
+            if (level < 1) {
+                player.swiftSneakLevel = 0;
+            } else if (player.swiftSneakLevel == 0) {
+                // LegacyActorArmorChangedListener::containerContentChanged (105bba74c) keeps the level of the first pair until the player wears one without the enchantment.
+                player.swiftSneakLevel = level;
             }
         }
     }
