@@ -6,7 +6,6 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.GenericMath;
-import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 // The travel of a flying player, the client's PlayerFlyingTravel.
 public class FlyingPredictionEngine extends PredictionEngine {
@@ -31,8 +30,7 @@ public class FlyingPredictionEngine extends PredictionEngine {
             this.friction = below.isAir() ? 0.6F : below.getFriction();
         }
 
-        // MobMovementSpeed::tickPlayerFlyingSpeed (105b87178)
-        final float speed = player.abilities.getFlySpeed() * (player.actorDataFlag.has(EntityFlag.SPRINTING) ? 2 : 1);
+        final float speed = player.getFlyingSpeed();
         player.getMovementTrace().log("flying: speed=" + speed + " friction=" + this.friction + " override=" + this.frictionOverride);
         return this.moveRelative(vec3, speed);
     }
