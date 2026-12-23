@@ -174,7 +174,8 @@ public class LivingTicker extends EntityTicker {
                 player.stateVector.velocity.y = -0.15F;
             }
 
-            if (onAscendable && Math.abs(player.claim.delta().y) - 0.15F < 0.01F) {
+            // With Levitation the claimed velocity is the one after the levitation, so it does not show the sink.
+            if (onAscendable && (player.hasEffect(Effect.LEVITATION) || Math.abs(player.claim.delta().y) - 0.15F < 0.01F)) {
                 player.getMovementTrace().log("descend: scaffolding, y velocity set to -0.15");
                 player.stateVector.velocity.y = -0.15F;
                 player.scaffoldDescend = true;

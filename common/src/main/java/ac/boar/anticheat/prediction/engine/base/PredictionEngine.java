@@ -1,5 +1,7 @@
 package ac.boar.anticheat.prediction.engine.base;
 
+import ac.boar.anticheat.data.effect.Effect;
+import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.util.MathUtil;
@@ -25,6 +27,16 @@ public abstract class PredictionEngine {
 
     protected final Vec3 moveRelative(Vec3 delta, float f) {
         return delta.add(MathUtil.getInputVector(this.input, f, player.actorRotation.yaw));
+    }
+
+    // Levitation, which takes the place of the gravity. Returns whether the player has the effect. MobMovementLevitate::tickApplyLevitate (105b867b8)
+    protected final boolean levitate() {
+        final StatusEffect effect = player.getEffect(Effect.LEVITATION);
+        if (effect == null) {
+            return false;
+        }
+        player.stateVector.velocity.y = player.stateVector.velocity.y * 0.8F + (effect.getAmplifier() + 1) * 0.01F;
+        return true;
     }
 
     protected final Vec3 applyClimbingSpeed(final Vec3 motion) {
