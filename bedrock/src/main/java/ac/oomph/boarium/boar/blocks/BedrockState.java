@@ -60,6 +60,9 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
             "minecraft:soul_fire", "minecraft:structure_void", "minecraft:tall_dry_grass", "minecraft:tall_grass", "minecraft:vine", "minecraft:warped_roots", "minecraft:water");
     private static final List<Box>[] BOXES = boxes();
     private static final BitSet FACE_STURDY = new BitSet();
+    // Blocks with Bedrock's isSolid whose material is not solid to BlockSource::isSolidBlockingBlock (109737054)
+    private static final Set<String> NOT_SOLID_MATERIAL = Set.of("minecraft:beacon", "minecraft:glowstone", "minecraft:sea_lantern", "minecraft:tnt", "minecraft:underwater_tnt");
+    private static final BitSet SOLID_BLOCKING = new BitSet();
     private static final BitSet REPLACEABLE = new BitSet();
     // Which of Boar's state classes each palette entry gets
     private static final byte VANILLA = 0;
@@ -73,8 +76,9 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
     static {
         for (int i = 0; i < TABLE.paletteSize(); i++) {
             String name = TABLE.name(i);
-            // Sturdy means one full-cube box. Bedrock's isSolid is not used, since it is false for glass, leaves and ice.
+            // Sturdy means one full-cube box, not Bedrock's isSolid, which is false for glass, leaves and ice.
             FACE_STURDY.set(i, Arrays.equals(TABLE.collision(i), FULL_CUBE));
+            SOLID_BLOCKING.set(i, TABLE.isSolid(i) && !NOT_SOLID_MATERIAL.contains(name));
             // A snow layer of height 0 is Java's single layer.
             boolean replaceable = name.equals("minecraft:snow_layer") ? TABLE.states(i).getInt("height") == 0 : REPLACEABLE_NAMES.contains(name) || name.startsWith("minecraft:light_block_");
             REPLACEABLE.set(i, replaceable);
@@ -189,6 +193,11 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
             return FACE_STURDY.get(this.intermediaryId);
         }
         return this.intermediaryId >= BedrockPalette.UNKNOWN_ID || BedrockPalette.customFaceSturdy(this.intermediaryId);
+    }
+
+    @Override
+    public boolean isSolidBlocking() {
+        return this.isVanilla() ? SOLID_BLOCKING.get(this.intermediaryId) : this.getCollisionBoxes().equals(FULL_CUBE_BOXES);
     }
 
     @Override
