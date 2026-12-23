@@ -721,6 +721,11 @@ public final class BoarPlayer extends PlayerData {
         return BlockMappings.get().getClimbableBlocks().contains(state.block()) || state.is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(this);
     }
 
+    // In scaffolding, or in powder snow the player can walk on, and not on the way down through it
+    public boolean ascends() {
+        return (this.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING) || this.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK)) && !this.actorDataFlag.has(EntityFlag.DESCEND_THROUGH_BLOCK);
+    }
+
     public float getJumpPower() {
         // MobJumpFromGroundSystemImpl::mobJumpFromGround (104af3bd0)
         return (PlayerData.JUMP_HEIGHT + this.getJumpBoostPower()) * this.getBlockJumpFactor();
@@ -736,7 +741,7 @@ public final class BoarPlayer extends PlayerData {
         // But they don't even send JUMPING input data if the player is auto jumping, nice job there mojang.
         // Matter of fact, this does not only apply to water, but lava as well! really misleading docs lol.
         boolean autoJumping = this.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
-        boolean jumping = this.input.has(PlayerAuthInputData.JUMPING);
+        boolean jumping = this.input.has(PlayerAuthInputData.JUMPING) || this.input.has(PlayerAuthInputData.ASCEND_BLOCK);
         boolean startJumping = this.input.has(PlayerAuthInputData.START_JUMPING);
 
         // MobJumpSystem::doMobJumpSystem (104af4e4c)
@@ -745,6 +750,10 @@ public final class BoarPlayer extends PlayerData {
             return this.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) ? new Vec3(vec3.x, 0, vec3.z) : vec3;
         }
         if (jumping || autoJumping) {
+            if (this.ascends()) {
+                this.getMovementTrace().log("jump: ascend");
+                return new Vec3(vec3.x, 0.15F, vec3.z);
+            }
             if (this.climbs(this.stateVector.position)) {
                 this.getMovementTrace().log("jump: climb");
                 return new Vec3(vec3.x, 0.2F, vec3.z);

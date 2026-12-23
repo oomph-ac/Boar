@@ -15,6 +15,7 @@ import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
 import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.BlockClimberSystem;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
 import ac.boar.anticheat.prediction.EarlyVelocityRetry;
@@ -152,6 +153,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("Boar: start velocity", this::startVelocity, TickSystems.Category.RERUN_BY_RETRY)
             .register("ActorNormalTickSystems", this::actorNormalTick, TickSystems.Category.RERUN_BY_RETRY)
             .register("MoveTowardsClosestSpaceSystem", this::moveTowardsClosestSpace, TickSystems.Category.RERUN_BY_RETRY)
+            .register("BlockClimberSystem", this::blockClimber, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: SpinHitRetry", this::spinHitRetry)
             .register("Boar: CollisionRetry", this::collisionRetry)
@@ -293,6 +295,7 @@ public class AuthInputPackets extends TeleportHandler {
                         // Run that skipped tick now. This input then moves normally below.
                         // In-game testing showed that without this, we also skipped travel on this input and fell one tick behind the client.
                         this.processTeleport(player);
+                        this.blockClimber(tick);
                         player.getMovementTrace().log("path: the client handled the dismount teleport on the held input; ran that tick, now moving normally");
                     }
                 }
@@ -402,6 +405,14 @@ public class AuthInputPackets extends TeleportHandler {
 
     private boolean moveTowardsClosestSpace(final InputTick tick) {
         MoveTowardsClosestSpaceSystem.tick(tick.player);
+        return true;
+    }
+
+    private boolean blockClimber(final InputTick tick) {
+        // The client has no movement tick in a column it lacks.
+        if (!tick.player.insideUnloadedChunk) {
+            BlockClimberSystem.tick(tick.player);
+        }
         return true;
     }
 
