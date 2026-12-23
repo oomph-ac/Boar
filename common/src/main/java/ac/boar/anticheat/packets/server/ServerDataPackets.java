@@ -13,6 +13,7 @@ import ac.boar.anticheat.ack.types.UpdateAttributesAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld.SpawnSource;
 import ac.boar.anticheat.data.EntityDimensions;
+import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -29,6 +30,7 @@ import org.cloudburstmc.protocol.bedrock.data.AuthoritativeMovementMode;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
+import org.cloudburstmc.protocol.bedrock.codec.v975.Bedrock_v975;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes;
@@ -460,7 +462,8 @@ public class ServerDataPackets {
             }
 
             final AttributeInstance attribute = player.attributes.attributes.get(data.getName());
-            if (attribute == null) {
+            // Of the attributes that Boar reads, a client before 1.26.20 has only the movement speed.
+            if (attribute == null || attribute != player.attributes.get(Attribute.MOVEMENT) && player.getSession().protocolVersion() < Bedrock_v975.CODEC.getProtocolVersion()) {
                 continue;
             }
 

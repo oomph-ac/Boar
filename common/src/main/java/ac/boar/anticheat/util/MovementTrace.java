@@ -7,7 +7,6 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.data.input.ReplayableActorInput;
-import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
@@ -121,8 +120,7 @@ public final class MovementTrace {
         private final boolean flying, wasFlying;
         private final Set<Ability> abilities;
         private final List<EffectCopy> effects = new ArrayList<>();
-        // Null when the player has no movement attribute yet, as right after login.
-        private final Float speed;
+        private final float speed;
         private final int glideBoostTicks;
         private final float swimAmount;
         private final int ticksSinceCrawling, ticksSinceCanSlowdown, spinAttackTicks, sinceLoadingScreen;
@@ -150,7 +148,7 @@ public final class MovementTrace {
             for (final Map.Entry<Effect, StatusEffect> entry : player.mobEffects.activeEffects.entrySet()) {
                 this.effects.add(new EffectCopy(entry.getKey(), entry.getValue().getAmplifier(), entry.getValue().getDuration()));
             }
-            this.speed = player.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier()) == null ? null : player.getSpeed();
+            this.speed = player.getSpeed();
             this.glideBoostTicks = player.movementEffects.glideBoostTicks;
             this.swimAmount = player.swimAmount.swimAmount;
             this.ticksSinceCrawling = player.ticksSinceCrawling;
@@ -188,7 +186,7 @@ public final class MovementTrace {
                             + " inputMode=" + this.inputMode + " gameType=" + this.gameType,
                     "flags: " + this.state.actorFlags() + " flying=" + this.flying + " wasFlying=" + this.wasFlying + " abilities=" + this.abilities,
                     "effects: " + (this.effects.isEmpty() ? "none" : this.effects.stream().map(EffectCopy::toString).collect(Collectors.joining(", ")))
-                            + " speedAttr=" + (this.speed == null ? "unknown" : String.valueOf(this.speed)),
+                            + " speedAttr=" + this.speed,
                     "counters: glideBoost=" + this.glideBoostTicks + " swimAmount=" + this.swimAmount
                             + " sinceCrawl=" + this.ticksSinceCrawling + " sinceCanSlowdown=" + this.ticksSinceCanSlowdown
                             + " spinAttack=" + this.spinAttackTicks + " sinceLoadingScreen=" + this.sinceLoadingScreen,

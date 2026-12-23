@@ -3,7 +3,6 @@ package ac.boar.anticheat.player;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
 import ac.boar.anticheat.content.GameContent;
-import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.protocol.BoarBatchAcknowledger;
@@ -13,7 +12,6 @@ import ac.boar.protocol.CloudburstConnection;
 import io.netty.channel.Channel;
 import org.cloudburstmc.protocol.bedrock.netty.codec.packet.BedrockPacketCodec;
 
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -28,7 +26,6 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
                 connection,
                 this.getGameContent(session),
                 this.createInventoryAccessor(session),
-                this.createDefaultAttributes(),
                 this.shouldDisableMitigations(session)
         );
 
@@ -88,8 +85,6 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
     protected abstract GameContent getGameContent(T session);
 
     protected abstract InventoryAccessor createInventoryAccessor(T session);
-
-    protected abstract Map<String, AttributeInstance> createDefaultAttributes();
 
     protected abstract BoarAcknowledgmentTransport createAckTransport(BoarPlayer player);
 }
