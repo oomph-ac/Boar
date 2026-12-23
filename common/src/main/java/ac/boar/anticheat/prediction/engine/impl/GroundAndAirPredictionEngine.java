@@ -8,6 +8,7 @@ import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.vector.Vector3i;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 // Ground and Air, that how they call it in BDS I guess.
 public class GroundAndAirPredictionEngine extends PredictionEngine {
@@ -42,7 +43,9 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
 
         final boolean levitating = this.levitate();
         if (!climbing) {
-            if (!levitating && (!player.scaffoldDescend || player.entityContext.hasComponent(OnGroundFlagComponent.TYPE))) {
+            // A player that sinks through scaffolding has no gravity (MobMovementGravity::tickAirGravity 105b7a3f8, tickGroundGravity 105b79e4c).
+            final boolean sinksInScaffolding = player.actorDataFlag.has(EntityFlag.DESCEND_THROUGH_BLOCK) && (player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING) || player.actorDataFlag.has(EntityFlag.OVER_SCAFFOLDING));
+            if (!levitating && !sinksInScaffolding) {
                 player.stateVector.velocity.y = BounceGravityCorrection.applyGravity(player.stateVector.velocity.y, -player.getEffectiveGravity(), correction);
                 if (player.hasEffect(Effect.SLOW_FALLING)) {
                     player.fallDistance.fallDistance = 0;
