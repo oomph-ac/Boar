@@ -130,7 +130,7 @@ public class PlayerData {
 
     public boolean clientNeedsMovementSpeedAttributeUpdate = false;
     public AttributeData lastMovementAttribute;
-    public EnumMap<EntityFlag, Boolean> lastServerFlags;
+    public final EnumMap<EntityFlag, Boolean> lastServerFlags = new EnumMap<>(EntityFlag.class);
 
     // Effect status related
     public final MobEffectsComponent mobEffects = this.entityContext.addComponent(MobEffectsComponent.TYPE, new MobEffectsComponent());

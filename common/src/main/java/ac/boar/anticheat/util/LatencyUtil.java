@@ -185,9 +185,9 @@ public final class LatencyUtil {
             if (ack instanceof PlayerMetadataAck meta && meta.flags() != null) {
                 builder = builder == null ? new StringBuilder("[") : builder.append(", ");
                 builder.append("{sentAtTick=").append(meta.sentTick())
-                        .append(" sprint=").append(meta.flags().contains(EntityFlag.SPRINTING))
-                        .append(" using=").append(meta.flags().contains(EntityFlag.USING_ITEM))
-                        .append(" sneak=").append(meta.flags().contains(EntityFlag.SNEAKING)).append('}');
+                        .append(" sprint=").append(meta.flags().get(EntityFlag.SPRINTING))
+                        .append(" using=").append(meta.flags().get(EntityFlag.USING_ITEM))
+                        .append(" sneak=").append(meta.flags().get(EntityFlag.SNEAKING)).append('}');
             } else if (ack instanceof UpdateAttributesAck attributes) {
                 // The speed the client gets in this batch, as we send it (after stripModifiers).
                 for (final AttributeData data : attributes.attributes()) {

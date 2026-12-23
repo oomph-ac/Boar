@@ -15,6 +15,7 @@ import ac.boar.anticheat.compensated.world.base.CompensatedWorld.SpawnSource;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
+import ac.boar.anticheat.entity.component.ActorDataFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
@@ -176,23 +177,10 @@ public class ServerDataPackets {
         final Float height = packet.getMetadata().get(EntityDataTypes.HEIGHT);
         final Float width = packet.getMetadata().get(EntityDataTypes.WIDTH);
         final Float scale = packet.getMetadata().get(EntityDataTypes.SCALE);
-        if (player.getVehicleData() != null) {
-            // The client keeps a size it gets while riding for after the dismount.
-            if (height != null || width != null || scale != null) {
-                player.queueAcknowledgment(new PlayerMetadataAck(width, height, scale, null, null, null, player.tick));
-            }
-            // Boar does not apply flags sent while the player rides, but they may still stop a use on the client.
-            if (packet.getMetadata().getFlags() != null) {
-                player.getItemInUse().onServerFlagsSent(false);
-                player.queueAcknowledgment(new ServerFlagsAck(true));
-            }
-            return;
-        }
-
         Vector3i bedPosition = packet.getMetadata().get(EntityDataTypes.BED_POSITION);
 
         final EnumMap<EntityFlag, Boolean> flags = packet.getMetadata().getFlags();
-        final Boolean observedSwimming = flags == null ? null : flags.get(EntityFlag.SWIMMING);
+        final Boolean swimming = flags == null ? null : flags.get(EntityFlag.SWIMMING);
         final Boolean observedSprinting = flags == null ? null : flags.get(EntityFlag.SPRINTING);
         final boolean observedFlagsKey = packet.getMetadata().containsKey(EntityDataTypes.FLAGS);
         final boolean observedFlags2Key = packet.getMetadata().containsKey(EntityDataTypes.FLAGS_2);
@@ -200,26 +188,16 @@ public class ServerDataPackets {
             return;
         }
 
-        final Set<EntityFlag> flagsCopy;
-        Boolean swimming = null;
-        if (flags != null) {
-            player.lastServerFlags = new EnumMap<>(flags);
-            swimming = flags.get(EntityFlag.SWIMMING);
-            flagsCopy = EnumSet.noneOf(EntityFlag.class);
-            flags.forEach((k, v) -> {
-                if (v != null && v) {
-                    flagsCopy.add(k);
-                }
-            });
-        } else {
-            flagsCopy = null;
-        }
-        if (flagsCopy != null) {
-            player.getItemInUse().onServerFlagsSent(flagsCopy.contains(EntityFlag.USING_ITEM));
-            player.queueAcknowledgment(new ServerFlagsAck(false));
+        final Map<EntityFlag, Boolean> words = flags == null ? null : ActorDataFlagComponent.completeWords(flags);
+        if (words != null) {
+            player.lastServerFlags.putAll(words);
+            if (words.containsKey(EntityFlag.USING_ITEM)) {
+                player.getItemInUse().onServerFlagsSent(words.get(EntityFlag.USING_ITEM));
+                player.queueAcknowledgment(new ServerFlagsAck());
+            }
         }
         // Dimension seems to be controlled server-side as far as I know (tested with clumsy).
-        final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, flagsCopy, swimming, bedPosition, player.tick);
+        final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, words, swimming, bedPosition, player.tick);
         if (Boar.getConfig().debugMode()) {
             final int acknowledgmentId = System.identityHashCode(acknowledgment);
             player.getMovementTrace().log("metadata enqueue: ack=" + acknowledgmentId + " playerTick=" + player.tick
@@ -227,8 +205,8 @@ public class ServerDataPackets {
                     + " air=" + packet.getMetadata().get(EntityDataTypes.AIR_SUPPLY)
                     + " flagMap=" + (flags == null ? 0 : System.identityHashCode(flags))
                     + " hasFlagsKey=" + observedFlagsKey + " hasFlags2Key=" + observedFlags2Key
-                    + " observedSwimming=" + observedSwimming + " observedSprinting=" + observedSprinting
-                    + " swimming=" + swimming + " flags=" + flagsCopy
+                    + " observedSprinting=" + observedSprinting
+                    + " swimming=" + swimming + " flags=" + words
                     + " width=" + width + " height=" + height + " scale=" + scale);
         }
         player.queueAcknowledgment(acknowledgment);
@@ -403,10 +381,13 @@ public class ServerDataPackets {
                     + " current=" + player.actorDataFlag.cloneFlags());
         }
         if (ack.flags() != null) {
-            if (ack.flags().contains(EntityFlag.USING_ITEM)) {
-                player.getItemInUse().onServerUsingAcked(ack.sentTick());
+            final Boolean using = ack.flags().get(EntityFlag.USING_ITEM);
+            if (using != null) {
+                if (using) {
+                    player.getItemInUse().onServerUsingAcked(ack.sentTick());
+                }
+                player.getItemInUse().onServerFlagsApplied(using);
             }
-            player.getItemInUse().onServerFlagsApplied(ack.flags().contains(EntityFlag.USING_ITEM));
             setServerFlags(player, ack.flags(), ack.sentTick());
         }
         if (ack.swimming() != null) {
@@ -447,7 +428,7 @@ public class ServerDataPackets {
             player.bedPosition = ack.bedPosition().equals(Vector3i.ZERO) ? null : ack.bedPosition();
         }
 
-        if (ack.flags() != null && !ack.flags().contains(EntityFlag.SLEEPING)) {
+        if (ack.flags() != null && ack.flags().get(EntityFlag.SLEEPING) == Boolean.FALSE) {
             player.bedPosition = null;
         }
     }
@@ -485,12 +466,12 @@ public class ServerDataPackets {
     }
 
     // Applies the server's actor flags to the player, keeping Boar's swimming state. It also writes the player's sprint and item-use state.
-    private static void setServerFlags(final BoarPlayer player, final Set<EntityFlag> flags, final long sentTick) {
+    private static void setServerFlags(final BoarPlayer player, final Map<EntityFlag, Boolean> flags, final long sentTick) {
         boolean swimming = player.actorDataFlag.has(EntityFlag.SWIMMING);
         boolean sprinting = player.actorDataFlag.has(EntityFlag.SPRINTING);
         boolean wasUsingFlag = player.actorDataFlag.has(EntityFlag.USING_ITEM);
 
-        player.actorDataFlag.restoreFlags(flags);
+        flags.forEach(player.actorDataFlag::set);
 
         // Don't use the server state for swimming since it'll cause desync and we want to handle it on PlayerAuthInput
         player.actorDataFlag.set(EntityFlag.SWIMMING, swimming);
@@ -504,6 +485,9 @@ public class ServerDataPackets {
             player.serverClearedSprint = false;
         }
 
+        if (!flags.containsKey(EntityFlag.USING_ITEM)) {
+            return;
+        }
         boolean oldUsingItem = player.getItemInUse().getStack() != ItemData.AIR || wasUsingFlag;
         // Metadata sent before the use changed state is older than it, unless the use is one that earlier metadata started.
         if (player.getItemInUse().getStack() != ItemData.AIR && player.lastItemUseStateChangeTick >= sentTick && !player.getItemInUse().appliesToServerStartedUse(sentTick)) {
