@@ -78,7 +78,7 @@ public abstract class VehicleTicker {
     // movement: the move we asked for.
     protected static Vec3 stopOnCollision(final Vec3 movement, final Collider.MoveResult result, float vx, float vy, float vz) {
         final Vec3 moved = result.clippedMovement();
-        final boolean stopsHorizontal = result.stopsHorizontalVelocity();
+        final boolean stopsHorizontal = !result.nearMissingColumn();
         if (moved.x != movement.x && stopsHorizontal) {
             vx = 0;
         }
