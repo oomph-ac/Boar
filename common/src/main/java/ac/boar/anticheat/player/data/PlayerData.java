@@ -11,6 +11,7 @@ import ac.boar.anticheat.entity.component.AbilitiesComponent;
 import ac.boar.anticheat.entity.component.ActorGameTypeComponent;
 import ac.boar.anticheat.entity.component.MovementEffectsComponent;
 import ac.boar.anticheat.entity.component.MobEffectsComponent;
+import ac.boar.anticheat.entity.component.SneakingComponent;
 import ac.boar.anticheat.entity.component.SwimAmountComponent;
 import ac.boar.anticheat.entity.component.BlockMovementSlowdownMultiplierComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
@@ -107,7 +108,8 @@ public class PlayerData {
     // Sprinting, sneaking, swimming and other status.
     public final ActorDataFlagComponent actorDataFlag = this.entityContext.addComponent(ActorDataFlagComponent.TYPE, new ActorDataFlagComponent());
 
-    public float sneakingAttributeModifier;
+    // SwiftSneakEnchantComponent, or 0 without it
+    public int swiftSneakLevel;
     public float hunger = 20;
     public long ackDebugUntilTick = Long.MIN_VALUE;
 
@@ -120,7 +122,7 @@ public class PlayerData {
     public long lastCollisionRetryTick = Long.MIN_VALUE;
     public float sneakingEyeHeightReduction = 0.35F;
 
-    public int ticksSinceCrawling, ticksSinceCanSlowdown;
+    public final SneakingComponent sneaking = this.entityContext.addComponent(SneakingComponent.TYPE, new SneakingComponent());
     // ViewT<StrictEntityContext, Include<InterpolateMovementNeededComponent>, SwimAmountComponent, ActorDataFlagComponent const>::each<void (*)(StrictEntityContext const&, SwimAmountComponent&, ActorDataFlagComponent const&)>
     // The swimAmount rises toward 1 while swimming or crawling. Otherwise, it falls toward 0
     public final SwimAmountComponent swimAmount = this.entityContext.addComponent(SwimAmountComponent.TYPE, new SwimAmountComponent());
