@@ -149,8 +149,9 @@ public final class CollisionRetry {
 
     // Whether the tick ends where the client says it does, and with its velocity
     static boolean fits(final BoarPlayer player) {
-        final float acceptance = player.getPosAcceptanceLimit();
-        return offset(player) < acceptance && player.stateVector.velocity.distanceTo(player.claim.delta()) < acceptance;
+        final float offset = player.stateVector.position.distanceTo(player.claim.position());
+        final float limit = player.getPosAcceptanceLimit() + new UncertainRunner(player).extraOffset(offset);
+        return offset < limit && player.stateVector.velocity.distanceTo(player.claim.delta()) < limit;
     }
 
     private static void chat(final BoarPlayer player, final String message) {

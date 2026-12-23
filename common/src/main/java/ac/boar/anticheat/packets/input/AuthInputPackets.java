@@ -17,6 +17,7 @@ import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
+import ac.boar.anticheat.prediction.EarlyVelocityRetry;
 import ac.boar.anticheat.prediction.PredictionRunner;
 import ac.boar.anticheat.prediction.SpinHitRetry;
 import ac.boar.anticheat.prediction.TickSystems;
@@ -153,6 +154,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("Boar: SpinHitRetry", this::spinHitRetry)
             .register("Boar: CollisionRetry", this::collisionRetry)
             .register("Boar: BoatTopRetry", this::boatTopRetry)
+            .register("Boar: EarlyVelocityRetry", this::earlyVelocityRetry)
             .register("LocalPlayer::aiStep, the stop of a flight that landed", this::flightLanding)
             .register("Boar: Prediction.onPredictedInput", this::predictedInput)
             .register("Boar: chunks after the move", this::chunksAfterMove)
@@ -428,6 +430,13 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean boatTopRetry(final InputTick tick) {
         if (tick.runner != null) {
             BoatTopRetry.attempt(tick.player, tick.start, tick.rerun);
+        }
+        return true;
+    }
+
+    private boolean earlyVelocityRetry(final InputTick tick) {
+        if (tick.runner != null) {
+            EarlyVelocityRetry.attempt(tick.player, tick.start, tick.rerun);
         }
         return true;
     }

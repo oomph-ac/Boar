@@ -6,7 +6,7 @@
 
 The CMC column tells whether the client registers the system with the category `UsedInClientMovementCorrections`, for example through `IEntitySystems::registerTickingSystem<GameSystemCategory, UsedInServerPlayerMovement, UsedInClientMovementCorrections, EditorSystemCategory>` 10163fe44. On a correction, the client runs only the systems with this category again (`RewindSimulation::handleAdvanceAndRewind` 105bd5da8).
 
-R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `CollisionRetry` and `BoatTopRetry` run only the R steps again. This is not the client's CMC set: the retries keep the input of the first run, so they do not run the input steps again.
+R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `CollisionRetry`, `BoatTopRetry` and `EarlyVelocityRetry` run only the R steps again. This is not the client's CMC set: the retries keep the input of the first run, so they do not run the input steps again.
 
 ## The steps of one input
 
@@ -28,11 +28,13 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `Collision
 | 14 | `Boar: SpinHitRetry` | `SpinHitRetry.attempt` | Boar | | |
 | 15 | `Boar: CollisionRetry` | `CollisionRetry.attempt` | Boar | | |
 | 16 | `Boar: BoatTopRetry` | `BoatTopRetry.attempt` | Boar | | |
-| 17 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
-| 18 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
-| 19 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
+| 17 | `Boar: EarlyVelocityRetry` | `EarlyVelocityRetry.attempt` | Boar | | |
+| 18 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
+| 19 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
+| 20 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
+| 21 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
 
-Steps 11 to 17 run only on the prediction path, but step 12 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 8, the bed in step 10) skips the steps after it.
+Steps 11 to 17 and step 19 run only on the prediction path, but step 12 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 8, the bed in step 10) skips the steps after it.
 
 ## Inside step 12: PlayerTicker.tick
 
