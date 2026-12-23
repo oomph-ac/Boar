@@ -61,7 +61,8 @@ public final class EntityCache {
     private float boatAngularVelocity;
     // The ticks the boat has been under water since it last floated
     private int boatTicksUnderWater;
-    private boolean inVehicle;
+    // The unique ID of the vehicle it rides, also of one that Boar does not track, or null on foot
+    private Long vehicleUniqueId;
     private float pitch, yaw, headYaw;
 
     private EntityDataMap metadata = new EntityDataMap();
@@ -347,6 +348,17 @@ public final class EntityCache {
         final Byte seat = this.metadata.get(EntityDataTypes.CONTROLLING_RIDER_SEAT_INDEX);
         final int index = seat == null ? 0 : seat;
         return index >= 0 && index < this.passengers.size() && this.passengers.get(index).riderUniqueId() == uniqueId;
+    }
+
+    public boolean isInVehicle() {
+        return this.vehicleUniqueId != null;
+    }
+
+    // The client ignores the end of a ride on any other vehicle (ActorLinkSystem 10506da90).
+    public void leaveVehicle(final long uniqueId) {
+        if (this.vehicleUniqueId != null && this.vehicleUniqueId == uniqueId) {
+            this.vehicleUniqueId = null;
+        }
     }
 
     // True only when the flag is set to true. Missing flags count as false.

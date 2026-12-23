@@ -58,10 +58,12 @@ public class VehiclePackets {
     }
 
     public static void onLink(final BoarPlayer player, final BoarPacketContext context, final SetEntityLinkPacket packet) {
-        final EntityLinkData link = packet.getEntityLink();
-        if (link == null) {
-            return;
+        if (packet.getEntityLink() != null) {
+            link(player, packet.getEntityLink());
         }
+    }
+
+    public static void link(final BoarPlayer player, final EntityLinkData link) {
         followServerRide(player, link);
         if (player.staticSeatTracker.link(player, link)) {
             return;
@@ -72,38 +74,24 @@ public class VehiclePackets {
         long riderUniqueId = link.getTo();
 
         final EntityCache cache = player.compensatedWorld.getTrackedEntityByUniqueId(vehicleUniqueId);
-        // Every link, ours or not, changes the passenger order, which decides who steers.
-        if (cache != null) {
-            player.queueAcknowledgment(new PassengerLinkAck(cache.getRuntimeId(), riderUniqueId, player.isPlayerEntity(riderUniqueId),
-                    link.getType() == EntityLinkData.Type.REMOVE, link.getVehicleAngularVelocity()));
-        }
+        // Every link, ours or not, changes the passenger order, which decides who steers. Other players also ride vehicles that Boar does not track, such as a static seat.
+        player.queueAcknowledgment(new PassengerLinkAck(vehicleUniqueId, cache, riderUniqueId, link.getType() == EntityLinkData.Type.REMOVE, link.getVehicleAngularVelocity()));
 
-        // We handle this separately.
-        if (riderUniqueId != player.uniqueEntityId) {
-            final EntityCache riderCache = player.compensatedWorld.getTrackedEntityByUniqueId(riderUniqueId);
-            if (riderCache != null) {
-                riderCache.setInVehicle(link.getType() != EntityLinkData.Type.REMOVE);
-            }
-
-            return;
-        }
-
-        if (cache == null) {
-            // Likely won't happen, but why not!
+        if (riderUniqueId != player.uniqueEntityId || cache == null) {
             return;
         }
 
         if (link.getType() == EntityLinkData.Type.REMOVE) {
             // A dismount teleport, if any, was sent during this ride, before the link was removed.
             final VehicleData vehicle = player.getVehicleData();
-            player.queueAcknowledgment(new VehicleClearAck(vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick), link.isImmediate() || link.isRiderInitiated()));
+            player.queueAcknowledgment(new VehicleClearAck(vehicleUniqueId, vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick), link.isImmediate() || link.isRiderInitiated()));
             return;
         }
 
         player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, player.tick, System.nanoTime()));
     }
 
-    public static void followServerRide(final BoarPlayer player, final EntityLinkData link) {
+    private static void followServerRide(final BoarPlayer player, final EntityLinkData link) {
         if (link.getTo() != player.uniqueEntityId) {
             return;
         }
@@ -139,15 +127,25 @@ public class VehiclePackets {
     }
 
     public static void applyPassengerLink(final BoarPlayer player, final PassengerLinkAck ack) {
-        final EntityCache cache = player.compensatedWorld.getEntity(ack.vehicleRuntimeId());
-        if (cache == null) {
+        // The client runs a link in its next tick (ActorLinkSystem 10506da90), when it also has a rider that spawns later in the same batch.
+        final EntityCache rider = player.compensatedWorld.getTrackedEntityByUniqueId(ack.riderUniqueId());
+        if (rider != null) {
+            if (ack.remove()) {
+                rider.leaveVehicle(ack.vehicleUniqueId());
+            } else {
+                rider.setVehicleUniqueId(ack.vehicleUniqueId());
+            }
+        }
+
+        final EntityCache cache = ack.vehicle();
+        if (cache == null || player.compensatedWorld.getEntity(cache.getRuntimeId()) != cache) {
             return;
         }
 
         if (ack.remove()) {
             cache.removePassenger(ack.riderUniqueId());
         } else {
-            final boolean newRider = cache.addPassenger(ack.riderUniqueId(), ack.riderIsPlayer());
+            final boolean newRider = cache.addPassenger(ack.riderUniqueId(), player.isPlayerEntity(ack.riderUniqueId()));
             if (newRider && cache.getVehicleType() == VehicleType.BOAT && Float.isFinite(ack.angularVelocity())) {
                 cache.setBoatAngularVelocity(ack.angularVelocity());
                 // The client also gives the boat it drives this angular velocity when another rider gets on.
@@ -206,8 +204,8 @@ public class VehiclePackets {
 
     public static void applyVehicleClear(final BoarPlayer player, final VehicleClearAck ack) {
         final VehicleData vehicle = player.getVehicleData();
-        // We already ended this ride when the client left with the dismount teleport.
-        if (vehicle == null) {
+        // We already ended this ride when the client left with the dismount teleport. ActorLinkSystem (10506da90) ends a ride only for the vehicle the rider is on.
+        if (vehicle == null || vehicle.vehicleUniqueId != ack.vehicleUniqueId()) {
             return;
         }
         vehicle.invalidateJumpInputUnlessLeaving(player);
