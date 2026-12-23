@@ -140,6 +140,9 @@ public class LivingTicker extends EntityTicker {
         for (int i = 0; i < player.spinHits; i++) {
             player.stateVector.velocity = player.stateVector.velocity.multiply(-0.2F);
         }
+        if (player.spinHits > 0) {
+            player.fallDistance.fallDistance = 0;
+        }
         player.getMovementTrace().log("riptide: ended, hits=" + player.spinHits + " vel=" + player.stateVector.velocity);
     }
 
@@ -235,6 +238,10 @@ public class LivingTicker extends EntityTicker {
             }
         }
 
+        // BlockClimberSystem (1050bf59c)
+        if (player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING) || player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK)) {
+            player.fallDistance.fallDistance = 0;
+        }
         player.actorDataFlag.set(EntityFlag.OVER_SCAFFOLDING, player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) && player.actorDataFlag.has(EntityFlag.SNEAKING));
     }
 
@@ -258,6 +265,7 @@ public class LivingTicker extends EntityTicker {
     // The travel type, in the order of doTravelTypeSensingSystem (105201618): flight, water, lava, gliding, then ground or air.
     protected void travel(final Vec3 input) {
         if (player.abilities.travelsFlying()) {
+            player.fallDistance.fallDistance = 0;
             this.travelFlying(input);
         } else if (player.selectedFluid != Fluid.EMPTY) {
             this.travelInFluid(input);
@@ -267,6 +275,11 @@ public class LivingTicker extends EntityTicker {
 //                this.stopFallFlying();
 //                return;
 //            }
+
+            // GlideMoveSystem (1051ce3fc)
+            if (player.stateVector.velocity.y > -0.5F) {
+                player.fallDistance.fallDistance = 1;
+            }
 
             player.getMovementTrace().log("engine: Gliding, velIn=" + player.stateVector.velocity);
             player.stateVector.velocity = new GlidingPredictionEngine(player, input).travel(player.stateVector.velocity);
