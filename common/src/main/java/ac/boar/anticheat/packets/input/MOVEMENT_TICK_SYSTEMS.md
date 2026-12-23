@@ -35,7 +35,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `Collision
 | 21 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
 | 22 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
 | 23 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
-| 24 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
+| 24 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost and the geyser boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
 
 Steps 12 to 20 and step 22 run only on the prediction path, but step 15 runs on every path with the player's column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it.
 
@@ -60,7 +60,8 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | `EntityTicker.doSelfMove` and `Collider` | `SneakMovementSystem`, `ConfigureDepenetration`, `ActorMoveSystem`, `UpdateDepenetration`, `AutoStepFilterSystem`, `AutoStepSystem`, `FinalizeMoveSystem` | `registerActorMoveSystems` 1015eb900 | yes |
 | `EntityTicker.restituteMovementAfterCollisions` | `ComputeEntityRestitutionSystem`, `ComputeBlockRestitutionSystem`, `RequestGravityCorrectionSystem`, `ResetHorizontalVelocitySystem`, `ResetVerticalVelocitySystem`, `ApplyRestitutionSystem` | `registerActorMoveSystems` 1015eb900 | yes |
 | `FallDistanceComponent.move` | `CheckFallDamageSystem` | `registerActorMoveSystems` 1015eb900 | no |
-| The engines' `finalizeMovement` | Not confirmed by name in the registration functions. | | |
+| The engines' `finalizeMovement` | In this order: `MobMovementClimb`, the liquid drag of `MobMovementDrag`, `MobMovementLevitate`, `MobMovementGravity`, the other drags of `MobMovementDrag`, `MobMovementFriction`, `MobMovementClimbOutOfLiquid` | `registerActorTravelSystems` 1015ef09c | yes |
+| `GeyserBoost.push` | `LevelChunkTickingSystem` for the effect, `GeyserBoostSystem` | `registerVanillaClientTickingSystems` 10161835c, `registerActorTravelSystems` 1015ef09c | mixed: no for the effect, yes for the push |
 | `LivingTicker.applyEffectsFromBlocks` | The entity inside systems | `registerEntityInsideSystems` 101610390 | mixed: yes for `EntityInsideSystem` and the block slowdown systems; no for `InsideGenericBlockSystem`, the sweet berry bush, honey and end portal systems |
 
 The other steps of `aiStep` (the clamp of a very small velocity and the stop of a glide on the ground) have no client system that was found by name.

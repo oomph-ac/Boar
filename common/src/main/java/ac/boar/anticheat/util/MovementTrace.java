@@ -121,7 +121,7 @@ public final class MovementTrace {
         private final Set<Ability> abilities;
         private final List<EffectCopy> effects = new ArrayList<>();
         private final float speed;
-        private final int glideBoostTicks;
+        private final int glideBoostTicks, geyserBoostTicks;
         private final float swimAmount, sneakMultiplier;
         private final int spinAttackTicks, sinceLoadingScreen;
         private final boolean teleporting, pendingCorrection, correctionCooldown, insideUnloadedChunk, inLoadingScreen, dead, riding;
@@ -150,6 +150,7 @@ public final class MovementTrace {
             }
             this.speed = player.getSpeed();
             this.glideBoostTicks = player.movementEffects.glideBoostTicks;
+            this.geyserBoostTicks = player.movementEffects.geyserBoostTicks;
             this.swimAmount = player.swimAmount.swimAmount;
             this.sneakMultiplier = player.sneaking.multiplier;
             this.spinAttackTicks = player.spinAttackTicks;
@@ -186,7 +187,7 @@ public final class MovementTrace {
                     "flags: " + this.state.actorFlags() + " flying=" + this.flying + " wasFlying=" + this.wasFlying + " abilities=" + this.abilities,
                     "effects: " + (this.effects.isEmpty() ? "none" : this.effects.stream().map(EffectCopy::toString).collect(Collectors.joining(", ")))
                             + " speedAttr=" + this.speed,
-                    "counters: glideBoost=" + this.glideBoostTicks + " swimAmount=" + this.swimAmount + " sneakMultiplier=" + this.sneakMultiplier
+                    "counters: glideBoost=" + this.glideBoostTicks + " geyserBoost=" + this.geyserBoostTicks + " swimAmount=" + this.swimAmount + " sneakMultiplier=" + this.sneakMultiplier
                             + " spinAttack=" + this.spinAttackTicks + " sinceLoadingScreen=" + this.sinceLoadingScreen,
                     "world: teleporting=" + this.teleporting + " pendingCorrection=" + this.pendingCorrection + " correctionCooldown=" + this.correctionCooldown
                             + " unloadedChunk=" + this.insideUnloadedChunk + " inLoadingScreen=" + this.inLoadingScreen + " dead=" + this.dead

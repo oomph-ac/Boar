@@ -70,6 +70,7 @@ public final class BedrockProperties implements PropertyProvider {
                         "minecraft:unlit_redstone_torch", "minecraft:redstone_torch")));
         // A lever's open_bit is Java's powered.
         this.bind(table, "open", new StateFamily<>(name -> !name.equals("minecraft:lever"), "open_bit", bits()));
+        this.bind(table, "potent_sulfur_state", new StateFamily<>(all, "potent_sulfur_state", Map.of("dry", "dry", "wet", "wet", "dormant", "dormant", "erupting", "erupting", "continuous", "continuous")));
         this.bind(table, "respawn_anchor_charges", new NumberFamily(all, "respawn_anchor_charge"));
         this.bind(table, "slab_type", new SlabFamily(doubleSlabs(table)));
         this.bind(table, "vault_state", new StateFamily<>(all, "vault_state", Map.of("inactive", "inactive", "active", "active", "unlocking", "unlocking", "ejecting", "ejecting")));
