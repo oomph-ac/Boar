@@ -163,23 +163,7 @@ public class LivingTicker extends EntityTicker {
 
         boolean inAscendable = player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING);
         boolean onAscendable = player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.OVER_SCAFFOLDING);
-        // The jump reads the movement's flight (JumpInputSystemImpl::doJumpInputSystem 104a9f658), so a flying player gets no jump, and no climb either.
-        if (flying) {
-            player.getMovementTrace().log("flying: no jump or climb");
-        } else if (inAscendable && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
-            if (player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK)) {
-                player.getMovementTrace().log("ascendable: y velocity set to 0.15");
-                player.stateVector.velocity.y = 0.15F;
-            }
-        } else {
-            final Vec3 beforeJump = player.stateVector.velocity;
-            player.stateVector.velocity = player.jump(player.stateVector.velocity);
-            if (beforeJump.x != player.stateVector.velocity.x || beforeJump.y != player.stateVector.velocity.y || beforeJump.z != player.stateVector.velocity.z) {
-                player.getMovementTrace().log("jump: " + beforeJump + " -> " + player.stateVector.velocity
-                        + " (onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) + " jumpPower=" + player.getJumpPower() + ")");
-            }
-        }
-
+        // ScaffoldingActionSystem, which the client runs before MobJumpSystem (registerMovementInputSystems 1015f4928)
         boolean descending = player.input.has(PlayerAuthInputData.SNEAKING) || player.input.has(PlayerAuthInputData.DESCEND_BLOCK);
 
         player.scaffoldDescend = false;
@@ -194,6 +178,23 @@ public class LivingTicker extends EntityTicker {
                 player.getMovementTrace().log("descend: scaffolding, y velocity set to -0.15");
                 player.stateVector.velocity.y = -0.15F;
                 player.scaffoldDescend = true;
+            }
+        }
+
+        // The jump reads the movement's flight (JumpInputSystemImpl::doJumpInputSystem 104a9f658), so a flying player gets no jump, and no climb either. A player that sinks through scaffolding does not rise in it (MobJumpSystem::doMobJumpSystem 104af4e4c).
+        if (flying) {
+            player.getMovementTrace().log("flying: no jump or climb");
+        } else if (inAscendable && !(descending && onAscendable) && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
+            if (player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK)) {
+                player.getMovementTrace().log("ascendable: y velocity set to 0.15");
+                player.stateVector.velocity.y = 0.15F;
+            }
+        } else {
+            final Vec3 beforeJump = player.stateVector.velocity;
+            player.stateVector.velocity = player.jump(player.stateVector.velocity);
+            if (beforeJump.x != player.stateVector.velocity.x || beforeJump.y != player.stateVector.velocity.y || beforeJump.z != player.stateVector.velocity.z) {
+                player.getMovementTrace().log("jump: " + beforeJump + " -> " + player.stateVector.velocity
+                        + " (onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) + " jumpPower=" + player.getJumpPower() + ")");
             }
         }
 

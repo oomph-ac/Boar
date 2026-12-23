@@ -40,6 +40,7 @@ import ac.boar.anticheat.util.LatencyUtil;
 import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.MovementTrace;
+import ac.boar.anticheat.util.block.specific.PowderSnowBlock;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Mutable;
 import ac.boar.anticheat.util.math.Vec3;
@@ -719,6 +720,12 @@ public final class BoarPlayer extends PlayerData {
         return BlockMappings.get().getClimbableBlocks().contains(this.getInBlockState().block());
     }
 
+    // A climbable block at the feet, or powder snow the player can walk on
+    public boolean climbs(final Vec3 feet) {
+        final BoarBlockState state = this.compensatedWorld.getBlockState(feet.toVector3i(), 0);
+        return BlockMappings.get().getClimbableBlocks().contains(state.block()) || state.is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(this);
+    }
+
     public float getJumpPower() {
         // MobJumpFromGroundSystemImpl::mobJumpFromGround (104af3bd0)
         return (PlayerData.JUMP_HEIGHT + this.getJumpBoostPower()) * this.getBlockJumpFactor();
@@ -736,16 +743,25 @@ public final class BoarPlayer extends PlayerData {
         boolean autoJumping = this.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
         boolean jumping = this.input.has(PlayerAuthInputData.JUMPING);
 
-        boolean canJumpInWater = this.selectedFluid == Fluid.WATER, canJumpInLava = this.selectedFluid == Fluid.LAVA;
-        if ((jumping || autoJumping) && (canJumpInWater || canJumpInLava)) {
+        // MobJumpSystem::doMobJumpSystem (104af4e4c)
+        if (jumping || autoJumping) {
+            final boolean inWater = this.selectedFluid == Fluid.WATER, inFluid = inWater || this.selectedFluid == Fluid.LAVA;
             final boolean swimmingWithDryHead = this.actorDataFlag.has(EntityFlag.SWIMMING) && !this.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE);
             final boolean partialSwimAmount = this.swimAmount.swimAmount > 0 && this.swimAmount.swimAmount < 1;
-            if (swimmingWithDryHead || partialSwimAmount) {
+            if (inFluid && (swimmingWithDryHead || partialSwimAmount)) {
                 this.getMovementTrace().log("liquid jump: swim-state return, dryHead=" + swimmingWithDryHead + " partialAmount=" + partialSwimAmount + " selected=" + this.selectedFluid);
-                return canJumpInWater ? new Vec3(vec3.x, 0, vec3.z) : vec3; // MobJumpSystem::doMobJumpSystem
+                return inWater ? new Vec3(vec3.x, 0, vec3.z) : vec3;
             }
-            vec3 = vec3.add(0, 0.04F, 0);
-        } else if (this.entityContext.hasComponent(OnGroundFlagComponent.TYPE) && this.input.has(PlayerAuthInputData.START_JUMPING)) {
+            if (this.climbs(this.stateVector.position)) {
+                this.getMovementTrace().log("jump: climb");
+                return new Vec3(vec3.x, 0.2F, vec3.z);
+            }
+            if (inFluid) {
+                return vec3.add(0, 0.04F, 0);
+            }
+        }
+
+        if (this.entityContext.hasComponent(OnGroundFlagComponent.TYPE) && this.input.has(PlayerAuthInputData.START_JUMPING)) {
             vec3 = this.jumpFromGround(vec3);
         }
 

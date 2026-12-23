@@ -4,7 +4,6 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
-import ac.boar.mappings.block.Blocks;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 public abstract class PredictionEngine {
@@ -29,9 +28,9 @@ public abstract class PredictionEngine {
     }
 
     protected final Vec3 applyClimbingSpeed(final Vec3 motion) {
-        if (player.onClimbable()) {
+        if (player.climbs(player.stateVector.position)) {
             float g = Math.max(motion.y, -0.2F);
-            if (g < 0.0 && !player.compensatedWorld.getBlockState(player.stateVector.position.toVector3i(), 0).is(Blocks.SCAFFOLDING) && player.actorDataFlag.has(EntityFlag.SNEAKING)) {
+            if (g < 0.0 && player.onClimbable() && player.actorDataFlag.has(EntityFlag.SNEAKING)) {
                 g = 0;
             }
 
