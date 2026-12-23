@@ -4,14 +4,13 @@ import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
-import ac.boar.anticheat.collision.util.CuboidBlockIterator;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.Fluid;
-import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.BlockClimber;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.prediction.engine.impl.FlyingPredictionEngine;
@@ -23,8 +22,6 @@ import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
-import ac.boar.mappings.block.Blocks;
-import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
@@ -161,34 +158,28 @@ public class LivingTicker extends EntityTicker {
             player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }
 
-        boolean inAscendable = player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING);
-        boolean onAscendable = player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) || player.actorDataFlag.has(EntityFlag.OVER_SCAFFOLDING);
-        // ScaffoldingActionSystem, which the client runs before MobJumpSystem (registerMovementInputSystems 1015f4928)
-        boolean descending = player.input.has(PlayerAuthInputData.SNEAKING) || player.input.has(PlayerAuthInputData.DESCEND_BLOCK);
-
-        player.scaffoldDescend = false;
-        BoarBlockState state = player.compensatedWorld.getBlockState(player.getOnPos(1F), 0);
-        if (descending && !flying) {
-            if (state.is(Blocks.POWDER_SNOW) ||  player.getInBlockState().is(Blocks.POWDER_SNOW)) {
-                player.getMovementTrace().log("descend: powder snow, y velocity set to -0.15");
-                player.stateVector.velocity.y = -0.15F;
-            }
-
-            if (onAscendable && Math.abs(player.claim.delta().y) - 0.15F < 0.01F) {
-                player.getMovementTrace().log("descend: scaffolding, y velocity set to -0.15");
-                player.stateVector.velocity.y = -0.15F;
-                player.scaffoldDescend = true;
-            }
+        // ScaffoldingActionSystemImpl::doScaffoldingActionSystem (104bf508c), after the vertical control of a flight and before the jump
+        final boolean descends = player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) && switch (player.inputMode) {
+            case MOUSE -> player.input.has(PlayerAuthInputData.SNEAKING);
+            case TOUCH -> player.input.has(PlayerAuthInputData.DESCEND_BLOCK);
+            case GAMEPAD -> player.input.has(PlayerAuthInputData.SNEAKING) && player.input.has(PlayerAuthInputData.SNEAK_DOWN) && player.input.has(PlayerAuthInputData.SNEAK_TOGGLE_DOWN);
+            default -> false;
+        };
+        player.actorDataFlag.set(EntityFlag.DESCEND_THROUGH_BLOCK, descends);
+        if (descends) {
+            player.getMovementTrace().log("descend: y velocity set to -0.15");
+            player.stateVector.velocity.y = -0.15F;
+            player.fallDistance.fallDistance = 0;
         }
 
-        // The jump reads the movement's flight (JumpInputSystemImpl::doJumpInputSystem 104a9f658), so a flying player gets no jump, and no climb either. A player that sinks through scaffolding, or whose swim stops the jump, does not rise in it (MobJumpSystem::doMobJumpSystem 104af4e4c).
+        // The jump reads the movement's flight (JumpInputSystemImpl::doJumpInputSystem 104a9f658), so a flying player gets no jump, and no climb either.
+        final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK);
         if (flying) {
             player.getMovementTrace().log("flying: no jump or climb");
-        } else if (inAscendable && !(descending && onAscendable) && !player.swimStopsJump() && player.claim.nativeOriginY() > player.prevClaim.nativeOriginY()) {
-            if (player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK)) {
-                player.getMovementTrace().log("ascendable: y velocity set to 0.15");
-                player.stateVector.velocity.y = 0.15F;
-            }
+        } else if (jumping && !descends && !player.swimStopsJump() && (player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING) || player.actorDataFlag.has(EntityFlag.IN_ASCENDABLE_BLOCK))) {
+            // MobJumpSystem::doMobJumpSystem (104af4e4c)
+            player.getMovementTrace().log("ascend: y velocity set to 0.15");
+            player.stateVector.velocity.y = 0.15F;
         } else {
             final Vec3 beforeJump = player.stateVector.velocity;
             player.stateVector.velocity = player.jump(player.stateVector.velocity);
@@ -211,32 +202,7 @@ public class LivingTicker extends EntityTicker {
         this.travelRidden(input);
         this.applyEffectsFromBlocks();
 
-        // Seems to be the case, even if the server doesn't send the data packet, this will still get determined at the end of the tick.
-        player.actorDataFlag.set(EntityFlag.IN_SCAFFOLDING, false);
-        player.actorDataFlag.set(EntityFlag.IN_ASCENDABLE_BLOCK, false);
-        player.actorDataFlag.set(EntityFlag.OVER_DESCENDABLE_BLOCK, false);
-        player.actorDataFlag.set(EntityFlag.OVER_SCAFFOLDING, false);
-        final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(player.aabbShape.boundingBox);
-        while (iterator.step()) {
-            int x = iterator.getX(), y = iterator.getY(), z = iterator.getZ();
-            if (player.compensatedWorld.isChunkLoaded(x, z)) {
-                int flooredY = GenericMath.floor(player.stateVector.position.y);
-                if (player.compensatedWorld.getBlockState(x, y, z, 0).is(Blocks.SCAFFOLDING)) {
-                    if (y == flooredY && player.aabbShape.boundingBox.intersects(x, y, z, x + 1, y + 1, z + 1)) {
-                        player.actorDataFlag.set(EntityFlag.IN_SCAFFOLDING, true);
-                        player.actorDataFlag.set(EntityFlag.IN_ASCENDABLE_BLOCK, true);
-                    } else if (y + 1 == flooredY && player.aabbShape.boundingBox.offset(0, -1, 0).intersects(x, y, z, x + 1, y + 1, z + 1)) {
-                        player.actorDataFlag.set(EntityFlag.OVER_DESCENDABLE_BLOCK, true);
-                    }
-                }
-            }
-        }
-
-        // BlockClimberSystem (1050bf59c)
-        if (player.actorDataFlag.has(EntityFlag.IN_SCAFFOLDING) || player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK)) {
-            player.fallDistance.fallDistance = 0;
-        }
-        player.actorDataFlag.set(EntityFlag.OVER_SCAFFOLDING, player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) && player.actorDataFlag.has(EntityFlag.SNEAKING));
+        BlockClimber.tick(player);
     }
 
     protected void travelRidden(final Vec3 input) {
