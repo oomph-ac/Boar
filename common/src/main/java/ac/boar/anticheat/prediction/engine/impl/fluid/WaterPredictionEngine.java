@@ -2,7 +2,6 @@ package ac.boar.anticheat.prediction.engine.impl.fluid;
 
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
-import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
@@ -59,25 +58,15 @@ public class WaterPredictionEngine extends PredictionEngine {
         f += (0.54600006f - f) * (this.effectiveStrideLevel() / 3.0F);
 
         player.stateVector.velocity = player.stateVector.velocity.multiply(f, 0.8F, f);
-        player.stateVector.velocity = this.getFluidFallingAdjustedMovement(player.stateVector.velocity, correction);
+        final boolean levitating = this.levitate();
+        // MobMovementGravity::tickPlayerWaterGravity (inlined at 105b80600), which also pulls a player without gravity down
+        if (!levitating && !player.actorDataFlag.has(EntityFlag.SWIMMING)) {
+            player.stateVector.velocity.y = BounceGravityCorrection.applyGravity(player.stateVector.velocity.y, -0.005F, correction);
+        }
     }
 
     // ref WaterTravelSystem::doTickWaterTravelSystem and MobMovementDrag::tickApplyWaterDrag
     private float effectiveStrideLevel() {
         return player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) ? this.strideLevel : this.strideLevel * 0.5F;
-    }
-
-    private Vec3 getFluidFallingAdjustedMovement(Vec3 motion, BounceGravityCorrection correction) {
-        if (player.hasEffect(Effect.LEVITATION)) {
-            float y = motion.y + (((player.getEffect(Effect.LEVITATION).getAmplifier() + 1) * 0.05F) - motion.y) * 0.2F;
-            return new Vec3(motion.x, y, motion.z);
-        }
-
-        // MobMovementGravity::tickPlayerWaterGravity (inlined at 105b80600), which also pulls a player without gravity down
-        if (!player.actorDataFlag.has(EntityFlag.SWIMMING)) {
-            return new Vec3(motion.x, BounceGravityCorrection.applyGravity(motion.y, -0.005F, correction), motion.z);
-        }
-
-        return motion;
     }
 }

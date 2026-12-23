@@ -178,11 +178,6 @@ public class TeleportHandler {
             final boolean jumped = player.input.has(PlayerAuthInputData.START_JUMPING) && player.actorDataFlag.has(EntityFlag.SPRINTING) && (player.claim.nativeOriginY() > player.prevClaim.nativeOriginY() || ceilingOver(player, start.x, start.y, start.z));
             final float ratio = 0.54600006F / (blockFriction * 0.91F);
             final float push = groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
-            final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
-            if (levitation != null) {
-                // After the move the levitation moves the velocity a fifth of the way to 0.05 for each level, then the drag.
-                lift = Math.max(lift, (velocity.y + (0.05F * (levitation.getAmplifier() + 1) - velocity.y) * 0.2F) * drag);
-            }
             if (water) {
                 // A swim up adds 0.04 and a sneak takes 0.04, the swim control moves the velocity at most 0.085 of the way to 1 or -1, and the water keeps 0.8 of the velocity, or 0.9 of the horizontal in a sprint.
                 maxY = Math.max(maxY, (velocity.y + Math.max(0.04F, 0.085F * Math.max(0, 1 - velocity.y))) * 0.8F);
@@ -221,7 +216,8 @@ public class TeleportHandler {
         final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING);
         final boolean climbable = player.climbs(start) || player.climbs(end);
         // MobMovementClimb::tickAutoClimbingMob (105b3bc3c) sets the velocity to 0.2 after the move for a wall climber, or on a climbable block or powder snow it can walk on at the feet, when the move collided sideways. MobJumpSystem::doMobJumpSystem (104af4e4c) sets it to 0.2 before the move for a wall climber, or on a climbable block or powder snow it can walk on at the feet, with the jump held.
-        if ((collided || jumping) && (climbable || player.actorDataFlag.has(EntityFlag.WALL_CLIMBING))) {
+        final boolean climber = climbable || player.actorDataFlag.has(EntityFlag.WALL_CLIMBING);
+        if ((collided || jumping) && climber) {
             lift = Math.max(lift, 0.2F);
         }
         // MobJumpSystem::doMobJumpSystem (104af4e4c) sets the velocity to 0.15 in scaffolding, with the jump or the ascend held.
@@ -264,6 +260,12 @@ public class TeleportHandler {
         }
         if (bounciness > 0 && (groundUnder(player, end.x, end.y, end.z) || freeBeforeSideways && groundUnder(player, start.x, end.y, start.z))) {
             lift = Math.max(lift, (margin - velocity.y) * bounciness);
+        }
+        final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
+        if (levitation != null) {
+            // After the move the levitation keeps 0.8 of the velocity, also of a jump, a climb or a bounce, and adds 0.01 for each level, before the drag of the air.
+            final float levitated = Math.max(velocity.y, Math.max(maxY, lift)) * 0.8F + (levitation.getAmplifier() + 1) * 0.01F;
+            lift = Math.max(lift, water || lava || collided && climber ? levitated : levitated * player.getVerticalDrag());
         }
         maxY = Math.max(maxY, lift);
         // The client moves down by its fall before the gravity and the drag, and a landing only stops it, so it falls at most its drop in the tick plus the gravity, within the float error of both feet heights.

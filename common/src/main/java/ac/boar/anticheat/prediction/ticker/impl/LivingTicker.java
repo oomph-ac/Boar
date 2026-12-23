@@ -11,6 +11,7 @@ import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.enchantment.Enchantment;
+import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
@@ -174,7 +175,9 @@ public class LivingTicker extends EntityTicker {
                 player.stateVector.velocity.y = -0.15F;
             }
 
-            if (onAscendable && Math.abs(player.claim.delta().y) - 0.15F < 0.01F) {
+            // With Levitation the claimed velocity is the one after the levitation: after a sink it is no more than what the levitation adds.
+            final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
+            if (onAscendable && (levitation == null ? Math.abs(player.claim.delta().y) - 0.15F < 0.01F : player.claim.delta().y <= (levitation.getAmplifier() + 1) * 0.01F)) {
                 player.getMovementTrace().log("descend: scaffolding, y velocity set to -0.15");
                 player.stateVector.velocity.y = -0.15F;
                 player.scaffoldDescend = true;
