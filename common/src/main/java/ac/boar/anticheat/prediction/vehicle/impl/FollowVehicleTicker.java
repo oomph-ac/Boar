@@ -31,7 +31,7 @@ public class FollowVehicleTicker extends VehicleTicker {
             this.vehicle.needsVehicleRestart = true;
             cache = this.vehicle.matchesMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
         }
-        this.vehicle.bodyIsVehicle = false;
+        this.vehicle.boarSimulatesRide = false;
         this.player.stateVector.velocity = Vec3.ZERO.clone();
 
         if (cache == null || cache.getCurrent() == null) {

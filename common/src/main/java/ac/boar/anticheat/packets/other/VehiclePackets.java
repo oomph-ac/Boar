@@ -121,7 +121,7 @@ public class VehiclePackets {
 
     // For a rider with an exit flag, and when the vehicle is removed, the client looks for the exit from the vehicle. Where Boar cannot tell where that search ends, it puts the rider at the vehicle's feet while it simulates the vehicle's body.
     public static void leaveAtVehicle(final BoarPlayer player, final VehicleData vehicle) {
-        if (vehicle.bodyIsVehicle) {
+        if (vehicle.boarSimulatesRide) {
             player.setPos(vehicle.body.position().clone());
         }
     }

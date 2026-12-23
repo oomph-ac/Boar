@@ -659,7 +659,7 @@ public final class BoarPlayer extends PlayerData {
     // The body the player's inputs move: the vehicle's while Boar simulates the vehicle the player drives, else the player's own.
     public MovingBody mover() {
         final VehicleData vehicle = this.getVehicleData();
-        return vehicle != null && vehicle.bodyIsVehicle ? vehicle.body : this.ownBody;
+        return vehicle != null && vehicle.boarSimulatesRide ? vehicle.body : this.ownBody;
     }
 
     public float getPositionUlp() {

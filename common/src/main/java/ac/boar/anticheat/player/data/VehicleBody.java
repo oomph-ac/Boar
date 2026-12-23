@@ -31,7 +31,7 @@ public final class VehicleBody implements MovingBody {
 
     // Starts the simulation of this body here, with no earlier move.
     public void start(final Vec3 position, final Vec3 velocity) {
-        this.vehicle.bodyIsVehicle = true;
+        this.vehicle.boarSimulatesRide = true;
         this.setPosition(position, false);
         this.stateVector.prevPosition = position.clone();
         this.stateVector.velocity = velocity;

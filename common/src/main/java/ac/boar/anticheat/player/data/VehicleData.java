@@ -392,8 +392,8 @@ public class VehicleData {
     public boolean invalidVehicleInput;
     // Set only on the first controlled tick, before its interpolation and movement.
     public BoatRenderPose firstControlRenderPose;
-    // True while Boar simulates the vehicle's body, for a vehicle the client drives.
-    public boolean bodyIsVehicle;
+    // True while Boar simulates the vehicle's body, for a vehicle the client drives. It stays true on ticks that only hold the body still.
+    public boolean boarSimulatesRide;
     // The rider's last seat, null until the ride first seats the rider.
     public Vec3 riderSeat;
     // The rider's feet when the last ride input began, and before the ride's first input the player's feet before the mount.

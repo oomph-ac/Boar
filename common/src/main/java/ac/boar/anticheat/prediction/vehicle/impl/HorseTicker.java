@@ -88,7 +88,7 @@ public class HorseTicker extends VehicleTicker {
         // (see the class comment), and the mount tick (ticks == 0) returns in travelTick before commitOutcome.
         this.matchedClaimEligible = this.vehicle.horseMountWindow == VehicleData.HorseMountWindow.NONE;
         final EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
-        if (!this.vehicle.bodyIsVehicle) {
+        if (!this.vehicle.boarSimulatesRide) {
             this.vehicle.body.start(cache.getServerPosition().clone(), Vec3.ZERO.clone());
         }
         if (cache.getHorseGround().state() == HorseGround.State.UNKNOWN) {
