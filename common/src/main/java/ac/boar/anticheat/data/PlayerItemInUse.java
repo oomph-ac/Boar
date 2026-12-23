@@ -57,8 +57,6 @@ public class PlayerItemInUse {
     private boolean serverSentUsing;
     // The slowdown waits for the client's answer to the "using" metadata.
     private boolean waitsForAnswer;
-    // Server flags of the player that the client has not answered yet.
-    private int unansweredServerFlags;
     // The last server flags the client answered say "using".
     private boolean serverFlagUsing;
 
@@ -166,7 +164,7 @@ public class PlayerItemInUse {
         // A restart on the last tick of a confirmed use keeps the server's "using" flag as its confirmation.
         final boolean restarted = this.serverConfirmed && this.slot == this.player.compensatedInventory.heldItemSlot && this.isRestartedByClick();
         this.transactionStartTick = this.player.tick;
-        this.waitsForAnswer = this.unansweredServerFlags > 0 || this.hasCooldown(usedItem, identifier) || this.lacksAmmo(usedItem, item);
+        this.waitsForAnswer = this.player.unansweredServerFlags.stream().anyMatch(flags -> flags.containsKey(EntityFlag.USING_ITEM)) || this.hasCooldown(usedItem, identifier) || this.lacksAmmo(usedItem, item);
         this.serverConfirmed = restarted && this.serverFlagUsing && !this.waitsForAnswer;
         this.serverSentUsing = this.serverConfirmed;
         this.serverOnlyUse = false;
@@ -242,9 +240,8 @@ public class PlayerItemInUse {
         return this.fromServer && sentTick >= this.serverStartSentTick;
     }
 
-    // AssignSynchedActorDataSystem writes every flag, and StartOrStopUsingItemSystem (0x104a9d908) then stops a use whose flag is gone.
+    // AssignSynchedActorDataSystem writes every flag of the words the packet holds, and StartOrStopUsingItemSystem (0x104a9d908) then stops a use whose flag is gone.
     public void onServerFlagsSent(final boolean using) {
-        this.unansweredServerFlags++;
         if (this.transactionStartTick < 0) {
             return;
         }
@@ -257,10 +254,6 @@ public class PlayerItemInUse {
 
     public void onServerFlagsApplied(final boolean using) {
         this.serverFlagUsing = using;
-    }
-
-    public void onServerFlagsAnswered() {
-        this.unansweredServerFlags = Math.max(0, this.unansweredServerFlags - 1);
     }
 
     // The client slows itself from its own start, so the server's "using" is enough, unless flags without it may reach the client after the start and stop the use.
