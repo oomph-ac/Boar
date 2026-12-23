@@ -54,6 +54,7 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | `PlayerTicker.swimControl` | `PlayerBoundingBoxStateUpdateSystem` for the block at the eyes, `SwimControlSystem` | `registerMovementInputSystems` 1015f4928, `registerActorAiStepSystems` 1015fc6a4 | yes |
 | The engines' `travel` | `GroundTravelTypeSystem`, `WaterTravelSystem`, `LavaTravelSystem`, `GlideMoveSystem` | `registerActorTravelSystems` 1015ef09c | yes |
 | `EntityTicker.doSelfMove` and `Collider` | `SneakMovementSystem`, `ConfigureDepenetration`, `ActorMoveSystem`, `UpdateDepenetration`, `AutoStepSystem`, `FinalizeMoveSystem` | `registerActorMoveSystems` 1015eb900 | yes |
+| `EntityTicker.restituteMovementAfterCollisions` | `ComputeEntityRestitutionSystem`, `ComputeBlockRestitutionSystem`, `ResetHorizontalVelocitySystem`, `ResetVerticalVelocitySystem`, `ApplyRestitutionSystem`, `RequestGravityCorrectionSystem` | Not looked up | |
 | The engines' `finalizeMovement` | Not confirmed by name in the registration functions. | | |
 | `LivingTicker.applyEffectsFromBlocks` | The entity inside systems | `registerEntityInsideSystems` 101610390 | mixed: yes for `EntityInsideSystem` and the block slowdown systems; no for `InsideGenericBlockSystem`, the sweet berry bush, honey and end portal systems |
 
