@@ -161,6 +161,9 @@ public class TeleportHandler {
         final boolean lava = touches(player, startBox, Fluid.LAVA) || touches(player, endBox, Fluid.LAVA);
         // Water, lava and a glide also pull a player without gravity down.
         final float airGravity = player.actorDataFlag.has(EntityFlag.HAS_GRAVITY) ? PlayerData.GRAVITY : 0, maxGravity = Math.max(airGravity, gliding ? PlayerData.GRAVITY : lava ? 0.02F : water ? 0.005F : 0);
+        final boolean flying = player.abilities.travelsFlying();
+        // The fly speed can be negative: the client then flies backward.
+        final float flightPush = flying ? Math.abs(player.getFlyingSpeed()) : 0;
         float maxY, minY, maxLength;
         // The y above which a glide's lift costs it horizontal speed
         float liftFrom = Float.MAX_VALUE;
@@ -169,18 +172,19 @@ public class TeleportHandler {
         if (first) {
             maxY = velocity.y + EXEMPT_VELOCITY_MARGIN;
             minY = velocity.y - EXEMPT_VELOCITY_MARGIN;
-            maxLength = length + EXEMPT_VELOCITY_MARGIN;
+            maxLength = length + Math.max(EXEMPT_VELOCITY_MARGIN, flightPush);
         } else {
             // Water, lava, a glide and a flight with no key held have a drag of their own, so the bound keeps at least what the player keeps with modifiers of 1.
             final float drag = Math.max(player.getVerticalDrag(), 0.98F);
             maxY = (velocity.y - airGravity) * drag;
             minY = (velocity.y - maxGravity) * drag;
-            final float blockFriction = groundAtStart ? player.compensatedWorld.getBlockState(start.down(0.1F).toVector3i(), 0).getFriction() : 1;
-            float friction = Math.max(player.getHorizontalDrag(blockFriction, player.abilities.travelsFlying(), null), blockFriction * 0.91F);
-            // The push of the tick: on the ground the walk at the speed attribute (with Speed and the sprint) on the block's friction, and a sprint jump's 0.2 for a jump that rose or met a ceiling, and in the air the sprint's 0.026.
+            // A flight can hover right over a block without being on the ground.
+            final float blockFriction = groundAtStart && !flying ? player.compensatedWorld.getBlockState(start.down(0.1F).toVector3i(), 0).getFriction() : 1;
+            float friction = Math.max(player.getHorizontalDrag(blockFriction, flying, null), blockFriction * 0.91F);
+            // The push of the tick: in a flight the flight's, on the ground the walk at the speed attribute (with Speed and the sprint) on the block's friction, and a sprint jump's 0.2 for a jump that rose or met a ceiling, and in the air the sprint's 0.026.
             final boolean jumped = player.input.has(PlayerAuthInputData.START_JUMPING) && player.actorDataFlag.has(EntityFlag.SPRINTING) && (player.claim.nativeOriginY() > player.prevClaim.nativeOriginY() || ceilingOver(player, start.x, start.y, start.z));
             final float ratio = 0.54600006F / (blockFriction * 0.91F);
-            final float push = groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
+            final float push = flying ? flightPush : groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
             if (water) {
                 // A swim up adds 0.04 and a sneak takes 0.04, the swim control moves the velocity at most 0.085 of the way to 1 or -1, and the water keeps 0.8 of the velocity, or 0.9 of the horizontal in a sprint.
                 maxY = Math.max(maxY, (velocity.y + Math.max(0.04F, 0.085F * Math.max(0, 1 - velocity.y))) * 0.8F);
