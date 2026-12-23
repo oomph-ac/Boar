@@ -1,10 +1,8 @@
 package ac.boar.anticheat.prediction.ticker.impl;
 
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
-import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
-import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
@@ -12,8 +10,6 @@ import ac.boar.mappings.block.Blocks;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
-
-import java.util.Map;
 
 public class PlayerTicker extends LivingTicker {
     public PlayerTicker(BoarPlayer player) {
@@ -25,26 +21,9 @@ public class PlayerTicker extends LivingTicker {
         final float rawInputLen = moveVector.horizontalLength();
 
         Vec3 input = super.applyInput(moveVector);
-        boolean sneaking = player.actorDataFlag.has(EntityFlag.SNEAKING) || player.input.has(PlayerAuthInputData.STOP_SNEAKING);
-        final boolean sneakSlowdown = (sneaking || player.ticksSinceCrawling > 0 || player.actorDataFlag.has(EntityFlag.GLIDING)) && !player.isInLava() && !player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE);
-        if (sneakSlowdown) {
-            player.ticksSinceCanSlowdown++;
-
-            float sneakingMultiplier = 0.3f;
-
-            // Player don't get affected by swift sneak the first 2 ticks.
-            if (player.ticksSinceCanSlowdown > 2) {
-                final Map<Enchantment, Integer> enchantments = CompensatedInventory.getEnchantments(player.compensatedInventory.armorContainer.getBacking(2).getData());
-                if (enchantments.containsKey(Enchantment.SWIFT_SNEAK)) {
-                    sneakingMultiplier += player.sneakingAttributeModifier;
-                }
-            }
-
-            input = input.multiply(MathUtil.clamp(sneakingMultiplier, 0, 1));
-            player.getMovementTrace().log("input: sneak slowdown x" + MathUtil.clamp(sneakingMultiplier, 0, 1)
-                    + ", input=" + input);
-        } else {
-            player.ticksSinceCanSlowdown = 0;
+        if (player.sneaking.multiplier != 1 && !player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE)) {
+            input = input.multiply(player.sneaking.multiplier);
+            player.getMovementTrace().log("input: sneak slowdown x" + player.sneaking.multiplier + ", input=" + input);
         }
 
         final boolean usingFlag = player.actorDataFlag.has(EntityFlag.USING_ITEM);
