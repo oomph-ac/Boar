@@ -17,6 +17,7 @@ import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
+import ac.boar.anticheat.prediction.DolphinBoost;
 import ac.boar.anticheat.prediction.EarlyVelocityRetry;
 import ac.boar.anticheat.prediction.MoveTowardsClosestSpaceSystem;
 import ac.boar.anticheat.prediction.PredictionRunner;
@@ -155,6 +156,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("MoveTowardsClosestSpaceSystem", this::moveTowardsClosestSpace, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: SpinHitRetry", this::spinHitRetry)
+            .register("Boar: DolphinBoost.retry", this::dolphinBoostRetry)
             .register("Boar: CollisionRetry", this::collisionRetry)
             .register("Boar: BoatTopRetry", this::boatTopRetry)
             .register("Boar: EarlyVelocityRetry", this::earlyVelocityRetry)
@@ -429,6 +431,13 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean spinHitRetry(final InputTick tick) {
         if (tick.runner != null) {
             SpinHitRetry.attempt(tick.player, tick.start, tick.rerun);
+        }
+        return true;
+    }
+
+    private boolean dolphinBoostRetry(final InputTick tick) {
+        if (tick.runner != null) {
+            DolphinBoost.retry(tick.player, tick.start, tick.rerun);
         }
         return true;
     }
