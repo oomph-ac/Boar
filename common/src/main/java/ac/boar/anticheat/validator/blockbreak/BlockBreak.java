@@ -772,13 +772,12 @@ public class BlockBreak extends BaseCheck {
                 this.fastestLevel(Effect.MINING_FATIGUE, false), slowedOffGround, !aquaAffinity && this.headInWater());
     }
 
-    // Whether the player is off the ground. In a loading screen Boar runs no move of the player, so its ground flag stays as it was. There, until Boar has the chunk
-    // under the player, for at most LOADING_GROUND_INPUTS after the screen began, Boar does not know the client's flag, and the rate takes the faster one, on the
-    // ground. Once Boar has that chunk, the player is on the ground with a block of Boar's world right under its feet, other than one its box is already in.
+    // Whether the player is off the ground. In a loading screen Boar runs no move of the player, so its ground flag stays as it was. There, until Boar has the section
+    // with the player's eyes, for at most LOADING_GROUND_INPUTS after the screen began, Boar does not know the client's flag, and the rate takes the faster one, on
+    // the ground. Once Boar has that section, the player is on the ground with a block of Boar's world right under its feet, other than one its box is already in.
     private boolean offGround() {
         if (player.inLoadingScreen) {
-            final Vec3 position = player.stateVector.position;
-            if (player.compensatedWorld.isChunkLoadedAt(position.x, position.z)) {
+            if (player.compensatedWorld.isLoadedAt(player.nativePosition())) {
                 final Box box = player.aabbShape.boundingBox;
                 final Box inside = box.withMinY(box.minY + GROUND_PROBE);
                 for (final Box block : player.compensatedWorld.collectColliders(List.of(), box.withMaxY(box.minY).withMinY(box.minY - GROUND_PROBE))) {

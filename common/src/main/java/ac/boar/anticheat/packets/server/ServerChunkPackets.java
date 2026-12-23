@@ -6,6 +6,7 @@ import ac.boar.anticheat.ack.types.BlockUpdateAck;
 import ac.boar.anticheat.ack.types.ChunkLoadAck;
 import ac.boar.anticheat.ack.types.ChunkRestoreAck;
 import ac.boar.anticheat.ack.types.ChunkRadiusUpdateAck;
+import ac.boar.anticheat.ack.types.RequestedChunkLoadAck;
 import ac.boar.anticheat.ack.types.SubChunkLoadAck;
 import ac.boar.anticheat.compensated.world.cache.ChunkSectionCache;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -47,7 +48,7 @@ public class ServerChunkPackets {
         }
         // Sub-chunk request mode is enabled - actual chunk data will arrive in SubChunkPackets.
         if (packet.isRequestSubChunks()) {
-            fillSectionsAboveLimit(player, packet);
+            loadRequestedChunk(player, packet);
             return;
         }
 
@@ -202,27 +203,21 @@ public class ServerChunkPackets {
         player.sendLatencyStack(new BlockEntityUpdateAck(packet.getBlockPosition(), packet.getData()));
     }
 
-    private static void fillSectionsAboveLimit(BoarPlayer player, LevelChunkPacket packet) {
-        final int limit = packet.getSubChunkLimit();
-        if (limit < 0 || packet.getDimension() < 0 || packet.getDimension() > 2) {
+    private static void loadRequestedChunk(final BoarPlayer player, final LevelChunkPacket packet) {
+        if (packet.getDimension() < 0 || packet.getDimension() > 2) {
             return;
         }
 
         final Dimension dimension = DimensionUtil.dimensionFromId(packet.getDimension());
-        final int sectionCount = dimension.height() >> 4;
+        // The client asks for the sections below the limit, all of them with a limit of -1, and fills the others of a new column with air (LevelChunk::setClientNeedsToRequestSubchunks 0x10a09daac).
+        final int firstAirSection = packet.getSubChunkLimit() < 0 ? dimension.height() >> 4 : packet.getSubChunkLimit();
         final BoarChunkSection air = Boar.getInstance().getChunkCache().allAirSection(player.gameContent.blocks().airId());
-        // The client never requests these sections. It fills each one with air when the chunk arrives
-        // (LevelChunk::setClientNeedsToRequestSubchunks 0x10a09daac), and later block updates land in them block by block,
-        // from UpdateBlockPacket and UpdateSubChunkBlocksPacket alike (UpdateSubChunkBlocksPacket handler lambda 0x10311a46c).
-        // So they are known air, the same as a sub-chunk the server answered with "all air".
-        for (int sectionY = limit; sectionY < sectionCount; sectionY++) {
-            final SubChunkLoadAck ack = new SubChunkLoadAck(packet.getChunkX(), packet.getChunkZ(), sectionY, dimension, air, true);
-            if (player.pendingDimensionSwitches > 0) {
-                player.queueAcknowledgment(ack);
-            } else {
-                player.undoIfDropped(() -> new ChunkRestoreAck(player.compensatedWorld.saveChunk(packet.getChunkX(), packet.getChunkZ())));
-                player.dispatchAcknowledgment(ack);
-            }
+        final RequestedChunkLoadAck ack = new RequestedChunkLoadAck(packet.getChunkX(), packet.getChunkZ(), dimension, firstAirSection, air);
+        if (player.pendingDimensionSwitches > 0) {
+            player.queueAcknowledgment(ack);
+        } else {
+            player.undoIfDropped(() -> new ChunkRestoreAck(player.compensatedWorld.saveChunk(packet.getChunkX(), packet.getChunkZ())));
+            player.dispatchAcknowledgment(ack);
         }
     }
 
@@ -245,6 +240,13 @@ public class ServerChunkPackets {
             return;
         }
         player.compensatedWorld.put(ack.chunkX(), ack.chunkZ(), ack.sections(), ack.knownSections());
+    }
+
+    public static void applyRequestedChunkLoad(final BoarPlayer player, final RequestedChunkLoadAck ack) {
+        if (ack.dimension() != player.compensatedWorld.getDimension()) {
+            return;
+        }
+        player.compensatedWorld.putRequested(ack.chunkX(), ack.chunkZ(), ack.firstAirSection(), ack.air());
     }
 
     public static void applySubChunkLoad(final BoarPlayer player, final SubChunkLoadAck ack) {
