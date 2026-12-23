@@ -15,9 +15,11 @@ import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.validator.place.GhostBlocks;
 import ac.boar.anticheat.compensated.world.CompensatedWorldImpl;
 import ac.boar.anticheat.content.GameContent;
+import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.FluidState;
 import ac.boar.anticheat.data.PlayerItemInUse;
+import ac.boar.anticheat.data.PlayerSleep;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.enchantment.Enchantment;
@@ -33,6 +35,7 @@ import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
+import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.util.LatencyUtil;
 import ac.boar.anticheat.util.Dimension;
@@ -156,6 +159,8 @@ public final class BoarPlayer extends PlayerData {
 
     @Getter
     private final PlayerItemInUse itemInUse = new PlayerItemInUse(this);
+
+    public final PlayerSleep sleep = new PlayerSleep(this);
 
     // The /boar debug command writes this from another thread.
     @Getter
@@ -356,10 +361,10 @@ public final class BoarPlayer extends PlayerData {
         this.packetInjector.injectClientPacket(packet);
     }
 
-    // The server's NO_AI flag, once the client has it: the client then does not move the player or let it jump, though it still sends the keys held.
-    // Servers use it to freeze players, such as Dragonfly's Player#SetImmobile before a duel starts.
+    // While the player sleeps, or has the server's NO_AI flag once the client has it, the client does not move the player or let it jump, though it still sends the keys held.
+    // Servers use the flag to freeze players, such as Dragonfly's Player#SetImmobile before a duel starts.
     public boolean isImmobile() {
-        return this.actorDataFlag.has(EntityFlag.NO_AI);
+        return this.actorDataFlag.has(EntityFlag.NO_AI) || this.sleep.isAsleep();
     }
 
     // The client's PassengerComponent: a ride of an actor the client has, or a static seat. A link to an actor the client does not have makes no passenger.
@@ -619,6 +624,15 @@ public final class BoarPlayer extends PlayerData {
     public void setPos(final Vec3 vec3, final boolean prev) {
         super.setPos(vec3, prev);
         this.nativeOriginY = this.getPlayerYOffset() + vec3.y; // done in FinalizeMoveSystemImpl::tickFinalizeMoveSystem
+    }
+
+    // The client's box is the synched width and height times SCALE, each side at least 0.005, and it keeps its box for a width of 1e9 or more (UpdateBoundingBox::baseSetSize).
+    public void updateBox(final float eyeHeight) {
+        final float width = Math.max(this.synchedWidth * this.synchedScale - 1.0E-4F, 0.005F);
+        if (width < 1.0E9F) {
+            this.setDimensions(EntityDimensions.fixed(width, Math.max(this.synchedHeight * this.synchedScale, 0.005F)).withEyeHeight(eyeHeight));
+            this.setBoundingBox(PositionPassenger.feet(this));
+        }
     }
 
     // The position as the client holds it and sends it.
