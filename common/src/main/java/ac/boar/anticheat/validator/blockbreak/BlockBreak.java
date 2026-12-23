@@ -224,10 +224,6 @@ public class BlockBreak extends BaseCheck {
             this.outOfReachBlock = null;
         }
 
-        if (player.getWorldAccessor().isItemFrameAt(blockPosition)) {
-            return true;
-        }
-
         final BoarBlockState state = player.compensatedWorld.getBlockState(blockPosition, 0);
         // The client starts and moves a break on a block its item cannot mine as on any other, and its steps there add nothing (PlayerDestroy::getDestroyProgress
         // 0x1094bc23c) until the player holds an item that can. Boar drops the action but keeps the break.
@@ -412,9 +408,6 @@ public class BlockBreak extends BaseCheck {
     public boolean destroyBlock(final Vector3i position) {
         final boolean inInput = this.destroyInInput;
         this.destroyInInput = false;
-        if (player.getWorldAccessor().isItemFrameAt(position)) {
-            return true;
-        }
         if (inInput) {
             return this.completes(position, "destroy transaction", false);
         }

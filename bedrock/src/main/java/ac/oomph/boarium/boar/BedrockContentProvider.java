@@ -1,5 +1,6 @@
 package ac.oomph.boarium.boar;
 
+import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.content.ContentProvider;
 import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.data.block.BlockStateFactory;
@@ -17,12 +18,15 @@ import ac.boar.mappings.item.ItemMappings;
 import ac.oomph.boarium.boar.blocks.BedrockBlock;
 import ac.oomph.boarium.boar.blocks.BedrockBlockMappings;
 import ac.oomph.boarium.boar.blocks.BedrockBlockTable;
+import ac.oomph.boarium.boar.blocks.BedrockBlockUnion;
 import ac.oomph.boarium.boar.blocks.BedrockPalette;
 import ac.oomph.boarium.boar.blocks.BedrockProperties;
 import ac.oomph.boarium.boar.blocks.BedrockState;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
 import org.cloudburstmc.protocol.common.DefinitionRegistry;
+
+import java.util.Set;
 
 /**
  * Boar's content for a Bedrock client: the vanilla tables of the client's version, and the custom content of the packets that start its game.
@@ -32,6 +36,20 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
     public static final BedrockContentProvider INSTANCE = new BedrockContentProvider();
 
     private BedrockContentProvider() {
+    }
+
+    /**
+     * Loads the vanilla tables of a protocol, so that a bad one fails at start with its cause, not at a login.
+     *
+     * @return false when Boar has none for it
+     */
+    public static boolean load(int protocol) {
+        if (BedrockBlockTable.forProtocol(protocol) == null) {
+            return false;
+        }
+        BedrockBlockUnion.get().toShared(protocol, 0);
+        BedrockItems.forProtocol(protocol);
+        return true;
     }
 
     /**
@@ -100,6 +118,9 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
 
     @Override
     public void finalizeEntityMappings(ReferencePopulator<EntityType> typePopulator, ReferencePopulator<EntityDefinition> definitionPopulator) {
-        BedrockEntities.populate(typePopulator, definitionPopulator);
+        final Set<String> unmatched = BedrockEntities.populate(typePopulator, definitionPopulator);
+        if (!unmatched.isEmpty()) {
+            Boar.getInstance().getPlatform().logger().info("Boar's entity references with no Bedrock entity, left empty: " + unmatched);
+        }
     }
 }

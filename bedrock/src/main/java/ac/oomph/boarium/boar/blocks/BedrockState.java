@@ -73,7 +73,7 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
     static {
         for (int i = 0; i < TABLE.paletteSize(); i++) {
             String name = TABLE.name(i);
-            // Sturdy means one full-cube box, as in Boar's Geyser adapter (SolidCollision). Bedrock's isSolid is not used, since it is false for glass, leaves and ice.
+            // Sturdy means one full-cube box. Bedrock's isSolid is not used, since it is false for glass, leaves and ice.
             FACE_STURDY.set(i, Arrays.equals(TABLE.collision(i), FULL_CUBE));
             // A snow layer of height 0 is Java's single layer.
             boolean replaceable = name.equals("minecraft:snow_layer") ? TABLE.states(i).getInt("height") == 0 : REPLACEABLE_NAMES.contains(name) || name.startsWith("minecraft:light_block_");
@@ -87,7 +87,7 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
         }
     }
 
-    // Like Geyser, an ID that BedrockPalette never gives is air.
+    // An ID that BedrockPalette never gives is air.
     public BedrockState {
         intermediaryId = intermediaryId >= 0 && intermediaryId <= BedrockPalette.UNKNOWN_ID ? intermediaryId : AIR;
     }
@@ -163,7 +163,7 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
         return create(changed, this.getPosition, this.getLayer);
     }
 
-    // Null when the block does not have the property, as with Geyser.
+    // Null when the block does not have the property.
     @Override
     @SuppressWarnings("unchecked")
     public <T extends Comparable<T>> T get(Property<T> property) {
@@ -278,12 +278,6 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
     @Override
     public List<Box> connectionCollisionOverride(BoarPlayer player, Vector3i pos) {
         return this.isVanilla() ? BedrockConnections.collisionOverride(player, this.intermediaryId, pos.getX(), pos.getY(), pos.getZ()) : null;
-    }
-
-    // The 1.26.30 states of fences, panes, bars, chorus plants and stairs hold no connections, so connectionCollisionOverride builds those shapes instead.
-    @Override
-    public BoarBlockState applyConnectionShape(BoarPlayer player, BoarBlockState self, Vector3i pos) {
-        return self;
     }
 
     // Boar keeps friction in its state classes, not in the delegate, and asks them for the boxes at a position.

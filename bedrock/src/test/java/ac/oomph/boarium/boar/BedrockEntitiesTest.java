@@ -6,6 +6,8 @@ import ac.boar.mappings.entity.EntityDefinition;
 import ac.boar.mappings.entity.EntityType;
 import org.junit.jupiter.api.Test;
 
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,7 +50,7 @@ class BedrockEntitiesTest {
         Reference<EntityDefinition> player = definitions.defer("minecraft:player");
         Reference<EntityDefinition> birchBoat = definitions.defer("minecraft:birch_boat");
 
-        BedrockEntities.populate(types, definitions);
+        assertEquals(Set.of("minecraft:birch_boat"), BedrockEntities.populate(types, definitions));
 
         assertEquals("minecraft:player", player.find().orElseThrow().identifier());
         assertEquals(1.62001F, player.find().orElseThrow().offset());

@@ -1,5 +1,7 @@
 package ac.oomph.boarium.boar.blocks;
 
+import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.BoarLogger;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BlockMappingInfo;
@@ -19,8 +21,6 @@ import org.cloudburstmc.protocol.bedrock.data.BlockPropertyData;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleBlockDefinition;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -51,7 +51,6 @@ import java.util.stream.IntStream;
  * Boar treats a custom state it cannot read the boxes of, or a runtime ID the palette does not define, as a full 1x1x1 block.
  */
 public final class BedrockPalette {
-    private static final Logger LOG = LoggerFactory.getLogger(BedrockPalette.class);
     private static final BedrockBlockTable TABLE = BedrockBlockTable.get();
     private static final int MAX_NBT_DEPTH = 256;
     // Bounds the custom states Boar hashes for one palette.
@@ -214,7 +213,7 @@ public final class BedrockPalette {
         Vanilla vanilla = Vanilla.of(table);
         // The palette cache hashes the blocks' NBT, and the NBT library hashes a nested tag by recursion, so a very deep one overflows the stack.
         if (tooDeep(startGame.getBlockProperties())) {
-            LOG.error("StartGame has custom blocks nested deeper than {} tags, which Boar does not read, so Boar treats {} as unknown", MAX_NBT_DEPTH, startGame.isBlockNetworkIdsHashed() ? "their block IDs" : "every block ID");
+            log().error("StartGame has custom blocks nested deeper than " + MAX_NBT_DEPTH + " tags, which Boar does not read, so Boar treats " + (startGame.isBlockNetworkIdsHashed() ? "their block IDs" : "every block ID") + " as unknown");
             return (startGame.isBlockNetworkIdsHashed() ? vanilla.unreadHashed : vanilla.unknown).mappingInfo();
         }
         Key key = new Key(startGame.isBlockNetworkIdsHashed(), List.copyOf(startGame.getBlockProperties()));
@@ -314,7 +313,7 @@ public final class BedrockPalette {
                 skipped.add(data.getName());
             }
         }
-        warn(skipped, "A copy of custom block {} has no vanilla_block_data compound, so the client skips that copy, and so does Boar{}");
+        warn(skipped, "A copy of custom block %s has no vanilla_block_data compound, so the client skips that copy, and so does Boar");
         List<CustomBlock> blocks = new ArrayList<>();
         CustomCollision.Budget collisionBudget = new CustomCollision.Budget();
         CustomCollision.Budget componentsBudget = new CustomCollision.Budget();
@@ -331,10 +330,10 @@ public final class BedrockPalette {
                     withComponents.add(data.getName());
                 }
             }
-            warn(merged, "StartGame gives vanilla block {} traits whose states it already has, so the client keeps its states, and so does Boar{}");
+            warn(merged, "StartGame gives vanilla block %s traits whose states it already has, so the client keeps its states, and so does Boar");
             // One line for all of them, since Geyser gives 98 vanilla blocks components on 26.50 and later
             if (!withComponents.isEmpty()) {
-                LOG.warn("StartGame gives components or permutations to vanilla blocks, {} of them ({}), which the client adds to those blocks and which can change their collision shapes, but Boar keeps the vanilla shapes", withComponents.size(), examples(withComponents));
+                log().warn("StartGame gives components or permutations to vanilla blocks, " + withComponents.size() + " of them (" + examples(withComponents) + "), which the client adds to those blocks and which can change their collision shapes, but Boar keeps the vanilla shapes");
             }
             Set<String> archetypes = new LinkedHashSet<>();
             for (BlockPropertyData data : byName.values()) {
@@ -350,10 +349,10 @@ public final class BedrockPalette {
                 }
                 blocks.add(block);
             }
-            warn(archetypes, "Custom block {} has a block archetype, whose block class Boar does not know, so Boar treats its block IDs as unknown{}");
+            warn(archetypes, "Custom block %s has a block archetype, whose block class Boar does not know, so Boar treats its block IDs as unknown");
             return blocks.isEmpty() ? shared.of(key.hashed()) : new BedrockPalette(shared, key.hashed(), blocks, false);
         } catch (IllegalArgumentException e) {
-            LOG.error("StartGame has custom blocks Boar cannot read ({}), so Boar treats {} as unknown", e.getMessage(), key.hashed() ? "their block IDs" : "every block ID");
+            log().error("StartGame has custom blocks Boar cannot read (" + e.getMessage() + "), so Boar treats " + (key.hashed() ? "their block IDs" : "every block ID") + " as unknown");
             return key.hashed() ? shared.unreadHashed : shared.unknown;
         }
     }
@@ -487,14 +486,18 @@ public final class BedrockPalette {
         return false;
     }
 
-    // Logs each of these block names with this message, which takes the name and a suffix for the last name logged, up to MAX_WARNED_NAMES of them
+    private static BoarLogger log() {
+        return Boar.getInstance().getPlatform().logger();
+    }
+
+    // Logs each of these block names with this message, which takes the name, up to MAX_WARNED_NAMES of them
     private static void warn(Set<String> names, String message) {
         int warned = 0;
         for (String name : names) {
             if (++warned > MAX_WARNED_NAMES) {
                 break;
             }
-            LOG.warn(message, name, warned == MAX_WARNED_NAMES ? ", and logs no more such blocks of this palette" : "");
+            log().warn(message.formatted(name) + (warned == MAX_WARNED_NAMES ? ", and logs no more such blocks of this palette" : ""));
         }
     }
 
@@ -614,7 +617,7 @@ public final class BedrockPalette {
             this.warnedPlacements[index] = true;
             this.warnedNames++;
             String name = this.customBlocks[index].name();
-            LOG.warn("Boar does not place custom block {} before the server does, since {}{}", cut(name), reason, this.warnedNames == MAX_WARNED_NAMES ? ", and logs no more custom blocks of this palette" : "");
+            log().warn("Boar does not place custom block " + cut(name) + " before the server does, since " + reason + (this.warnedNames == MAX_WARNED_NAMES ? ", and logs no more custom blocks of this palette" : ""));
         }
     }
 
@@ -638,9 +641,9 @@ public final class BedrockPalette {
             String last = this.warnedNames == MAX_WARNED_NAMES ? ", and logs no more custom blocks of this palette" : "";
             String unknownComponents = "the friction, replaceability, mining values or tags of some states, or the interaction, of custom block " + block.name() + " (" + components + ")";
             if (shape == null) {
-                LOG.warn("Boar may not predict {}{}", unknownComponents, last);
+                log().warn("Boar may not predict " + unknownComponents + last);
             } else {
-                LOG.warn("Boar does not know the shape of custom block {} ({}), so it treats the states it cannot read as full 1x1x1 blocks{}{}", block.name(), shape, components == null ? "" : ". It also may not predict " + unknownComponents, last);
+                log().warn("Boar does not know the shape of custom block " + block.name() + " (" + shape + "), so it treats the states it cannot read as full 1x1x1 blocks" + (components == null ? "" : ". It also may not predict " + unknownComponents) + last);
             }
         }
     }
@@ -925,8 +928,8 @@ public final class BedrockPalette {
                 }
             }
             if (this.smallestMiss == Integer.MAX_VALUE) {
-                LOG.warn("Boar's {} custom block IDs have no free range for custom block {}, so it treats it, and each block that does not fit until IDs are freed, as a block it does not know{}", this.max, block.name(),
-                        this.quarantinedIds == 0 ? "" : ". " + this.quarantinedIds + " of them are held for a time after the last player of their block left");
+                log().warn("Boar's " + this.max + " custom block IDs have no free range for custom block " + block.name() + ", so it treats it, and each block that does not fit until IDs are freed, as a block it does not know"
+                        + (this.quarantinedIds == 0 ? "" : ". " + this.quarantinedIds + " of them are held for a time after the last player of their block left"));
             }
             this.smallestMiss = block.stateCount();
             return null;
@@ -1118,7 +1121,7 @@ public final class BedrockPalette {
             if (player != null) {
                 player.fault("unknown block runtime ID", "Boar does not know block runtime ID " + runtimeId + ", so it treats it as a full 1x1x1 block" + last, null, Fault.Action.NONE, true);
             } else {
-                LOG.warn("Boar does not know block runtime ID {}, so it treats it as a full 1x1x1 block{}", runtimeId, last);
+                log().warn("Boar does not know block runtime ID " + runtimeId + ", so it treats it as a full 1x1x1 block" + last);
             }
         }
 
