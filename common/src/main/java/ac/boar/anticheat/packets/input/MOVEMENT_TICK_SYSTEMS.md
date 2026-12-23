@@ -6,7 +6,7 @@
 
 The CMC column tells whether the client registers the system with the category `UsedInClientMovementCorrections`, for example through `IEntitySystems::registerTickingSystem<GameSystemCategory, UsedInServerPlayerMovement, UsedInClientMovementCorrections, EditorSystemCategory>` 10163fe44. On a correction, the client runs only the systems with this category again (`RewindSimulation::handleAdvanceAndRewind` 105bd5da8).
 
-R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `CollisionRetry`, `BoatTopRetry` and `EarlyVelocityRetry` run only the R steps again. This is not the client's CMC set: the retries keep the input of the first run, so they do not run the input steps again.
+R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBoost.retry`, `CollisionRetry`, `BoatTopRetry` and `EarlyVelocityRetry` run only the R steps again. This is not the client's CMC set: the retries keep the input of the first run, so they do not run the input steps again.
 
 ## The steps of one input
 
@@ -19,7 +19,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `Collision
 | 5 | `InitialTickFilterSystem::ValidChunkFilter` | `insideUnloadedChunk` | `InitialTickFilterSystem::ValidChunkFilter` (the name string at 10d6a2912; the entity tick `validChunkFilterTickEntity` 104a540bc) | `registerActorMovementTickSystems` 101612d14 | yes |
 | 6 | `Boar: MovementTrace.begin` | `MovementTrace.begin` | Boar | | |
 | 7 | `Boar: Reach.validatePending` | `Reach.validatePending` | Boar | | |
-| 8 | `Boar: BoarPlayer.tick, with TickMobEffectsSystem` | `BoarPlayer.tick` | `TickMobEffectsSystem` for the effects; Boar for the remote actors | `TickMobEffectsSystem::registerSystems` 1051dc17c | yes |
+| 8 | `Boar: BoarPlayer.tick, with TickMobEffectsSystem` | `BoarPlayer.tick` | `TickMobEffectsSystem` for the effects; `DolphinBoostSystem` for the search of a dolphin; Boar for the remote actors | `TickMobEffectsSystem::registerSystems` 1051dc17c, `DolphinBoostSystem::registerSystems` 105147e6c | yes |
 | 9 | `VehicleManagementSystems` | the ride and dismount code of `AuthInputPackets` | `TryExitVehicleSystem` and `ExitVehicleCleanupSystem`; `ExitVehicleSystem` and the other StopRiding systems | `registerActorNormalTickSystems` 101603b70 (the first two); `registerVehicleManagementSystems` 10160c62c (the others) | yes for the first two; no for `ExitVehicleSystem` and most StopRiding systems |
 | 10 | `Boar: follower histories` | `BoarPlayer.tickFollowerHistories` | Boar; `BoatMoveFrictionSystem` for the ticks under water of the boats this player does not steer | `BoatMove::registerMoveIntentSystems` 105b37620 | yes (`BoatMoveFrictionSystem`) |
 | 11 | `Boar: path of the input` | vehicle, teleport, seat, dead, loading screen, unloaded chunk, exempt, immobile (NO_AI or a sleep), or prediction | Boar. The dead, loading screen and immobile paths copy `MobTravelImmobileFilterSystem` and `ImmobileSystem`. | `registerActorAiStepSystems` 1015fc6a4 (`MobTravelImmobileFilterSystem`, `ImmobileSystem`) | yes (`ImmobileSystem`) |
@@ -29,15 +29,16 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `Collision
 | 15 R | `BlockClimberSystem` | `BlockClimberSystem.tick`, the flags for scaffolding and powder snow at and under the feet | `BlockClimberSystem` | `registerActorMovementTickSystems` 101612d14 | yes |
 | 16 R | `Boar: prediction result` | `PredictionRunner.storeResult` | Boar | | |
 | 17 | `Boar: SpinHitRetry` | `SpinHitRetry.attempt` | Boar | | |
-| 18 | `Boar: CollisionRetry` | `CollisionRetry.attempt` | Boar | | |
-| 19 | `Boar: BoatTopRetry` | `BoatTopRetry.attempt` | Boar | | |
-| 20 | `Boar: EarlyVelocityRetry` | `EarlyVelocityRetry.attempt` | Boar | | |
-| 21 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
-| 22 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
-| 23 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
-| 24 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost and the geyser boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
+| 18 | `Boar: DolphinBoost.retry` | `DolphinBoost.retry` | Boar | | |
+| 19 | `Boar: CollisionRetry` | `CollisionRetry.attempt` | Boar | | |
+| 20 | `Boar: BoatTopRetry` | `BoatTopRetry.attempt` | Boar | | |
+| 21 | `Boar: EarlyVelocityRetry` | `EarlyVelocityRetry.attempt` | Boar | | |
+| 22 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
+| 23 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
+| 24 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
+| 25 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide, geyser and dolphin boosts (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
 
-Steps 12 to 20 and step 22 run only on the prediction path, but step 15 runs on every path with the player's column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it.
+Steps 12 to 21 and step 23 run only on the prediction path, but step 15 runs on every path with the player's column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it.
 
 ## Inside step 13: PlayerTicker.tick
 
