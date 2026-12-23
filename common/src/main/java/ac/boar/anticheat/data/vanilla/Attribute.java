@@ -9,7 +9,8 @@ import lombok.RequiredArgsConstructor;
 public enum Attribute {
     MOVEMENT("minecraft:movement", 0.1F),
     FRICTION_MODIFIER("minecraft:friction_modifier", 1),
-    AIR_DRAG_MODIFIER("minecraft:air_drag_modifier", 1);
+    AIR_DRAG_MODIFIER("minecraft:air_drag_modifier", 1),
+    BOUNCINESS("minecraft:bounciness", 0);
 
     private final String identifier;
     private final float defaultValue;

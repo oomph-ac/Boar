@@ -26,4 +26,10 @@ public class HoneyBlockState extends AbstractBoarBlockState {
         player.stateVector.velocity = player.stateVector.velocity.multiply(0.40000001F, 1, 0.40000001F);
         player.stateVector.velocity.y = Math.max(-0.12F, player.stateVector.velocity.y);
     }
+
+    // HoneyBlock::getBounciness (109cdd494): -1 takes away the player's own bounce
+    @Override
+    public float getBlockBounciness() {
+        return -1;
+    }
 }

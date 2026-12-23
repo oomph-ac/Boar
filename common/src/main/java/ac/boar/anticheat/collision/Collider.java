@@ -292,9 +292,9 @@ public class Collider {
     }
 
     public record MoveResult(Vec3 requestedMovement, Vec3 clippedMovement, Box finalBox, List<CollisionRecord> records) {
-        // Near a chunk column the client does not have, no wall stops the velocity, a block's included (ResetHorizontalVelocitySystem::tick 104c0693c).
-        public boolean stopsHorizontalVelocity() {
-            return this.records.stream().noneMatch(CollisionRecord::missingColumn);
+        // Whether a chunk column the client does not have is near. No wall stops the velocity then, a block's included (ResetHorizontalVelocitySystem::tick 104c0693c), and the player's own bounciness does nothing (ComputeEntityRestitutionSystem::tick 1051240f4).
+        public boolean nearMissingColumn() {
+            return this.records.stream().anyMatch(CollisionRecord::missingColumn);
         }
     }
 
