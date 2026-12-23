@@ -119,7 +119,10 @@ public class CompensatedWorldImpl extends CompensatedWorld {
     public List<CollisionRecord> collectMovementColliders(final Box volume) {
         final List<CollisionRecord> records = new ArrayList<>();
         for (Box shape : this.getEntityCollisions(volume)) {
-            records.add(new CollisionRecord(shape, null, null));
+            records.add(new CollisionRecord(shape, null, null, false));
+        }
+        for (Box column : this.missingColumns(volume)) {
+            records.add(new CollisionRecord(column, null, null, true));
         }
         final int minX = GenericMath.floor(volume.minX - 1.0F);
         final int maxX = GenericMath.floor(volume.maxX + 1.0F);
@@ -148,13 +151,30 @@ public class CompensatedWorldImpl extends CompensatedWorld {
                     for (Box shape : state.findCollision(this.getPlayer(), position, volume, false)) {
                         // see BlockType::addCollisionShapes and BlockCollisionBoxComponent::addComponentCollisionShapes
                         if (shape.minX < shape.maxX && shape.minY < shape.maxY && shape.minZ < shape.maxZ && shape.intersects(volume)) {
-                            records.add(new CollisionRecord(shape, state, position));
+                            records.add(new CollisionRecord(shape, state, position, false));
                         }
                     }
                 }
             }
         }
         return records;
+    }
+
+    // The client takes each chunk column it does not have within 8 blocks of this box, the box's edges rounded toward 0, as a wall (BlockSourceVisitor::visitCollisionShapes 10973f904).
+    public List<Box> missingColumns(final Box box) {
+        final List<Box> columns = new ArrayList<>();
+        // This client also makes chunks itself, which Boar does not see.
+        if (this.getPlayer().clientSideGeneration) {
+            return columns;
+        }
+        for (int x = (int) box.minX - 8 >> 4; x <= (int) box.maxX + 8 >> 4; x++) {
+            for (int z = (int) box.minZ - 8 >> 4; z <= (int) box.maxZ + 8 >> 4; z++) {
+                if (this.getChunk(x, z) == null) {
+                    columns.add(new Box(x << 4, -100000, z << 4, (x << 4) + 16, 100000, (z << 4) + 16));
+                }
+            }
+        }
+        return columns;
     }
 
     public List<Box> collectColliders(List<Box> list, Box aABB) {
