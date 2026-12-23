@@ -30,7 +30,6 @@ public final class Velocity extends BaseCheck implements OffsetHandlerCheck {
                 && !player.isMovementExempted()
                 && player.actorGameType.gameType != GameType.CREATIVE
                 && player.actorGameType.gameType != GameType.SPECTATOR
-                && player.actorDataFlag.has(EntityFlag.HAS_GRAVITY)
                 && !player.actorDataFlag.has(EntityFlag.NO_AI)
                 && !player.dead
                 && player.getVehicleData() == null
