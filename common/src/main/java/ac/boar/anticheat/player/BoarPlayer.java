@@ -704,12 +704,11 @@ public final class BoarPlayer extends PlayerData {
         if (override != null) {
             return friction * override * 0.91F;
         }
-        final float frictionModifier = this.attributes.get(Attribute.FRICTION_MODIFIER).getValue();
-        // A client before 1.26.20 always moves as with the legacy flag.
+        // With the legacy flag the client sets a player's friction modifier back to 1 in every tick (ResetLegacyPlayerFrictionModifierSystem 104bf0de8). A client before 1.26.20 always moves as with the flag.
         if (this.actorDataFlag.has(EntityFlag.USES_LEGACY_FRICTION) || this.session.protocolVersion() < Bedrock_v975.CODEC.getProtocolVersion()) {
-            return friction * frictionModifier * 0.91F;
+            return friction * 0.91F;
         }
-        final float lost = (1 - friction) * (flying ? this.attributes.get(Attribute.AIR_DRAG_MODIFIER).getValue() : frictionModifier);
+        final float lost = (1 - friction) * this.attributes.get(flying ? Attribute.AIR_DRAG_MODIFIER : Attribute.FRICTION_MODIFIER).getValue();
         return (1 - Math.max(0, Math.min(lost, 1))) * this.getAirDrag(0.91F);
     }
 
