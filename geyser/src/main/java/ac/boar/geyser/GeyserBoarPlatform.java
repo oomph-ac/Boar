@@ -6,13 +6,11 @@ import ac.boar.anticheat.content.ContentProvider;
 import ac.boar.anticheat.data.block.BlockStateFactory;
 import ac.boar.anticheat.data.effect.EffectProvider;
 import ac.boar.anticheat.data.enchantment.EnchantmentProvider;
-import ac.boar.anticheat.data.inventory.ItemStackProvider;
 import ac.boar.anticheat.player.BoarPlayerManager;
 import ac.boar.anticheat.util.ReferencePopulator;
 import ac.boar.geyser.anticheat.data.block.GeyserBlockStateFactory;
 import ac.boar.geyser.anticheat.data.effect.GeyserEffectProvider;
 import ac.boar.geyser.anticheat.data.enchantment.GeyserEnchantmentProvider;
-import ac.boar.geyser.anticheat.data.inventory.GeyserItemStackProvider;
 import ac.boar.geyser.mappings.block.GeyserBlockMappings;
 import ac.boar.geyser.mappings.block.GeyserPropertyProvider;
 import ac.boar.geyser.mappings.item.GeyserItemMappings;
@@ -62,11 +60,6 @@ public record GeyserBoarPlatform(Path dataFolder, BoarLogger logger, BoarPlayerM
     @Override
     public EffectProvider effectProvider() {
         return GeyserEffectProvider.get();
-    }
-
-    @Override
-    public ItemStackProvider itemStackProvider() {
-        return GeyserItemStackProvider.get();
     }
 
     @Override

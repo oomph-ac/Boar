@@ -2,7 +2,6 @@ package ac.boar.anticheat.validator.inventory.click.craft;
 
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.container.impl.PlayerUIContainerCache;
-import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.Reference;
@@ -92,12 +91,12 @@ public abstract class CraftHandlerBase {
     }
 
     protected boolean is(final ItemData item, final Reference<Item> reference) {
-        return !ItemTransactionValidator.isEmpty(item) && BoarItemStack.of(this.player.getSession(), item).is(reference);
+        return !ItemTransactionValidator.isEmpty(item) && this.player.gameContent.items().stack(item).is(reference);
     }
 
     // One of this item, with the definition the client has for it.
     protected ItemData itemOf(final Reference<Item> reference) {
-        return BoarItemStack.of(this.player.getSession(), reference, 1).toItemData(this.player.getSession());
+        return this.player.gameContent.items().data(reference, 1);
     }
 
     // The enchantments of an item as the client saves them: an ench list of id and lvl.

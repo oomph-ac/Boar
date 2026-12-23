@@ -5,7 +5,7 @@ import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.data.block.BlockStateFactory;
 import ac.boar.anticheat.data.effect.EffectProvider;
 import ac.boar.anticheat.data.enchantment.EnchantmentProvider;
-import ac.boar.anticheat.data.inventory.ItemStackProvider;
+import ac.boar.anticheat.player.data.BlockMappingInfo;
 import ac.boar.anticheat.util.ReferencePopulator;
 import ac.boar.mappings.block.Block;
 import ac.boar.mappings.block.BlockMappings;
@@ -39,12 +39,9 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
      *
      * @param protocol the client's protocol, which picks the vanilla tables
      * @param startGame the StartGame the client was sent, which sets its block runtime IDs and adds the server's custom blocks
-     * @param items the item definitions of the client's first server, which it keeps for its whole game, or null when Boar does not have them
+     * @param items the item definitions of the client's first server, which it keeps for its whole game
      */
     public record GameStart(int protocol, StartGamePacket startGame, DefinitionRegistry<ItemDefinition> items) {
-        public GameStart(int protocol, StartGamePacket startGame) {
-            this(protocol, startGame, null);
-        }
     }
 
     // The caller must give the content's blocks to BedrockPalette.release once the player has left; players whose clients got the same StartGame share its palette.
@@ -52,7 +49,8 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
     public GameContent gameContent(GameStart start) {
         // GameMode::GameMode (0x109351210) picks the client's break messenger by this flag.
         GameContent.BreakMode breakMode = start.startGame().isServerAuthoritativeBlockBreaking() ? GameContent.BreakMode.SERVER_AUTHORITATIVE : GameContent.BreakMode.LEGACY;
-        return new GameContent(BedrockPalette.mappingInfo(BedrockBlockTable.forProtocol(start.protocol()), start.startGame()), BedrockItemComponents.of(start.protocol(), start.items()), breakMode);
+        BlockMappingInfo blocks = BedrockPalette.mappingInfo(BedrockBlockTable.forProtocol(start.protocol()), start.startGame());
+        return new GameContent(blocks, new BedrockGameItems(BedrockItems.forProtocol(start.protocol()), start.items(), blocks), breakMode);
     }
 
     @Override
@@ -72,11 +70,6 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
 
     @Override
     public ItemMappings loadItemMappings() {
-        return BedrockItems.INSTANCE;
-    }
-
-    @Override
-    public ItemStackProvider itemStackProvider() {
         return BedrockItems.INSTANCE;
     }
 

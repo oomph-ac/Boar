@@ -248,7 +248,7 @@ public final class ItemTransactionValidator {
                             // too many issues since it would result in a slow-down if anything with no benefits to a cheater.
                             // TODO: Look into potential inventory bugs
                             if ((isEmpty(SD1) || UnknownItem.is(SD1)) && !isEmpty(packet.getItemInHand())) {
-                                final BoarItemStack claimed = BoarItemStack.of(player.getSession(), packet.getItemInHand());
+                                final BoarItemStack claimed = player.gameContent.items().stack(packet.getItemInHand());
                                 if (claimed.item() != null) {
                                     this.handleUseClick(packet.getItemInHand(), claimed.item());
                                 }
@@ -266,7 +266,7 @@ public final class ItemTransactionValidator {
                             return true;
                         }
 
-                        BoarItemStack item = BoarItemStack.of(player.getSession(), SD1);
+                        BoarItemStack item = player.gameContent.items().stack(SD1);
                         if (item.is(Items.FIREWORK_ROCKET) && player.actorDataFlag.has(EntityFlag.GLIDING)) {
 //                            player.glideBoostTicks = 20; // Latest geyser break this.
                         }
@@ -539,7 +539,7 @@ public final class ItemTransactionValidator {
     // BucketItem::_useOn leaves a player in creative the full bucket.
     private void emptyHeldBucket(final CompensatedInventory inventory) {
         if (player.actorGameType.gameType != GameType.CREATIVE) {
-            inventory.inventoryContainer.set(inventory.heldItemSlot, BoarItemStack.of(player.getSession(), Items.BUCKET, 1).toItemData(player.getSession()));
+            inventory.inventoryContainer.set(inventory.heldItemSlot, player.gameContent.items().data(Items.BUCKET, 1));
         }
     }
 

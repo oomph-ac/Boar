@@ -2,6 +2,7 @@ package ac.boar.geyser.player;
 
 import ac.boar.anticheat.ack.BatchAcknowledgmentTransport;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
+import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.BoarPlayerManager;
@@ -11,6 +12,7 @@ import ac.boar.anticheat.player.data.BlockMappingInfo;
 import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.protocol.BoarConnection;
 import ac.boar.protocol.CloudburstConnection;
+import ac.boar.geyser.anticheat.data.inventory.GeyserItems;
 import ac.boar.geyser.anticheat.player.accessor.GeyserInventoryAccessor;
 import ac.boar.geyser.anticheat.player.accessor.GeyserWorldAccessor;
 import ac.boar.geyser.mappings.block.GeyserFallingFlowMaterials;
@@ -54,7 +56,11 @@ public class GeyserPlayerManager extends BoarPlayerManager<GeyserSession> {
     }
 
     @Override
-    protected BlockMappingInfo getMappingInfo(GeyserSession session) {
+    protected GameContent getGameContent(GeyserSession session) {
+        return new GameContent(getMappingInfo(session), new GeyserItems(session), GameContent.BreakMode.UNKNOWN);
+    }
+
+    private static BlockMappingInfo getMappingInfo(GeyserSession session) {
         BlockMappings mappings = session.getBlockMappings();
         BlockDefinition bedrockAir = mappings.getBedrockAir();
         BlockDefinition bedrockWater = mappings.getBedrockWater();

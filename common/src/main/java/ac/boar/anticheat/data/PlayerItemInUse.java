@@ -3,7 +3,6 @@ package ac.boar.anticheat.data;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.content.ItemComponents;
 import ac.boar.anticheat.data.enchantment.Enchantment;
-import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -209,7 +208,7 @@ public class PlayerItemInUse {
             // Only an item the server added has components.
             final ItemComponents components = this.player.gameContent.items().components(data.getDefinition().getIdentifier());
             final int ticks = components == null ? 0 : components.maxUseDuration();
-            final Item item = BoarItemStack.of(this.player.getSession(), data).item();
+            final Item item = this.player.gameContent.items().stack(data).item();
             if (ticks <= 0 || item == null) {
                 return false;
             }

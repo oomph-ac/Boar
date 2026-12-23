@@ -364,7 +364,7 @@ public class LegacyAuthInputPackets {
                     final ContainerCache cache = player.compensatedInventory.armorContainer;
 
                     // Prevent player from spoofing elytra gliding, could false, considering that the compensated inventory is a bit half-baked but should works in most case.
-                    player.actorDataFlag.set(EntityFlag.GLIDING, BoarItemStack.of(player.getSession(), cache.getBacking(1).getData()).is(Items.ELYTRA));
+                    player.actorDataFlag.set(EntityFlag.GLIDING, player.gameContent.items().stack(cache.getBacking(1).getData()).is(Items.ELYTRA));
                     if (!player.actorDataFlag.has(EntityFlag.GLIDING) && !player.disableMitigations()) {
                         refused.add(input);
                     }
@@ -441,7 +441,7 @@ public class LegacyAuthInputPackets {
                         refused.add(input);
                         continue;
                     }
-                    BoarItemStack itemStack = BoarItemStack.of(player.getSession(), itemData);
+                    BoarItemStack itemStack = player.gameContent.items().stack(itemData);
 
                     // TODO: Try and debug inventory issues further.
                     if (itemStack.isEmpty()) {
