@@ -4,6 +4,7 @@ import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.MoveTowardsClosestSpaceFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.Collider;
@@ -307,12 +308,10 @@ public class EntityTicker {
         // Where Boar took its position from the client's eyes, it can sit up to one float step of the eyes' Y inside the floor the client's box stands on (0.000015 at Y 256), so a move that asks for no Y and only lifts the box out of that step is no vertical collision.
         // After a server position the client's box is rounded the same way (boxFromPosition), so there the lift is a vertical collision.
         final float eyesUlp = player.boxFromPosition ? 0 : Math.ulp(Math.abs(player.stateVector.position.y) + player.getPlayerYOffset());
-        final Collider.MoveResult moveResult = Collider.collideMove(
-                player,
-                Collider.maybeBackOffFromEdge(player, vec3),
-                this.player.depenetration,
-                this.player.actorDataFlag.has(EntityFlag.PUSH_TOWARDS_CLOSEST_SPACE)
-        );
+        final boolean pushTowardsClosestSpace = this.player.actorDataFlag.has(EntityFlag.PUSH_TOWARDS_CLOSEST_SPACE);
+        final Collider.MoveResult moveResult = Collider.collideMove(player, Collider.maybeBackOffFromEdge(player, vec3), this.player.depenetration, pushTowardsClosestSpace);
+        // ActorMoveSystemImpl::updateDepenetration 105071694
+        player.entityContext.addOrRemoveComponent(MoveTowardsClosestSpaceFlagComponent.TYPE, pushTowardsClosestSpace && this.player.depenetration.penetratedLastMove());
         vec3 = moveResult.requestedMovement();
         final Vec3 vec32 = moveResult.clippedMovement();
         player.setPos(player.stateVector.position.add(vec32));

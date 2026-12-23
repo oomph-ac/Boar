@@ -75,17 +75,12 @@ public class LegacyAuthInputPackets {
 
         keepOwnHeight(player);
 
-        final UncertainRunner uncertainRunner = new UncertainRunner(player);
-
         // Properly calculated offset by comparing position instead of poorly calculated velocity that get calculated using (pos - prevPos) to account for floating point errors.
         float offset = body.position().distanceTo(player.claim.position());
         final float rawOffset = offset;
         final boolean heldStaticSeat = player.staticSeat != null && player.staticSeat.heldThisTick(player);
-        float extraOffset = heldStaticSeat ? 0 : uncertainRunner.extraOffset(offset);
+        float extraOffset = heldStaticSeat ? 0 : new UncertainRunner(player).extraOffset(offset);
         offset -= extraOffset;
-        if (!heldStaticSeat) {
-            uncertainRunner.uncertainPushTowardsTheClosetSpace();
-        }
 
         player.getMovementTrace().log("offset: raw=" + rawOffset + " extra=" + extraOffset
                 + " final=" + offset
