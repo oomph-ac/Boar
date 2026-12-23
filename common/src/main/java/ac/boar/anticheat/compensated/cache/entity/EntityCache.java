@@ -306,6 +306,12 @@ public final class EntityCache {
         return boxes;
     }
 
+    // One box around the actor at every place in this set.
+    public Box shownBox(final PositionSet set) {
+        final float half = this.dimensions.width() / 2.0F;
+        return new Box(set.minX() - half, set.minY() - this.yOffset, set.minZ() - half, set.maxX() + half, set.maxY() - this.yOffset + this.dimensions.height(), set.maxZ() + half);
+    }
+
     public FollowerHistory.ActorPose actorPose(final Vec3 position) {
         return new FollowerHistory.ActorPose(position.x, position.y + this.getYOffset(), position.z, this.actorPitch, this.actorYaw, this.actorHeadYaw,
                 this.actorOnGround);

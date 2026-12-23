@@ -7,4 +7,7 @@ public final class MovementEffectsComponent {
     public static final TypeInfo<MovementEffectsComponent> TYPE = TypeInfo.of(MovementEffectsComponent.class);
 
     public int glideBoostTicks, geyserBoostTicks;
+    // The ticks in which the client can still have the dolphin boost, and whether Boar moves a swim with it
+    public int dolphinBoostTicks;
+    public boolean dolphinBoost;
 }
