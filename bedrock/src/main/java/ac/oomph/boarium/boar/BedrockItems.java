@@ -1,5 +1,6 @@
 package ac.oomph.boarium.boar;
 
+import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.util.Reference;
 import ac.boar.anticheat.util.ReferencePopulator;
@@ -12,8 +13,6 @@ import ac.oomph.boarium.boar.blocks.BedrockBlockTable;
 import ac.oomph.boarium.boar.blocks.BedrockPalette;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.common.DefinitionRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -40,7 +39,6 @@ import java.util.stream.Collectors;
  * Boar names its item references by Java identifier, and each of those is also the item's Bedrock name.
  */
 final class BedrockItems implements ItemMappings {
-    private static final Logger LOG = LoggerFactory.getLogger(BedrockItems.class);
     private static final List<String> NAMES = readNames("26_30");
     // The items that place a block of another name, besides the signs
     private static final Map<String, String> PLACES = Map.ofEntries(
@@ -102,7 +100,7 @@ final class BedrockItems implements ItemMappings {
         });
         references.ensurePopulated(false);
         if (!unmatched.isEmpty()) {
-            LOG.warn("Boar's item references with no Bedrock 1.26.30 item, left empty: {}", unmatched);
+            Boar.getInstance().getPlatform().logger().warn("Boar's item references with no Bedrock 1.26.30 item, left empty: " + unmatched);
         }
     }
 

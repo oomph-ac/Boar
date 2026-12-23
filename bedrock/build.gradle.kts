@@ -3,7 +3,6 @@ dependencies {
     api(project(":common"))
     compileOnly(libs.protocol)
     implementation(libs.fastutil)
-    implementation(libs.slf4j.api)
 
     testImplementation(libs.protocol)
     testImplementation(platform(libs.junit.bom))

@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Boar's block lists, from Bedrock block names (without "minecraft:"), with the lists of Boar's Geyser adapter as the model.
+ * Boar's block lists, from Bedrock block names (without "minecraft:").
  * A block is in a list when any of its names is.
  */
 public final class BedrockBlockMappings implements BlockMappings {
