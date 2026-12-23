@@ -140,6 +140,7 @@ public class AuthInputPackets extends TeleportHandler {
     // The tick of one input, in the order it runs.
     private final TickSystems<InputTick> systems = new TickSystems<InputTick>()
             .register("Boar: ItemInUse.preTick", this::itemInUsePreTick)
+            .register("Player::normalTick, the sleep", this::sleep)
             .register("MovementInputSystems", this::movementInputSystems)
             .register("Boar: ack debug", this::ackDebug)
             .register("InitialTickFilterSystem::ValidChunkFilter", this::validChunkFilter)
@@ -165,6 +166,11 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean itemInUsePreTick(final InputTick tick) {
         // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
         tick.player.getItemInUse().preTick();
+        return true;
+    }
+
+    private boolean sleep(final InputTick tick) {
+        tick.player.sleep.tick(tick.packet);
         return true;
     }
 
@@ -339,9 +345,6 @@ public class AuthInputPackets extends TeleportHandler {
         if (player.getVehicleData() != null) {
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
-        } else if (player.bedPosition != null) {
-            player.getMovementTrace().log("path: in bed, skipped");
-            return false;
         } else if (this.processTeleport(player)) {
             player.getMovementTrace().log("path: teleport, skipped ordinary travel");
         } else if (player.staticSeat != null && player.staticSeat.prepare(player, packet)) {
@@ -370,8 +373,8 @@ public class AuthInputPackets extends TeleportHandler {
                     + " sinceLoadingScreen=" + player.sinceLoadingScreen + ")");
             processExempted(player);
         } else if (player.isImmobile()) {
-            // From the first input after the NO_AI flag, the client's MobTravelImmobileFilterSystem removes the player's travel and ImmobileSystem::doImmobileSystem (104a529ec) zeroes its velocity, a knockback included.
-            player.getMovementTrace().log("path: immobile (NO_AI), no movement expected");
+            // In a sleep, and from the first input after the NO_AI flag, the client's MobTravelImmobileFilterSystem removes the player's travel and ImmobileSystem::doImmobileSystem (104a529ec) zeroes its velocity, a knockback included.
+            player.getMovementTrace().log("path: immobile, no movement expected");
             // SetPreviousPositionSystem still runs.
             player.stateVector.prevPosition = player.stateVector.position.clone();
             processImmobile(player);
