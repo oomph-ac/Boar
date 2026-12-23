@@ -8,6 +8,7 @@ import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.PlayerData;
+import ac.boar.anticheat.prediction.BlockClimber;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
@@ -120,6 +121,7 @@ public class TeleportHandler {
                 && (groundUnder(player, to.x, to.y, to.z) || withinBound && freeOverGround(player, from.x, to.y, from.z) && groundUnder(player, from.x, to.y, from.z));
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, onGround);
         player.fallDistance.move(to.y - from.y, onGround);
+        BlockClimber.tick(player);
 
         // Clear velocity out manually since we haven't handled em.
         player.certainVelocity = null;
