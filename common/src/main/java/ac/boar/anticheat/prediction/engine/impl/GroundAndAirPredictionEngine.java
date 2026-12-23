@@ -7,11 +7,8 @@ import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
-import ac.boar.anticheat.util.block.specific.PowderSnowBlock;
 import ac.boar.anticheat.util.math.Vec3;
-import ac.boar.mappings.block.Blocks;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 
 // Ground and Air, that how they call it in BDS I guess.
 public class GroundAndAirPredictionEngine extends PredictionEngine {
@@ -49,8 +46,8 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
 
         player.stateVector.velocity.y *= 0.98F;
 
-        // Seems to be the case here!
-        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && (player.onClimbable() || player.getInBlockState().is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player))) {
+        // MobMovementClimb::tickAutoClimbingMob (105b3bc3c)
+        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.climbs(player.stateVector.position)) {
             player.stateVector.velocity.y = 0.2F;
         }
 
@@ -64,13 +61,6 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
         final float speed = player.getFrictionInfluencedSpeed(f);
         player.getMovementTrace().log("air/ground: slipperiness=" + f + " speed=" + speed);
 
-        vec3 = this.moveRelative(vec3, speed);
-        final boolean collidedOrJumping = player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) || player.input.has(PlayerAuthInputData.JUMPING);
-        if (collidedOrJumping && (player.onClimbable() || player.getInBlockState().is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player))) {
-            player.getMovementTrace().log("air/ground: climbable/powder snow ascent");
-            vec3.y = 0.2F; // kb is overriden, see MobMovementClimb::tickAutoClimbingMob
-        }
-
-        return this.applyClimbingSpeed(vec3);
+        return this.applyClimbingSpeed(this.moveRelative(vec3, speed));
     }
 }

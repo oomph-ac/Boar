@@ -14,11 +14,9 @@ import ac.boar.anticheat.prediction.ticker.impl.PlayerTicker;
 import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.MathUtil;
-import ac.boar.anticheat.util.block.specific.PowderSnowBlock;
 import ac.boar.anticheat.util.reach.PositionInterpolator;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
-import ac.boar.mappings.block.BlockMappings;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.mappings.block.Properties;
 import org.cloudburstmc.math.GenericMath;
@@ -58,14 +56,14 @@ public class TeleportHandler {
             player.getMovementTrace().log("teleport: interpolation remaining=" + teleports.getInterpolationTicks() + " origin=" + next);
         }
         final boolean skipTravel = teleports.takeSkipTravel();
-        final boolean applyWaterInput = teleports.takeApplyTeleportWaterInput();
+        final boolean applyInput = teleports.takeApplyTeleportInput();
         if (skipTravel) {
             if (player.certainVelocity != null) {
                 player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
                 player.certainVelocity = null;
             }
-            if (applyWaterInput && new EntityTicker(player).applyWaterPushAfterTeleport()) {
-                new PlayerTicker(player).applyWaterInputAfterTeleport();
+            if (applyInput && new EntityTicker(player).applyWaterPushAfterTeleport()) {
+                new PlayerTicker(player).applyInputAfterTeleport();
             }
             player.bestPossibility = Vector.NONE;
             player.lastTickFinalVelocity = player.stateVector.velocity.clone();
@@ -212,7 +210,7 @@ public class TeleportHandler {
         // Boar accepts the sideways collision this claim or the last one reports
         final boolean collided = player.claim.horizontalCollision() || player.prevClaim.horizontalCollision();
         final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING);
-        final boolean climbable = climbs(player, start) || climbs(player, end);
+        final boolean climbable = player.climbs(start) || player.climbs(end);
         // MobMovementClimb::tickAutoClimbingMob (105b3bc3c) sets the velocity to 0.2 after the move for a wall climber, or on a climbable block or powder snow it can walk on at the feet, when the move collided sideways. MobJumpSystem::doMobJumpSystem (104af4e4c) sets it to 0.2 before the move for a wall climber, or on a climbable block or powder snow it can walk on at the feet, with the jump held.
         if ((collided || jumping) && (climbable || player.actorDataFlag.has(EntityFlag.WALL_CLIMBING))) {
             lift = Math.max(lift, 0.2F);
@@ -328,12 +326,6 @@ public class TeleportHandler {
 
     private static boolean isScaffolding(final BoarPlayer player, final Vector3i pos) {
         return player.compensatedWorld.getBlockState(pos, 0).is(Blocks.SCAFFOLDING);
-    }
-
-    // A climbable block at the feet, or powder snow the player can walk on
-    private static boolean climbs(final BoarPlayer player, final Vec3 feet) {
-        final BoarBlockState state = player.compensatedWorld.getBlockState(feet.toVector3i(), 0);
-        return BlockMappings.get().getClimbableBlocks().contains(state.block()) || state.is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(player);
     }
 
     // The y after each bubble column in the box: up by 0.1 to at most 1.8 under air, or by 0.06 to 0.7, and down by 0.03 to at least -0.9 under air, or -0.3

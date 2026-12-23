@@ -47,7 +47,7 @@ public class TeleportUtil {
 
     private TeleportData acceptedTeleport;
     private boolean skipTravel;
-    private boolean applyTeleportWaterInput;
+    private boolean applyTeleportInput;
     @Getter
     private Vec3 pendingTeleportPosition;
     @Getter
@@ -149,7 +149,7 @@ public class TeleportUtil {
             if (data.getSource() != TeleportData.Source.MOVE_PLAYER_RESPAWN) {
                 // A later NORMAL or RESPAWN packet does not remove HasTeleportedFlagComponent.
                 this.skipTravel = true;
-                this.applyTeleportWaterInput |= data.getSource() == TeleportData.Source.MOVE_PLAYER_TELEPORT;
+                this.applyTeleportInput |= data.getSource() == TeleportData.Source.MOVE_PLAYER_TELEPORT;
             }
         }
     }
@@ -166,9 +166,9 @@ public class TeleportUtil {
         return skip;
     }
 
-    public boolean takeApplyTeleportWaterInput() {
-        final boolean apply = this.applyTeleportWaterInput;
-        this.applyTeleportWaterInput = false;
+    public boolean takeApplyTeleportInput() {
+        final boolean apply = this.applyTeleportInput;
+        this.applyTeleportInput = false;
         return apply;
     }
 
@@ -200,7 +200,7 @@ public class TeleportUtil {
         this.generation++;
         this.acceptedTeleport = null;
         this.skipTravel = false;
-        this.applyTeleportWaterInput = false;
+        this.applyTeleportInput = false;
         this.pendingTeleports = 0;
         this.pendingTeleportPosition = null;
         this.clearInterpolation();
