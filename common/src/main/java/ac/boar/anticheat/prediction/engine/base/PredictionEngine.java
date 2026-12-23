@@ -41,6 +41,7 @@ public abstract class PredictionEngine {
 
     protected final Vec3 applyClimbingSpeed(final Vec3 motion) {
         if (player.climbs(player.stateVector.position)) {
+            player.fallDistance.fallDistance = 0;
             float g = Math.max(motion.y, -0.2F);
             if (g < 0.0 && player.onClimbable() && player.actorDataFlag.has(EntityFlag.SNEAKING)) {
                 g = 0;
