@@ -715,7 +715,8 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public float getJumpPower() {
-        return PlayerData.JUMP_HEIGHT * this.getBlockJumpFactor() + this.getJumpBoostPower();
+        // MobJumpFromGroundSystemImpl::mobJumpFromGround (104af3bd0)
+        return (PlayerData.JUMP_HEIGHT + this.getJumpBoostPower()) * this.getBlockJumpFactor();
     }
 
     public float getJumpBoostPower() {
