@@ -120,10 +120,13 @@ public class CompensatedWorldImpl extends CompensatedWorld {
     public List<CollisionRecord> collectMovementColliders(final Box volume) {
         final List<CollisionRecord> records = new ArrayList<>();
         for (Box shape : this.getEntityCollisions(volume)) {
-            records.add(new CollisionRecord(shape, null, null, false));
+            records.add(new CollisionRecord(shape, null, null, true, false));
         }
         for (Box column : this.missingColumns(volume)) {
-            records.add(new CollisionRecord(column, null, null, true));
+            records.add(new CollisionRecord(column, null, null, false, true));
+        }
+        for (Box floor : this.floorBelowTheWorld(volume)) {
+            records.add(new CollisionRecord(floor, null, null, false, false));
         }
         final int minX = GenericMath.floor(volume.minX - 1.0F);
         final int maxX = GenericMath.floor(volume.maxX + 1.0F);
@@ -153,13 +156,18 @@ public class CompensatedWorldImpl extends CompensatedWorld {
                     for (Box shape : this.shapes(chunk, state, position, volume, false)) {
                         // see BlockType::addCollisionShapes and BlockCollisionBoxComponent::addComponentCollisionShapes
                         if (shape.minX < shape.maxX && shape.minY < shape.maxY && shape.minZ < shape.maxZ && shape.intersects(volume)) {
-                            records.add(new CollisionRecord(shape, state, position, false));
+                            records.add(new CollisionRecord(shape, state, position, false, false));
                         }
                     }
                 }
             }
         }
         return records;
+    }
+
+    // Under a box that is wholly below the world, the client has a floor with its top 40 blocks below the world (BlockSourceVisitor::visitCollisionShapes 10973f904).
+    private List<Box> floorBelowTheWorld(final Box box) {
+        return box.maxY < this.getMinY() ? List.of(new Box(box.minX, -Float.MAX_VALUE, box.minZ, box.maxX, this.getMinY() - 40, box.maxZ)) : List.of();
     }
 
     // The client takes each chunk column it does not have within 8 blocks of this box, the box's edges rounded toward 0, as a wall (BlockSourceVisitor::visitCollisionShapes 10973f904).
@@ -192,6 +200,12 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         ImmutableList.Builder<Box> builder = ImmutableList.builderWithExpectedSize(list.size() + 1);
         if (!list.isEmpty()) {
             builder.addAll(list);
+        }
+
+        for (Box floor : this.floorBelowTheWorld(aABB)) {
+            if (floor.intersects(aABB)) {
+                builder.add(floor);
+            }
         }
 
         final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(aABB);
