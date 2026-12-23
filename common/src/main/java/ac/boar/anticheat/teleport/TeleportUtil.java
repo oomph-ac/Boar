@@ -347,12 +347,12 @@ public class TeleportUtil {
     // Resend the server's last flags for this player, with our sprint, sneak and item use state, with the correction's tick.
     // The client replays with these, so they must match what we predicted with.
     private void syncMetadata() {
-        final EnumMap<EntityFlag, Boolean> lastFlags = player.lastServerFlags;
-        if (lastFlags == null || player.getVehicleData() != null) {
+        // Without a flag word of the server, Boar's three flags would switch off the rest of theirs on the client.
+        if (!player.lastServerFlags.containsKey(EntityFlag.SPRINTING) || player.getVehicleData() != null) {
             return;
         }
 
-        final EnumMap<EntityFlag, Boolean> flags = new EnumMap<>(lastFlags);
+        final EnumMap<EntityFlag, Boolean> flags = new EnumMap<>(player.lastServerFlags);
         flags.put(EntityFlag.SPRINTING, player.actorDataFlag.has(EntityFlag.SPRINTING));
         flags.put(EntityFlag.SNEAKING, player.actorDataFlag.has(EntityFlag.SNEAKING));
         flags.put(EntityFlag.USING_ITEM, player.actorDataFlag.has(EntityFlag.USING_ITEM));
