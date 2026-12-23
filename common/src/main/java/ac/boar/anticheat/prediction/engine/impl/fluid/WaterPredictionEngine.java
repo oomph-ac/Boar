@@ -17,6 +17,7 @@ import java.util.Map;
 public class WaterPredictionEngine extends PredictionEngine {
 
     private float strideLevel;
+    private boolean dolphinBoost;
 
     public WaterPredictionEngine(final BoarPlayer player, final Vec3 input) {
         super(player, input);
@@ -30,10 +31,16 @@ public class WaterPredictionEngine extends PredictionEngine {
 
         // WaterTravelSystem::doTickWaterTravelSystem
         this.strideLevel = depthStrider == null ? 0 : MathUtil.clamp(depthStrider, 0, 3);
+        this.dolphinBoost = player.movementEffects.dolphinBoost && player.actorDataFlag.has(EntityFlag.SWIMMING);
         final float level = this.effectiveStrideLevel();
-        final float speed = level > 0 ? 0.02F + ((player.getSpeed() - 0.02F) * level) / 3.0F : 0.02F;
+        final float speed;
+        if (this.dolphinBoost) {
+            speed = 0.02F * 2.0F * (this.strideLevel / 3.0F * 0.3F + 0.7F);
+        } else {
+            speed = level > 0 ? 0.02F + ((player.getSpeed() - 0.02F) * level) / 3.0F : 0.02F;
+        }
 
-        player.getMovementTrace().log("water: depthStrider=" + depthStrider + " accelLevel=" + level + " speed=" + speed);
+        player.getMovementTrace().log("water: depthStrider=" + depthStrider + " accelLevel=" + level + " dolphinBoost=" + this.dolphinBoost + " speed=" + speed);
         return this.moveRelative(vec3, speed);
     }
 
@@ -55,7 +62,9 @@ public class WaterPredictionEngine extends PredictionEngine {
         boolean fastTickEnd = sprinting || player.input.has(PlayerAuthInputData.STOP_SWIMMING);
 
         float f = fastTickEnd ? 0.9F : 0.8F;
-        f += (0.54600006f - f) * (this.effectiveStrideLevel() / 3.0F);
+        if (!this.dolphinBoost) {
+            f += (0.54600006f - f) * (this.effectiveStrideLevel() / 3.0F);
+        }
 
         player.stateVector.velocity = player.stateVector.velocity.multiply(f, 0.8F, f);
         final boolean levitating = this.levitate();

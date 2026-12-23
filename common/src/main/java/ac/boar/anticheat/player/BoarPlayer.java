@@ -618,6 +618,7 @@ public final class BoarPlayer extends PlayerData {
     public void postTick() {
         this.movementEffects.glideBoostTicks--; // Glide boost should tick regardless if the player is gliding or not!
         this.movementEffects.geyserBoostTicks--;
+        this.movementEffects.dolphinBoostTicks--;
         this.getItemInUse().postTick();
     }
 
