@@ -59,7 +59,7 @@ public class WaterPredictionEngine extends PredictionEngine {
         f += (0.54600006f - f) * (this.effectiveStrideLevel() / 3.0F);
 
         player.stateVector.velocity = player.stateVector.velocity.multiply(f, 0.8F, f);
-        player.stateVector.velocity = this.getFluidFallingAdjustedMovement(player.getEffectiveGravity(), player.stateVector.velocity, correction);
+        player.stateVector.velocity = this.getFluidFallingAdjustedMovement(player.stateVector.velocity, correction);
     }
 
     // ref WaterTravelSystem::doTickWaterTravelSystem and MobMovementDrag::tickApplyWaterDrag
@@ -67,14 +67,14 @@ public class WaterPredictionEngine extends PredictionEngine {
         return player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) ? this.strideLevel : this.strideLevel * 0.5F;
     }
 
-    private Vec3 getFluidFallingAdjustedMovement(float gravity, Vec3 motion, BounceGravityCorrection correction) {
+    private Vec3 getFluidFallingAdjustedMovement(Vec3 motion, BounceGravityCorrection correction) {
         if (player.hasEffect(Effect.LEVITATION)) {
             float y = motion.y + (((player.getEffect(Effect.LEVITATION).getAmplifier() + 1) * 0.05F) - motion.y) * 0.2F;
             return new Vec3(motion.x, y, motion.z);
         }
 
-        // ViewT<StrictEntityContext, Include<WaterTravelFlagComponent, PlayerComponent>, Exclude<LevitateTravelFlagComponent>, ActorDataFlagComponent const>::each<void (*)(StrictEntityContext const&, ActorDataFlagComponent const&, EntityModifier<ApplyGravityComponent>), EntityModifier<ApplyGravityComponent>&>
-        if (gravity != 0.0 && !player.actorDataFlag.has(EntityFlag.SWIMMING)) {
+        // MobMovementGravity::tickPlayerWaterGravity (inlined at 105b80600), which also pulls a player without gravity down
+        if (!player.actorDataFlag.has(EntityFlag.SWIMMING)) {
             return new Vec3(motion.x, BounceGravityCorrection.applyGravity(motion.y, -0.005F, correction), motion.z);
         }
 
