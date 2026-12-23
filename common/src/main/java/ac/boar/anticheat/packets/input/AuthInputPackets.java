@@ -839,8 +839,7 @@ public class AuthInputPackets extends TeleportHandler {
         player.rainTarget = Math.max(player.rainTarget, player.startGameRain);
         player.rainLevel = Math.max(player.rainLevel, player.startGameRain);
         player.ghostBlocks.clearPlacements();
-        player.actorDataFlag.clear();
-        // LocalPlayer::changeDimension does not change the abilities, so a flight goes on in the new dimension.
+        // LocalPlayer::changeDimension (1037c08bc) keeps the abilities and the actor flags.
     }
 
     public static void applyRespawnState(final BoarPlayer player, final RespawnStateAck ack) {
