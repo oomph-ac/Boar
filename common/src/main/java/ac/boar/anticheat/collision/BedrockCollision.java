@@ -13,7 +13,7 @@ import ac.boar.mappings.block.BlockMappings;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.mappings.block.Properties;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,7 +89,7 @@ public class BedrockCollision {
     }
     
     // A feet height Boar takes from the claimed eye height can be up to four float steps of that height under the client's.
-    private static float claimedFeetError(final BoarPlayer player, final float y) {
+    public static float claimedFeetError(final BoarPlayer player, final float y) {
         final MovingBody body = player.mover();
         return y == player.claim.position().y || y == player.prevClaim.position().y ? 4 * Math.ulp(y + body.yOffset()) : 0;
     }
@@ -131,10 +131,9 @@ public class BedrockCollision {
         // Boar does not know how far a vehicle fell, so it falls into the snow.
         if (state.is(Blocks.POWDER_SNOW) && player.getVehicleData() == null) {
             final boolean leatherBoots = PowderSnowBlock.canEntityWalkOnPowderSnow(player);
-            final boolean descends = leatherBoots && (player.input.has(PlayerAuthInputData.SNEAKING) || player.input.has(PlayerAuthInputData.DESCEND_BLOCK));
             final float y = player.stateVector.position.y;
             // PowderSnowBlock::getCollisionShape (109d2e484) stops a player from FLT_EPSILON under the block's top.
-            if (!descends && y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, y))) {
+            if (!player.actorDataFlag.has(EntityFlag.DESCEND_THROUGH_BLOCK) && y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, y))) {
                 if (player.fallDistance.fallDistance > 2.5F) {
                     return FALL_INTO_POWDER_SNOW_SHAPE;
                 }
@@ -252,7 +251,7 @@ public class BedrockCollision {
             final VehicleData vehicle = player.getVehicleData();
             final Box mover = vehicle != null && vehicle.box() != null ? vehicle.box() : player.aabbShape.boundingBox;
             boolean above = mover.minY >= vector3i.getY() + 1 - Math.max(1.0E-6F, claimedFeetError(player, mover.minY));
-            if (above && !player.input.has(PlayerAuthInputData.WANT_DOWN)) {
+            if (above && (vehicle != null || !player.actorDataFlag.has(EntityFlag.DESCEND_THROUGH_BLOCK))) {
                 return SCAFFOLDING_NORMAL_SHAPE;
             } else {
                 return EMPTY_SHAPE;
