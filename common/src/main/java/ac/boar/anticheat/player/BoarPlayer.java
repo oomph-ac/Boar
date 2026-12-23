@@ -77,7 +77,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Supplier;
 
 public final class BoarPlayer extends PlayerData {
     @Getter
@@ -245,23 +244,12 @@ public final class BoarPlayer extends PlayerData {
         }
     }
 
-    public void dispatchAcknowledgment(Acknowledgment ack) {
-        ack.apply(this);
-    }
-
     private boolean hold(Acknowledgment ack, boolean fresh) {
         if (!this.holdingAcknowledgments || !this.inServerRoute()) {
             return false;
         }
-        this.routeAcknowledgments.add(new RouteAcknowledgment(ack, fresh, false));
+        this.routeAcknowledgments.add(new RouteAcknowledgment(ack, fresh));
         return true;
-    }
-
-    // For a change a step applied at once: if the route's packet is dropped, the record's discard undoes it. The record never reaches the transport.
-    public void undoIfDropped(Supplier<Acknowledgment> undo) {
-        if (this.holdingAcknowledgments && this.inServerRoute()) {
-            this.routeAcknowledgments.add(new RouteAcknowledgment(undo.get(), false, true));
-        }
     }
 
     // Removes this acknowledgment from the voided ones, and says whether it was there.
@@ -328,7 +316,7 @@ public final class BoarPlayer extends PlayerData {
     }
 
     private void send(RouteAcknowledgment acknowledgment) {
-        if (acknowledgment.sent || acknowledgment.undoOnly) {
+        if (acknowledgment.sent) {
             return;
         }
         acknowledgment.sent = true;
@@ -339,17 +327,15 @@ public final class BoarPlayer extends PlayerData {
         }
     }
 
-    // fresh: queued with sendLatencyStack, not queueAcknowledgment. undoOnly: only undoes a change if the packet is dropped, and never goes to the transport.
-    // kept: of a packet Boar sent during the route. sent: already given to the transport.
+    // fresh: queued with sendLatencyStack, not queueAcknowledgment. kept: of a packet Boar sent during the route. sent: already given to the transport.
     private static final class RouteAcknowledgment {
         private final Acknowledgment ack;
-        private final boolean fresh, undoOnly;
+        private final boolean fresh;
         private boolean kept, sent;
 
-        private RouteAcknowledgment(Acknowledgment ack, boolean fresh, boolean undoOnly) {
+        private RouteAcknowledgment(Acknowledgment ack, boolean fresh) {
             this.ack = ack;
             this.fresh = fresh;
-            this.undoOnly = undoOnly;
         }
     }
 
