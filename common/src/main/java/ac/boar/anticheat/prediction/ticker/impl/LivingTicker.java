@@ -31,8 +31,8 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 public class LivingTicker extends EntityTicker {
-    // The FrictionModifierOverrideComponent of this tick, from the vertical control
-    private float frictionOverride = 1;
+    // The FrictionModifierOverrideComponent of this tick, from the vertical control, or null
+    private Float frictionOverride;
 
     public LivingTicker(BoarPlayer player) {
         super(player);
@@ -149,7 +149,7 @@ public class LivingTicker extends EntityTicker {
         player.stateVector.velocity.y = Math.abs(player.stateVector.velocity.y) < 1.0E-8 ? 0 : player.stateVector.velocity.y;
         player.stateVector.velocity.z = Math.abs(player.stateVector.velocity.z) < 1.0E-8 ? 0 : player.stateVector.velocity.z;
 
-        this.frictionOverride = player.abilities.controlsFlying() ? this.controlVerticalFlySpeed() : 1;
+        this.frictionOverride = player.abilities.controlsFlying() ? this.controlVerticalFlySpeed() : null;
         final boolean flying = player.abilities.travelsFlying();
 
         final Vec3 input = this.applyInput(player.input.moveVector());
@@ -283,12 +283,12 @@ public class LivingTicker extends EntityTicker {
         player.getMovementTrace().log("engine: Flying, velAfterFinalize=" + player.stateVector.velocity);
     }
 
-    // VerticalFlySpeedControlSystem::doFlySpeedControlSystem (105ab9608). Returns the FrictionModifierOverrideComponent of a tick without a move key, or 1.
-    private float controlVerticalFlySpeed() {
+    // VerticalFlySpeedControlSystem::doFlySpeedControlSystem (105ab9608). Returns the FrictionModifierOverrideComponent of a tick without a move key, or null.
+    private Float controlVerticalFlySpeed() {
         final Vec3 move = player.input.moveVector();
         final boolean up = player.input.has(PlayerAuthInputData.WANT_UP), down = player.input.has(PlayerAuthInputData.WANT_DOWN);
         final boolean upSlow = player.input.has(PlayerAuthInputData.WANT_UP_SLOW), downSlow = player.input.has(PlayerAuthInputData.WANT_DOWN_SLOW);
-        float override = 1;
+        Float override = null;
         if (Math.max(Math.abs(move.x), Math.abs(move.z)) < 0.01F) {
             final boolean creative = player.actorGameType.gameType == GameType.CREATIVE;
             override = creative ? 0.375F : 0.75F;
