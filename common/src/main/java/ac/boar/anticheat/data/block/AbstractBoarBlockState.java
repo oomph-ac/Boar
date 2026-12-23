@@ -94,6 +94,11 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
     }
 
     @Override
+    public boolean isSolidBlocking() {
+        return delegate.isSolidBlocking();
+    }
+
+    @Override
     public boolean isAir() {
         return is(Blocks.AIR) || is(Blocks.CAVE_AIR) || is(Blocks.VOID_AIR);
     }

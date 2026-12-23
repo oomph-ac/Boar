@@ -267,8 +267,6 @@ public class PlayerData {
     public final StaticSeatTracker staticSeatTracker = new StaticSeatTracker();
     public StaticSeatData staticSeat;
 
-    public Vector3i bedPosition = null;
-
     // Prediction related method
     public final float getPosAcceptanceThreshold() {
         return Boar.getConfig().acceptanceThreshold();
