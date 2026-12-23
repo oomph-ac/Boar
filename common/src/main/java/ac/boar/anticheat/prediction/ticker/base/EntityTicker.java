@@ -14,6 +14,7 @@ import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.FluidState;
 import ac.boar.anticheat.data.block.BoarBlockState;
+import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Direction;
@@ -348,10 +349,10 @@ public class EntityTicker {
         }
 
         final MovementCollision.StandingBlock standing = MovementCollision.selectStandingBlock(moveResult.finalBox(), moveResult.records());
-        final boolean stopsHorizontal = (collidedX || collidedZ) && moveResult.stopsHorizontalVelocity(), stopsX = collidedX && stopsHorizontal, stopsZ = collidedZ && stopsHorizontal;
+        final boolean stopsHorizontal = (collidedX || collidedZ) && !moveResult.nearMissingColumn(), stopsX = collidedX && stopsHorizontal, stopsZ = collidedZ && stopsHorizontal;
         final BounceGravityCorrection bounceCorrection;
         if (player.getSession().protocolVersion() >= Bedrock_v975.CODEC.getProtocolVersion()) {
-            bounceCorrection = restituteMovementAfterCollisions(standing, stopsX, stopsZ, moveResult.requestedMovement(), moveResult.clippedMovement());
+            bounceCorrection = restituteMovementAfterCollisions(standing, stopsX, stopsZ, moveResult);
         } else {
             bounceCorrection = null;
             if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
@@ -377,22 +378,25 @@ public class EntityTicker {
         return bounceCorrection;
     }
 
-    // ComputeBlockRestitutionSystem::tick
-    private BounceGravityCorrection restituteMovementAfterCollisions(final MovementCollision.StandingBlock standing, final boolean stopsX, final boolean stopsZ, final Vec3 requested, final Vec3 actual) {
+    private BounceGravityCorrection restituteMovementAfterCollisions(final MovementCollision.StandingBlock standing, final boolean stopsX, final boolean stopsZ, final Collider.MoveResult moveResult) {
+        final Vec3 requested = moveResult.requestedMovement(), actual = moveResult.clippedMovement();
         final Vec3 incoming = player.stateVector.velocity;
-        float restitutionY = 0.0F;
-        if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && incoming.y < 0.0F && Math.abs(incoming.y) >= MIN_BOUNCE_SPEED && !player.actorDataFlag.has(EntityFlag.SNEAKING) && standing != null) {
-            final float bounciness = standing.state().getBlockBounciness();
-            if (Math.abs(bounciness) > FLT_EPSILON && bounciness != -1.0F) {
-                restitutionY = Math.max(0.0F, -(incoming.y * bounciness));
+        final boolean collidedY = player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE), sneaking = player.actorDataFlag.has(EntityFlag.SNEAKING);
+        // ComputeEntityRestitutionSystem::tick (1051240f4)
+        float bounciness = player.attributes.get(Attribute.BOUNCINESS).getValue();
+        if (Math.abs(bounciness) <= FLT_EPSILON || sneaking || moveResult.nearMissingColumn()) {
+            bounciness = 0;
+        }
+        float restitutionY = collidedY && (incoming.y >= 0 || Math.abs(incoming.y) >= MIN_BOUNCE_SPEED) ? 0 - incoming.y * bounciness : 0;
+        // ComputeBlockRestitutionSystem::tick (1050fe364)
+        if (collidedY && incoming.y < 0.0F && Math.abs(incoming.y) >= MIN_BOUNCE_SPEED && !sneaking && standing != null) {
+            final float blockBounciness = standing.state().getBlockBounciness();
+            if (Math.abs(blockBounciness) > FLT_EPSILON) {
+                restitutionY = blockBounciness == -1 && restitutionY > 0 ? 0 : Math.max(restitutionY, -(incoming.y * blockBounciness));
             }
         }
         final BounceGravityCorrection correction = BounceGravityCorrection.fromMove(restitutionY, requested.y, actual.y);
-        player.stateVector.velocity = new Vec3(
-                stopsX ? 0.0F : incoming.x,
-                player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) ? restitutionY : incoming.y,
-                stopsZ ? 0.0F : incoming.z
-        );
+        player.stateVector.velocity = new Vec3(stopsX ? 0 - incoming.x * bounciness : incoming.x, collidedY ? restitutionY : incoming.y, stopsZ ? 0 - incoming.z * bounciness : incoming.z);
         player.getMovementTrace().log("restitution: incoming=" + incoming + " requested=" + requested + " actual=" + actual
                 + " block=" + (standing == null ? "none" : standing.state().block() + " at " + standing.position())
                 + " restitutionY=" + restitutionY + " correction=" + correction);

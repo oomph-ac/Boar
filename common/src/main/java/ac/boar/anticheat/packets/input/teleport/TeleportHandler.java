@@ -3,6 +3,7 @@ package ac.boar.anticheat.packets.input.teleport;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
+import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -248,13 +249,24 @@ public class TeleportHandler {
             maxLength = Math.max(maxLength, 0.5F * maxLength + 0.85F);
             liftFrom = Float.MAX_VALUE;
         }
-        if (bounceUnder(player, end)) {
-            // The bounce turns the fall the input starts with back up: on the run's first input a fall at most 0.5 under the velocity the run starts from, and after it the last input's.
-            lift = Math.max(lift, first ? EXEMPT_VELOCITY_MARGIN - velocity.y : -velocity.y);
+        // A bounce off a floor turns back up the fall the input starts with, at most all of it off a bouncing block and at most the player's bounciness times it off any floor. On the run's first input that fall is at most 0.5 under the velocity the run starts from, and after it the last input's.
+        final float margin = first ? EXEMPT_VELOCITY_MARGIN : 0, bounciness = player.attributes.get(Attribute.BOUNCINESS).getValue();
+        // The client moves up or down before it moves sideways, so it can bounce off a block that it leaves in the same tick.
+        final Vec3 beforeSideways = new Vec3(start.x, end.y, start.z);
+        final boolean freeBeforeSideways = freeOverGround(player, start.x, end.y, start.z);
+        if (bounceUnder(player, end) || freeBeforeSideways && bounceUnder(player, beforeSideways)) {
+            lift = Math.max(lift, margin - velocity.y);
+        }
+        if (bounciness > 0 && (groundUnder(player, end.x, end.y, end.z) || freeBeforeSideways && groundUnder(player, start.x, end.y, start.z))) {
+            lift = Math.max(lift, (margin - velocity.y) * bounciness);
         }
         maxY = Math.max(maxY, lift);
         // The client moves down by its fall before the gravity and the drag, and a landing only stops it, so it falls at most its drop in the tick plus the gravity, within the float error of both feet heights.
         minY = Math.max(minY, -(Math.max(0, start.y - end.y) + 0.08F + feetError(player, start.y) + feetError(player, end.y)));
+        if (bounciness > 0 && (ceilingOver(player, end.x, end.y, end.z) || ceilingOver(player, start.x, end.y, start.z))) {
+            // A ceiling turns the player's bounciness times its rise into a fall, and the gravity then adds to that fall.
+            minY = Math.min(minY, -Math.max(maxY, velocity.y) * bounciness - 0.08F);
+        }
         // EntityInsideSystem::tickInsideBubbleColumnBlock (105154a44, 105154ab0) moves the velocity after the move and the drag once for each bubble column in the box.
         final Box inside = endBox.contract(1.0E-3F);
         if (anyIn(player, inside, pos -> player.compensatedWorld.getBlockState(pos, 0).is(Blocks.BUBBLE_COLUMN))) {
