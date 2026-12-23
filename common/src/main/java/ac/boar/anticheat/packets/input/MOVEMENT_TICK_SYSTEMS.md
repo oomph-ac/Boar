@@ -24,17 +24,19 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `Collision
 | 10 | `Boar: path of the input` | vehicle, bed, teleport, seat, dead, loading screen, unloaded chunk, exempt, immobile (NO_AI), or prediction | Boar. The dead, loading screen and immobile paths copy `MobTravelImmobileFilterSystem` and `ImmobileSystem`. | `registerActorAiStepSystems` 1015fc6a4 (`MobTravelImmobileFilterSystem`, `ImmobileSystem`) | yes (`ImmobileSystem`) |
 | 11 R | `Boar: start velocity` | `PredictionRunner.findBestTickStartVelocity` | Boar | | |
 | 12 R | `ActorNormalTickSystems` | `PredictionRunner.tick`, which runs `PlayerTicker.tick` (next table) | The water sensing, AI step, travel and move systems | `registerActorNormalTickSystems` 101603b70 | see the next table |
-| 13 R | `Boar: prediction result` | `PredictionRunner.storeResult` | Boar | | |
-| 14 | `Boar: SpinHitRetry` | `SpinHitRetry.attempt` | Boar | | |
-| 15 | `Boar: CollisionRetry` | `CollisionRetry.attempt` | Boar | | |
-| 16 | `Boar: BoatTopRetry` | `BoatTopRetry.attempt` | Boar | | |
-| 17 | `Boar: EarlyVelocityRetry` | `EarlyVelocityRetry.attempt` | Boar | | |
-| 18 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
-| 19 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
-| 20 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
-| 21 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
+| 13 R | `MoveTowardsClosestSpaceSystem` | `MoveTowardsClosestSpaceSystem.tick` | `MoveTowardsClosestSpaceSystem` | `registerActorMovementTickSystems` 101612d14 | yes |
+| 14 R | `BlockClimberSystem` | `BlockClimberSystem.tick`, the flags for scaffolding and powder snow at and under the feet | `BlockClimberSystem` | `registerActorMovementTickSystems` 101612d14 | yes |
+| 15 R | `Boar: prediction result` | `PredictionRunner.storeResult` | Boar | | |
+| 16 | `Boar: SpinHitRetry` | `SpinHitRetry.attempt` | Boar | | |
+| 17 | `Boar: CollisionRetry` | `CollisionRetry.attempt` | Boar | | |
+| 18 | `Boar: BoatTopRetry` | `BoatTopRetry.attempt` | Boar | | |
+| 19 | `Boar: EarlyVelocityRetry` | `EarlyVelocityRetry.attempt` | Boar | | |
+| 20 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
+| 21 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
+| 22 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
+| 23 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide boost (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
 
-Steps 11 to 17 and step 19 run only on the prediction path, but step 12 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 8, the bed in step 10) skips the steps after it.
+Steps 11 to 19 and step 21 run only on the prediction path, but step 14 runs on every path with the player's column loaded, and step 12 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 8, the bed in step 10) skips the steps after it.
 
 ## Inside step 12: PlayerTicker.tick
 
@@ -59,7 +61,6 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | `FallDistanceComponent.move` | `CheckFallDamageSystem` | `registerActorMoveSystems` 1015eb900 | no |
 | The engines' `finalizeMovement` | Not confirmed by name in the registration functions. | | |
 | `LivingTicker.applyEffectsFromBlocks` | The entity inside systems | `registerEntityInsideSystems` 101610390 | mixed: yes for `EntityInsideSystem` and the block slowdown systems; no for `InsideGenericBlockSystem`, the sweet berry bush, honey and end portal systems |
-| `LivingTicker.aiStep`, the flags for scaffolding at and under the feet | `BlockClimberSystem` | `BlockClimberSystem::createSystem` 1050a4ca8 | yes |
 
 The other steps of `aiStep` (the clamp of a very small velocity and the stop of a glide on the ground) have no client system that was found by name.
 

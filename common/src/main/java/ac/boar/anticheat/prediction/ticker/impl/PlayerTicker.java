@@ -82,11 +82,12 @@ public class PlayerTicker extends LivingTicker {
     }
 
     public void applyInputAfterTeleport() {
+        descend(player);
         if (player.abilities.travelsFlying()) {
             return;
         }
-        final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
-        if (jumping && (player.selectedFluid == Fluid.WATER || player.climbs(player.stateVector.position))) {
+        final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK);
+        if (jumping && (player.selectedFluid == Fluid.WATER || player.ascends() || player.climbs(player.stateVector.position))) {
             this.updateHeadInWater();
             player.stateVector.velocity = player.jump(player.stateVector.velocity);
             player.getMovementTrace().log("teleport: jump, vel=" + player.stateVector.velocity);
