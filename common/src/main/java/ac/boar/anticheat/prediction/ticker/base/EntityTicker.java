@@ -58,16 +58,12 @@ public class EntityTicker {
             return;
         }
 
-        final float nativeY = player.nativeOriginY;
-        final float headY = nativeY - player.headSampleOffsetY;
-        final int x = GenericMath.floor(player.stateVector.position.x);
-        final int y = GenericMath.floor(headY);
-        final int z = GenericMath.floor(player.stateVector.position.z);
-
-        final BoarBlockState block = player.compensatedWorld.getLiquidBlockState(x, y, z);
+        final float headY = this.headY();
+        final Vector3i cell = this.headCell();
+        final BoarBlockState block = player.compensatedWorld.getLiquidBlockState(cell.getX(), cell.getY(), cell.getZ());
         if (!block.is(Blocks.WATER)) {
             player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
-                    + "] cell=[" + x + "," + y + "," + z + "] layer=" + block.getLayer()
+                    + "] cell=" + cell + " layer=" + block.getLayer()
                     + " block=" + block.block() + " sampleOffset=" + player.headSampleOffsetY + " headInWater=false");
             return;
         }
@@ -75,13 +71,23 @@ public class EntityTicker {
         // UnderWaterSensingSystem::doUnderWaterSensing
         final int rawDepth = block.get(Properties.LEVEL);
         final int n = rawDepth < 8 ? rawDepth + 1 : 1;
-        final float surfaceY = (float) (y + 1) - ((float) n / 9.0F - 0.11111111F);
+        final float surfaceY = (float) (cell.getY() + 1) - ((float) n / 9.0F - 0.11111111F);
         player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, headY < surfaceY);
         player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
-                + "] cell=[" + x + "," + y + "," + z + "] layer=" + block.getLayer()
+                + "] cell=" + cell + " layer=" + block.getLayer()
                 + " rawDepth=" + rawDepth + " surfaceY=" + surfaceY + " sampleOffset=" + player.headSampleOffsetY
                 + " currentOffset=" + player.vanillaOffset.vanillaOffsetY + " previousOffset=" + player.vanillaOffset.previousVanillaOffsetY
                 + " headInWater=" + player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE));
+    }
+
+    // The height of the client's eyes
+    private float headY() {
+        return player.nativeOriginY - player.headSampleOffsetY;
+    }
+
+    // The cell of the client's eyes
+    protected final Vector3i headCell() {
+        return Vector3i.from(GenericMath.floor(player.stateVector.position.x), GenericMath.floor(this.headY()), GenericMath.floor(player.stateVector.position.z));
     }
 
     private void updateSwimming() {
