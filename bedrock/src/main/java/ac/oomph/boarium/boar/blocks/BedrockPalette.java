@@ -54,7 +54,7 @@ public final class BedrockPalette {
     private static final Logger LOG = LoggerFactory.getLogger(BedrockPalette.class);
     private static final BedrockBlockTable TABLE = BedrockBlockTable.get();
     private static final int MAX_NBT_DEPTH = 256;
-    // Bounds the custom states Boar hashes for one palette, and the runtime IDs of states without custom IDs that a player's mapping keeps.
+    // Bounds the custom states Boar hashes for one palette.
     private static final int MAX_STATES = 1 << 20;
     // Bounds the work of building one palette, which other logins wait for.
     static final Limits LIMITS = new Limits(MAX_STATES, 1L << 27, 4L * MAX_STATES);
@@ -65,14 +65,9 @@ public final class BedrockPalette {
     static final int FIRST_CUSTOM_ID = BedrockBlockUnion.get().table().paletteSize();
     static final int MAX_CUSTOM_IDS = 1 << 22;
     private static final CustomIds CUSTOM_IDS = new CustomIds(FIRST_CUSTOM_ID, MAX_CUSTOM_IDS);
-    // A full cube that Boar has no runtime ID for, so it cannot send it back to the client
+    // A full cube, for every runtime ID that is not a state with an intermediary ID of its own
     public static final int UNKNOWN_ID = FIRST_CUSTOM_ID + MAX_CUSTOM_IDS;
     private static final BlockDefinition UNKNOWN_DEFINITION = () -> -1;
-    // Each intermediary ID from FIRST_KEPT_ID keeps one runtime ID that is not a state with an ID of its own, so that Boar can send it back: with sorted IDs by the runtime ID itself, with hashed IDs in the order the player's mapping first read them.
-    private static final int FIRST_KEPT_ID = UNKNOWN_ID + 1;
-    // Bounds the memory a server's unknown hashed IDs can take for each player.
-    static final int MAX_KEPT_HASHES = 1 << 12;
-    static final int END_ID = FIRST_KEPT_ID + MAX_STATES;
     // How many custom block names a palette logs for each kind of warning, and how many unknown runtime IDs a player's mapping logs
     static final int MAX_WARNED_NAMES = 256;
     static final int MAX_WARNED_IDS = 16;
@@ -513,18 +508,13 @@ public final class BedrockPalette {
         return of(info).idsUnknown;
     }
 
-    // Whether this is the definition of UNKNOWN_ID, which Boar must not resend
-    public static boolean isUnknown(BlockDefinition definition) {
-        return definition == UNKNOWN_DEFINITION;
-    }
-
     static BlockDefinition definition(BoarPlayer player, int id) {
         return definition(player.gameContent.blocks(), id);
     }
 
     // The definition of an intermediary ID in a mapping, or UNKNOWN_DEFINITION when the mapping has no runtime ID for it
     static BlockDefinition definition(BlockMappingInfo info, int id) {
-        return ((PlayerIds) info.fromIntermediary()).definition(id);
+        return of(info).definition(id);
     }
 
     // The palette a mapping came from
@@ -532,7 +522,7 @@ public final class BedrockPalette {
         return ((PlayerIds) info.fromIntermediary()).palette;
     }
 
-    // The definition of an intermediary ID: for a shared ID, that of this table's closest state, or UNKNOWN_DEFINITION when the table has no block of its name or this palette has no runtime ID for it. A mapping holds the runtime IDs of the IDs from FIRST_KEPT_ID.
+    // The definition of an intermediary ID: for a shared ID, that of this table's closest state, or UNKNOWN_DEFINITION when the table has no block of its name or this palette has no runtime ID for it.
     BlockDefinition definition(int id) {
         if (id >= 0 && id < FIRST_CUSTOM_ID) {
             int index = this.vanilla.ids.fromShared()[id];
@@ -1070,15 +1060,12 @@ public final class BedrockPalette {
     }
 
     /**
-     * One player's mapping of runtime IDs that are not a state with an intermediary ID of their own: it keeps each under an ID from FIRST_KEPT_ID, so that Boar can send it back, and reports it.
-     * A server's unknown IDs then reach only its own players. Only the player's event loop uses it, as with Boar's world, so it takes no lock but to release its palette.
+     * One player's mapping between runtime IDs and intermediary IDs, which reports the runtime IDs Boar does not know.
+     * Only the player's event loop uses it, as with Boar's world, so it takes no lock but to release its palette.
      */
     private static final class PlayerIds implements IntUnaryOperator {
         private final BedrockPalette palette;
         private final Key key;
-        // With hashed IDs, the kept runtime IDs by their index past FIRST_KEPT_ID, and that index by runtime ID
-        private final IntList keptHashes = new IntArrayList();
-        private final Int2ObjectOpenHashMap<Integer> keptHashIndices = new Int2ObjectOpenHashMap<>();
         // The unknown runtime IDs reported so far, which stop at MAX_WARNED_IDS
         private final int[] warnedIds = new int[MAX_WARNED_IDS];
         private int warnedCount;
@@ -1108,36 +1095,12 @@ public final class BedrockPalette {
                 this.palette.warnBlock(this.palette.customBlock(entry));
                 return entry;
             }
-            if (entry != UNDEFINED) {
+            if (entry == UNDEFINED) {
+                this.warnId(runtimeId);
+            } else {
                 this.palette.warnBlock(this.palette.customBlocks.length + CUSTOM - entry);
             }
-            return this.keep(runtimeId, entry == UNDEFINED);
-        }
-
-        // The intermediary ID that keeps a runtime ID, or UNKNOWN_ID when it cannot keep it
-        private int keep(int runtimeId, boolean warn) {
-            if (!this.palette.hashedIds) {
-                if (warn) {
-                    this.warnId(runtimeId);
-                }
-                return runtimeId >= 0 && runtimeId < MAX_STATES ? FIRST_KEPT_ID + runtimeId : UNKNOWN_ID;
-            }
-            Integer kept = this.keptHashIndices.get(runtimeId);
-            if (kept != null) {
-                return FIRST_KEPT_ID + kept;
-            }
-            if (warn) {
-                this.warnId(runtimeId);
-            }
-            if (this.keptHashes.size() == MAX_KEPT_HASHES) {
-                return UNKNOWN_ID;
-            }
-            this.keptHashIndices.put(runtimeId, Integer.valueOf(this.keptHashes.size()));
-            this.keptHashes.add(runtimeId);
-            if (this.keptHashes.size() == MAX_KEPT_HASHES) {
-                LOG.warn("Boar has kept {} unknown block runtime IDs for one player, so it will not resend the blocks of any more", MAX_KEPT_HASHES);
-            }
-            return FIRST_KEPT_ID + this.keptHashes.size() - 1;
+            return UNKNOWN_ID;
         }
 
         private void warnId(int runtimeId) {
@@ -1159,24 +1122,9 @@ public final class BedrockPalette {
             }
         }
 
-        BlockDefinition definition(int id) {
-            if (id < FIRST_KEPT_ID) {
-                return this.palette.definition(id);
-            }
-            int index = id - FIRST_KEPT_ID;
-            if (!this.palette.hashedIds) {
-                return () -> index;
-            }
-            if (index >= this.keptHashes.size()) {
-                return UNKNOWN_DEFINITION;
-            }
-            int runtimeId = this.keptHashes.getInt(index);
-            return () -> runtimeId;
-        }
-
         @Override
         public int applyAsInt(int id) {
-            return this.definition(id).getRuntimeId();
+            return this.palette.definition(id).getRuntimeId();
         }
     }
 

@@ -28,7 +28,7 @@ import java.util.Set;
 
 /**
  * A Bedrock block state for Boar, answered from the shared block table of {@link BedrockBlockUnion}.
- * A custom state's block is its custom block's CustomBlockType, and that of any other state past the shared table is UNKNOWN_BLOCK. Each keeps its ID so that Boar can send it back to the client, except UNKNOWN_ID.
+ * A custom state's block is its custom block's CustomBlockType, and that of any other state past the shared table is UNKNOWN_BLOCK.
  * A custom state has its block's collision boxes, friction and replaceability from {@link BedrockPalette}, and any other ID past the shared table is a full solid 1x1x1 block.
  *
  * @param intermediaryId the shared ID, or an ID past the shared table from {@link BedrockPalette}
@@ -89,7 +89,7 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
 
     // Like Geyser, an ID that BedrockPalette never gives is air.
     public BedrockState {
-        intermediaryId = intermediaryId >= 0 && intermediaryId < BedrockPalette.END_ID ? intermediaryId : AIR;
+        intermediaryId = intermediaryId >= 0 && intermediaryId <= BedrockPalette.UNKNOWN_ID ? intermediaryId : AIR;
     }
 
     // Honey, slime and beds get Boar's own state classes, and a state past the shared table gets its custom block's friction.

@@ -103,7 +103,10 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
         throw new UnsupportedOperationException(this.getClass().getName() + " overrides neither getGameContent nor getMappingInfo");
     }
 
-    protected abstract WorldAccessor createWorldAccessor(T session);
+    // The default is for a platform whose item frames are blocks to Boar, as they are to the client.
+    protected WorldAccessor createWorldAccessor(T session) {
+        return position -> false;
+    }
 
     protected abstract EntityAccessor createEntityAccessor(T session);
 
