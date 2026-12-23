@@ -120,6 +120,12 @@ public class EntityTicker {
         player.fluidHeight.put(Fluid.LAVA, lava.height());
         player.fluidHeight.put(Fluid.WATER, water.height());
         player.selectedFluid = lava.found() ? Fluid.LAVA : water.found() ? Fluid.WATER : Fluid.EMPTY;
+        if (water.found()) {
+            player.fallDistance.fallDistance = 0;
+        } else if (lava.found()) {
+            // LavaResetFallDistanceSystem (104acb4e4)
+            player.fallDistance.fallDistance *= 0.5F;
+        }
         this.applyFluidPush(entries);
     }
 
@@ -335,6 +341,7 @@ public class EntityTicker {
         player.boxFromPosition = false;
         player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, Math.abs(vec3.y - vec32.y) > FLT_EPSILON && !eyesRoundingLift);
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && vec3.y < 0.0F) || (wasOnGround && !player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && Math.abs(vec3.y) <= COLLISION_EPSILON));
+        player.fallDistance.move(vec32.y, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
 
         // Vanilla zeroes the velocity on each axis that the sneak edge guard reduced to zero
         // (SneakMovementSystem::tickSneakMovementSystem, 1.26.30, FLT_EPSILON test).

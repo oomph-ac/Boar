@@ -55,9 +55,11 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | `PlayerTicker.swimControl` | `PlayerBoundingBoxStateUpdateSystem` for the block at the eyes, `SwimControlSystem` | `registerMovementInputSystems` 1015f4928, `registerActorAiStepSystems` 1015fc6a4 | yes |
 | The engines' `travel` | `GroundTravelTypeSystem`, `WaterTravelSystem`, `LavaTravelSystem`, `GlideMoveSystem` | `registerActorTravelSystems` 1015ef09c | yes |
 | `EntityTicker.doSelfMove` and `Collider` | `SneakMovementSystem`, `ConfigureDepenetration`, `ActorMoveSystem`, `UpdateDepenetration`, `AutoStepSystem`, `FinalizeMoveSystem` | `registerActorMoveSystems` 1015eb900 | yes |
+| `FallDistanceComponent.move` | `CheckFallDamageSystem` | `registerActorNormalTickSystems` 101603b70 | Not looked up |
 | `EntityTicker.restituteMovementAfterCollisions` | `ComputeEntityRestitutionSystem`, `ComputeBlockRestitutionSystem`, `ResetHorizontalVelocitySystem`, `ResetVerticalVelocitySystem`, `ApplyRestitutionSystem`, `RequestGravityCorrectionSystem` | Not looked up | |
 | The engines' `finalizeMovement` | Not confirmed by name in the registration functions. | | |
 | `LivingTicker.applyEffectsFromBlocks` | The entity inside systems | `registerEntityInsideSystems` 101610390 | mixed: yes for `EntityInsideSystem` and the block slowdown systems; no for `InsideGenericBlockSystem`, the sweet berry bush, honey and end portal systems |
+| `LivingTicker.aiStep`, the flags for scaffolding at and under the feet | `BlockClimberSystem` | `BlockClimberSystem::createSystem` 1050a4ca8 | yes |
 
 The other steps of `aiStep` (the clamp of a very small velocity and the stop of a glide on the ground) have no client system that was found by name.
 
