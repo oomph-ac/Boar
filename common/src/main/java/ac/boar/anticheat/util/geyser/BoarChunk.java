@@ -11,6 +11,8 @@ public class BoarChunk {
     private final boolean[] knownSections;
     private final List<BlockEntityInfo> blockEntities;
 
+    // True for a chunk that came without its sections, which the client then asks the server for.
+    private final boolean requested;
     private boolean hasAllSections;
     private long lastSectionWarning = 0;
 
@@ -27,6 +29,7 @@ public class BoarChunk {
 
         this.loadedTick = loadedTick;
         this.blockEntities = blockEntities;
+        this.requested = !hasAllSections;
         this.hasAllSections = hasAllSections;
         this.sections = sections;
         this.knownSections = knownSections.clone();
@@ -51,6 +54,10 @@ public class BoarChunk {
             return true;
         }
         return false;
+    }
+
+    public boolean requested() {
+        return this.requested;
     }
 
     public boolean hasAllSections() {
