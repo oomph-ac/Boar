@@ -43,7 +43,7 @@ public final class StaticSeatTracker {
         }
     }
 
-    public synchronized void spawn(BoarPlayer player, AddEntityPacket packet) {
+    public void spawn(BoarPlayer player, AddEntityPacket packet) {
         this.retire(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId());
         if (player.getEntityAccessor().definitionByRuntimeId(packet.getRuntimeEntityId()) != null
                 || packet.getRuntimeEntityId() == player.runtimeEntityId
@@ -68,7 +68,7 @@ public final class StaticSeatTracker {
      * Queues a LINK or UNLINK ack if this link is from a sent seat to this player. Returns true if it did.
      * Input prediction never uses the sent maps.
      */
-    public synchronized boolean link(BoarPlayer player, EntityLinkData link) {
+    public boolean link(BoarPlayer player, EntityLinkData link) {
         final Actor actor = this.sentUnique.get(link.getFrom());
         if (actor == null || link.getTo() != player.uniqueEntityId) {
             return false;
@@ -78,11 +78,11 @@ public final class StaticSeatTracker {
         return true;
     }
 
-    public synchronized void remove(BoarPlayer player, long uniqueId) {
+    public void remove(BoarPlayer player, long uniqueId) {
         retireSent(player, this.sentUnique.get(uniqueId));
     }
 
-    public synchronized void retire(BoarPlayer player, long runtimeId, long uniqueId) {
+    public void retire(BoarPlayer player, long runtimeId, long uniqueId) {
         retireSent(player, this.sentRuntime.get(runtimeId));
         retireSent(player, this.sentUnique.get(uniqueId));
     }
@@ -96,7 +96,7 @@ public final class StaticSeatTracker {
         player.queueAcknowledgment(new StaticSeatAck(actor, StaticSeatAck.Kind.REMOVE));
     }
 
-    public synchronized void movement(BoarPlayer player, BedrockPacket packet) {
+    public void movement(BoarPlayer player, BedrockPacket packet) {
         final long runtimeId;
         switch (packet) {
             case MoveEntityDeltaPacket move -> runtimeId = move.getRuntimeEntityId();
@@ -144,14 +144,14 @@ public final class StaticSeatTracker {
         }
     }
 
-    public synchronized void resetSent(BoarPlayer player) {
+    public void resetSent(BoarPlayer player) {
         this.sentUnique.clear();
         this.sentRuntime.clear();
         player.queueAcknowledgment(new StaticSeatAck(null, StaticSeatAck.Kind.RESET, ++this.sentEpoch));
     }
 
     // Takes back what a spawn or a removal of a dropped packet did to the sent seats. A seat sent since keeps its IDs.
-    public synchronized void discard(StaticSeatAck ack) {
+    public void discard(StaticSeatAck ack) {
         switch (ack.kind()) {
             case SPAWN -> {
                 this.sentUnique.remove(ack.actor().uniqueId, ack.actor());
@@ -166,7 +166,7 @@ public final class StaticSeatTracker {
         }
     }
 
-    public synchronized void acknowledge(BoarPlayer player, StaticSeatAck ack) {
+    public void acknowledge(BoarPlayer player, StaticSeatAck ack) {
         if (ack.epoch() < this.visibleEpoch) {
             return;
         }

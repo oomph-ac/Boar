@@ -130,8 +130,8 @@ public class PlayerData {
     public boolean doingInventoryAction;
 
     public boolean clientNeedsMovementSpeedAttributeUpdate = false;
-    public volatile AttributeData lastMovementAttribute;
-    public volatile EnumMap<EntityFlag, Boolean> lastServerFlags;
+    public AttributeData lastMovementAttribute;
+    public EnumMap<EntityFlag, Boolean> lastServerFlags;
 
     // Effect status related
     public final MobEffectsComponent mobEffects = this.entityContext.addComponent(MobEffectsComponent.TYPE, new MobEffectsComponent());

@@ -6,8 +6,8 @@ import ac.boar.anticheat.violation.Violation;
 import ac.boar.api.anticheat.annotations.CheckInfo;
 import ac.boar.api.anticheat.annotations.Experimental;
 
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class BaseCheck implements Check {
     protected final BoarPlayer player;
@@ -15,7 +15,7 @@ public class BaseCheck implements Check {
     private final String name, type;
     private final boolean experimental;
     private final Class<?> origin;
-    private final Map<String, BaseCheck> typedChecks = new ConcurrentHashMap<>();
+    private final Map<String, BaseCheck> typedChecks = new HashMap<>();
     private int vl = 0;
 
     public BaseCheck(BoarPlayer player) {

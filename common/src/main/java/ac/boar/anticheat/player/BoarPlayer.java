@@ -161,6 +161,7 @@ public final class BoarPlayer extends PlayerData {
     private final PlayerItemInUse itemInUse = new PlayerItemInUse(this);
 
     @Getter
+    // The /boar debug command writes this from another thread.
     private final Map<UUID, MessageRecipient> trackedDebugPlayers = new ConcurrentHashMap<>();
 
     // With mitigations off, Boar still runs its checks and reports violations, but does not correct, set back or kick the player for what it finds. It still cancels or holds a few packets.
@@ -174,9 +175,8 @@ public final class BoarPlayer extends PlayerData {
     private long latencyWaitFrom;
     private final AtomicBoolean removedForFaults = new AtomicBoolean();
 
-    // The routes of packets to the client that run now, nested when Boar sends a packet of its own during one, all on one thread.
+    // The routes of packets to the client that run now, nested when Boar sends a packet of its own during one.
     // With mitigations on, the acknowledgments they queue reach the transport once their packet goes on, so that a packet dropped for a step that threw takes them with it.
-    private Thread serverRouteThread;
     private int serverRoutes;
     private boolean holdingAcknowledgments;
     private final List<RouteAcknowledgment> routeAcknowledgments = new ArrayList<>();
@@ -278,23 +278,20 @@ public final class BoarPlayer extends PlayerData {
         return !this.voidedAcknowledgments.isEmpty() && this.voidedAcknowledgments.remove(ack);
     }
 
-    // Whether a route of a packet to the client runs now on this thread.
+    // Whether a route of a packet to the client runs now.
     public boolean inServerRoute() {
-        return this.serverRoutes > 0 && this.serverRouteThread == Thread.currentThread();
+        return this.serverRoutes > 0;
     }
 
     /**
-     * Begins the route of a packet to the client on this thread.
+     * Begins the route of a packet to the client.
      *
      * @param hold whether the acknowledgments wait for the end of the route, which the outermost route decides
-     * @return what {@link #endServerRoute} takes, or -1 when a route of this player runs on another thread
+     * @return what {@link #endServerRoute} takes
      */
     public int beginServerRoute(boolean hold) {
         if (this.serverRoutes == 0) {
-            this.serverRouteThread = Thread.currentThread();
             this.holdingAcknowledgments = hold;
-        } else if (this.serverRouteThread != Thread.currentThread()) {
-            return -1;
         }
         this.serverRoutes++;
         return this.routeAcknowledgments.size();
@@ -302,13 +299,7 @@ public final class BoarPlayer extends PlayerData {
 
     // Ends the route that beginServerRoute began. A dropped packet's acknowledgments are discarded, but not those of the packets Boar sent during its route, which went out.
     public void endServerRoute(int start, boolean dropped) {
-        if (start < 0) {
-            return;
-        }
         final boolean outermost = --this.serverRoutes == 0;
-        if (outermost) {
-            this.serverRouteThread = null;
-        }
         if (start == this.routeAcknowledgments.size()) {
             return;
         }
