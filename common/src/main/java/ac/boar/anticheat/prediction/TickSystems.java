@@ -8,7 +8,7 @@ import java.util.List;
 // T is what one tick works on.
 public final class TickSystems<T> {
     public enum Category {
-        // The steps that CollisionRetry and BoatTopRetry run again. The retries keep the input of the first run, so this is not the client's UsedInClientMovementCorrections
+        // The steps that the retries run again. The retries keep the input of the first run, so this is not the client's UsedInClientMovementCorrections
         // (IEntitySystems::registerTickingSystem<GameSystemCategory, UsedInServerPlayerMovement, UsedInClientMovementCorrections, EditorSystemCategory> 10163fe44),
         // which its correction reruns (RewindSimulation::handleAdvanceAndRewind 105bd5da8) and which has the input systems too.
         RERUN_BY_RETRY

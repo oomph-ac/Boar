@@ -31,6 +31,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @ToString
 @RequiredArgsConstructor
@@ -89,6 +90,20 @@ public final class EntityCache {
     // Attribute values by name, like minecraft:movement. Only what the server sent.
     private final Map<String, Float> attributes = new HashMap<>();
 
+    // Entities the client lets you place blocks into (dropped items, orbs, projectiles...).
+    private static final Set<String> NON_BLOCKING_ENTITIES = Set.of(
+            "minecraft:item", "minecraft:xp_orb", "minecraft:arrow", "minecraft:snowball", "minecraft:egg",
+            "minecraft:ender_pearl", "minecraft:thrown_trident", "minecraft:splash_potion", "minecraft:lingering_potion",
+            "minecraft:xp_bottle", "minecraft:fishing_hook", "minecraft:fireball", "minecraft:small_fireball",
+            "minecraft:dragon_fireball", "minecraft:wither_skull", "minecraft:wither_skull_dangerous",
+            "minecraft:shulker_bullet", "minecraft:llama_spit", "minecraft:wind_charge_projectile",
+            "minecraft:breeze_wind_charge_projectile", "minecraft:fireworks_rocket", "minecraft:eye_of_ender_signal",
+            "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:evocation_fang",
+            "minecraft:leash_knot", "minecraft:painting"
+    );
+
+    private static final Set<String> OBJECT_ENTITIES = Set.of("minecraft:tnt", "minecraft:falling_block", "minecraft:ender_crystal");
+
     // The cover of a shown set: boxes along its longest direction, each at most this long along it, and at most this many.
     private static final float SHOWN_BOX_SIZE = 0.125F;
     private static final int SHOWN_BOX_COUNT = 16;
@@ -106,6 +121,18 @@ public final class EntityCache {
     public record DriverSwitchState(long inputTick, FollowerHistory.ActorPose before, FollowerHistory.ActorPose after, Vec3 velocity) {}
 
     public record Passenger(long riderUniqueId, boolean isPlayer) {}
+
+    public boolean canPlaceInto() {
+        return NON_BLOCKING_ENTITIES.contains(this.definition.identifier());
+    }
+
+    public boolean isBoatOrMinecart() {
+        return this.vehicleType == VehicleType.BOAT || VehicleType.isMinecart(this.definition.identifier());
+    }
+
+    public boolean isMob() {
+        return !this.canPlaceInto() && !this.isBoatOrMinecart() && !OBJECT_ENTITIES.contains(this.definition.identifier());
+    }
 
     // Boat physics uses the rider in the steering seat. Packet checks use the first passenger instead.
     public boolean isLocallySimulatedBoat() {

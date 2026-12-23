@@ -141,11 +141,16 @@ public final class CollisionRetry {
         chat(player, "§cretry failed at sim tick " + player.simulationFrame + ": " + reason + " (miss " + retryOffset + ")");
     }
 
-    // Also used by BoatTopRetry.
     static float offset(final BoarPlayer player) {
         final UncertainRunner uncertainRunner = new UncertainRunner(player);
         float offset = player.stateVector.position.distanceTo(player.claim.position());
         return offset - uncertainRunner.extraOffset(offset);
+    }
+
+    // Whether the tick ends where the client says it does, and with its velocity
+    static boolean fits(final BoarPlayer player) {
+        final float acceptance = player.getPosAcceptanceLimit();
+        return offset(player) < acceptance && player.stateVector.velocity.distanceTo(player.claim.delta()) < acceptance;
     }
 
     private static void chat(final BoarPlayer player, final String message) {

@@ -232,7 +232,7 @@ public class TeleportHandler {
             minY = Math.min(minY, -0.56F * player.abilities.getVerticalFlySpeed());
         }
         maxY = Math.max(maxY, lift);
-        if (player.dirtyRiptide && player.input.has(PlayerAuthInputData.START_SPIN_ATTACK)) {
+        if (player.startsSpinAttack()) {
             final float launch = LivingTicker.riptideStrength(player) + 0.08F;
             maxY = Math.max(maxY, velocity.y + launch);
             minY = Math.min(minY, velocity.y - launch);

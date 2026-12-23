@@ -37,6 +37,7 @@ import org.cloudburstmc.math.vector.Vector2f;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
 import org.cloudburstmc.protocol.bedrock.data.InputMode;
+import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -158,8 +159,14 @@ public class PlayerData {
     public final AbilitiesComponent abilities = this.entityContext.addComponent(AbilitiesComponent.TYPE, new AbilitiesComponent());
 
     // Riptide related
-    public boolean dirtyRiptide, dirtySpinStop, thisTickSpinAttack;
-    public int autoSpinAttackTicks, sinceTridentUse;
+    public boolean dirtyRiptide, thisTickSpinAttack;
+    // The server got the start of a spin and not its stop.
+    public boolean serverSpinAttack;
+    // The client's last start of a spin had no riptide trident.
+    public boolean falseSpinAttack;
+    public int spinAttackTicks, sinceTridentUse;
+    // The number of mobs the spin hits in this input, or -1 to hit every mob in reach
+    public int spinHits = -1;
     public ItemData riptideItem = ItemData.AIR;
     // The server's rain level, and a bound over the client's.
     public float rainTarget, rainLevel;
@@ -177,9 +184,20 @@ public class PlayerData {
         this.riptideItem = data;
         this.dirtyRiptide = true;
     }
+
+    public boolean startsSpinAttack() {
+        return this.dirtyRiptide && this.input.has(PlayerAuthInputData.START_SPIN_ATTACK);
+    }
+
+    public void startRiptide() {
+        this.spinAttackTicks = 0;
+
+        this.actorDataFlag.set(EntityFlag.DAMAGE_NEARBY_MOBS, true);
+    }
+
     public void stopRiptide() {
-        this.dirtyRiptide = this.dirtySpinStop = false;
-        this.autoSpinAttackTicks = 0;
+        this.dirtyRiptide = false;
+        this.spinAttackTicks = 0;
         this.riptideItem = ItemData.AIR;
 
         this.actorDataFlag.set(EntityFlag.DAMAGE_NEARBY_MOBS, false);

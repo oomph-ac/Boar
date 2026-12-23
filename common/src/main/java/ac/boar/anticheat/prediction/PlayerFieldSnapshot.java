@@ -33,8 +33,8 @@ public final class PlayerFieldSnapshot {
     private final boolean prevUsingItemFlag;
     private final long lastItemUseStateChangeTick;
 
-    private final boolean dirtyRiptide, dirtySpinStop, thisTickSpinAttack;
-    private final int autoSpinAttackTicks;
+    private final boolean dirtyRiptide, thisTickSpinAttack;
+    private final int spinAttackTicks;
     private final ItemData riptideItem;
 
     PlayerFieldSnapshot(final BoarPlayer player) {
@@ -61,9 +61,8 @@ public final class PlayerFieldSnapshot {
         this.lastItemUseStateChangeTick = player.lastItemUseStateChangeTick;
 
         this.dirtyRiptide = player.dirtyRiptide;
-        this.dirtySpinStop = player.dirtySpinStop;
         this.thisTickSpinAttack = player.thisTickSpinAttack;
-        this.autoSpinAttackTicks = player.autoSpinAttackTicks;
+        this.spinAttackTicks = player.spinAttackTicks;
         this.riptideItem = player.riptideItem;
     }
 
@@ -93,9 +92,8 @@ public final class PlayerFieldSnapshot {
         player.lastItemUseStateChangeTick = this.lastItemUseStateChangeTick;
 
         player.dirtyRiptide = this.dirtyRiptide;
-        player.dirtySpinStop = this.dirtySpinStop;
         player.thisTickSpinAttack = this.thisTickSpinAttack;
-        player.autoSpinAttackTicks = this.autoSpinAttackTicks;
+        player.spinAttackTicks = this.spinAttackTicks;
         player.riptideItem = this.riptideItem;
     }
 

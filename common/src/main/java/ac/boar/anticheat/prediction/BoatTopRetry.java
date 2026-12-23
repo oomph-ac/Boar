@@ -38,10 +38,9 @@ public final class BoatTopRetry {
         if (!claimedVertical && !player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE)) {
             return;
         }
-        final float acceptance = player.getPosAcceptanceLimit();
         // Also when only the velocity is off: a different landing can still end at a matching position, and the gap shows one tick later.
         // In-game testing showed this in deep water.
-        if (CollisionRetry.offset(player) < acceptance && player.stateVector.velocity.distanceTo(player.claim.delta()) < acceptance) {
+        if (CollisionRetry.fits(player)) {
             return;
         }
         if (!(player.compensatedWorld instanceof CompensatedWorldImpl world)) {
@@ -102,8 +101,7 @@ public final class BoatTopRetry {
                 rerun.run();
                 // Velocity uses the same limit as position (threshold plus float precision).
                 // With a threshold of 0, "< threshold" alone refuses even an exact match.
-                keep = player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) == claimedVertical && CollisionRetry.offset(player) < acceptance
-                        && player.stateVector.velocity.distanceTo(player.claim.delta()) < acceptance;
+                keep = player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) == claimedVertical && CollisionRetry.fits(player);
             } finally {
                 world.clearCollisionShift();
             }

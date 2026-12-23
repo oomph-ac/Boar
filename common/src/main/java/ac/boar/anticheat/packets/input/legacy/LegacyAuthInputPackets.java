@@ -275,9 +275,10 @@ public class LegacyAuthInputPackets {
         player.headSampleOffsetY = player.vanillaOffset.previousVanillaOffsetY;
         player.vanillaOffset.previousVanillaOffsetY = player.vanillaOffset.vanillaOffsetY;
 
-        // UpdateHorizontalPoseSystem::update
+        // UpdateHorizontalPoseSystem::update, which runs after the spin's start and stop of the same tick.
+        final boolean spinning = (player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS) || player.startsSpinAttack()) && !player.input.has(PlayerAuthInputData.STOP_SPIN_ATTACK);
         final boolean horizontal = player.actorDataFlag.has(EntityFlag.GLIDING)
-                || player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS)
+                || spinning
                 || player.actorDataFlag.has(EntityFlag.SWIMMING)
                 || player.actorDataFlag.has(EntityFlag.CRAWLING);
         float targetEyeHeight = 1.62001F;
@@ -399,13 +400,19 @@ public class LegacyAuthInputPackets {
                     }
                 }
 
+                case START_SPIN_ATTACK -> {
+                    player.falseSpinAttack = !player.startsSpinAttack();
+                    if (player.falseSpinAttack && !player.disableMitigations()) {
+                        refused.add(input);
+                    } else {
+                        player.serverSpinAttack = true;
+                    }
+                }
                 case STOP_SPIN_ATTACK -> {
-                    if (player.dirtySpinStop) {
-                        player.stopRiptide();
-                        player.stateVector.velocity = player.stateVector.velocity.multiply(-0.2F);
-                    } else if (!player.disableMitigations()) {
+                    if (!player.serverSpinAttack && !player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS) && !player.disableMitigations()) {
                         refused.add(input);
                     }
+                    player.serverSpinAttack = false;
                 }
 
                 case START_USING_ITEM -> {
@@ -477,6 +484,5 @@ public class LegacyAuthInputPackets {
         }
 
         packetInputData.removeAll(refused);
-        player.dirtySpinStop = false;
     }
 }

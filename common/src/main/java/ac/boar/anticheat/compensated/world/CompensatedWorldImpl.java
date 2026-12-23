@@ -263,7 +263,7 @@ public class CompensatedWorldImpl extends CompensatedWorld {
     // - A mob (the player, a horse) is blocked by any collidable entity.
     // - A stackable mover (a boat) is blocked only by other stackable entities. A boat is not a mob.
     private boolean collides(final EntityCache mover, final EntityCache entity) {
-        final boolean moverMob = mover == null || !this.isStackableByDefault(mover);
+        final boolean moverMob = mover == null || !mover.isBoatOrMinecart();
         final boolean moverStackable = mover != null && this.isStackable(mover);
         return moverMob && this.isCollidable(entity) || moverStackable && this.isStackable(entity);
     }
@@ -276,11 +276,6 @@ public class CompensatedWorldImpl extends CompensatedWorld {
     private boolean isStackable(final EntityCache entity) {
         final Boolean flag = this.flag(entity, EntityFlag.STACKABLE);
         return flag != null && flag;
-    }
-
-    // Boats and minecarts are not mobs.
-    private boolean isStackableByDefault(final EntityCache entity) {
-        return VehicleType.isMinecart(entity.getDefinition().identifier()) || entity.getVehicleType() == VehicleType.BOAT;
     }
 
     private Boolean flag(final EntityCache entity, final EntityFlag flag) {

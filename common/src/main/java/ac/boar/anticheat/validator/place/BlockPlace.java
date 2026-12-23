@@ -30,7 +30,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 // A click on a block (ITEM_USE action 0), in the steps of GameMode::useItemOn (0x109355154): the block's own use, the place position, whether the block may go there, and the item's use.
 // It decides what the click does in Boar's world and inventory and changes neither.
@@ -372,7 +371,7 @@ public final class BlockPlace {
 
         // Entity positions are lag-compensated, so this is what the client sees.
         for (final EntityCache entity : player.compensatedWorld.getEntities().values()) {
-            if (entity.getCurrent() == null || NON_BLOCKING_ENTITIES.contains(entity.getDefinition().identifier())) {
+            if (entity.getCurrent() == null || entity.canPlaceInto()) {
                 continue;
             }
 
@@ -390,18 +389,6 @@ public final class BlockPlace {
 
         return null;
     }
-
-    // Entities the client lets you place blocks into (dropped items, orbs, projectiles...).
-    private static final Set<String> NON_BLOCKING_ENTITIES = Set.of(
-            "minecraft:item", "minecraft:xp_orb", "minecraft:arrow", "minecraft:snowball", "minecraft:egg",
-            "minecraft:ender_pearl", "minecraft:thrown_trident", "minecraft:splash_potion", "minecraft:lingering_potion",
-            "minecraft:xp_bottle", "minecraft:fishing_hook", "minecraft:fireball", "minecraft:small_fireball",
-            "minecraft:dragon_fireball", "minecraft:wither_skull", "minecraft:wither_skull_dangerous",
-            "minecraft:shulker_bullet", "minecraft:llama_spit", "minecraft:wind_charge_projectile",
-            "minecraft:breeze_wind_charge_projectile", "minecraft:fireworks_rocket", "minecraft:eye_of_ender_signal",
-            "minecraft:lightning_bolt", "minecraft:area_effect_cloud", "minecraft:evocation_fang",
-            "minecraft:leash_knot", "minecraft:painting"
-    );
 
     // A full block with stone's friction and jump, that does not bounce and is not climbed.
     private static boolean movesAsStone(final BoarBlockState state) {

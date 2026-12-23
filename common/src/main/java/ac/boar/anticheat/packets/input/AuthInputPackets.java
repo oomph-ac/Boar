@@ -18,6 +18,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
 import ac.boar.anticheat.prediction.PredictionRunner;
+import ac.boar.anticheat.prediction.SpinHitRetry;
 import ac.boar.anticheat.prediction.TickSystems;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
@@ -149,6 +150,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("Boar: start velocity", this::startVelocity, TickSystems.Category.RERUN_BY_RETRY)
             .register("ActorNormalTickSystems", this::actorNormalTick, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
+            .register("Boar: SpinHitRetry", this::spinHitRetry)
             .register("Boar: CollisionRetry", this::collisionRetry)
             .register("Boar: BoatTopRetry", this::boatTopRetry)
             .register("LocalPlayer::aiStep, the stop of a flight that landed", this::flightLanding)
@@ -385,6 +387,8 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean actorNormalTick(final InputTick tick) {
         if (tick.runner != null) {
             tick.runner.tick();
+        } else {
+            LivingTicker.takeSpinAttack(tick.player);
         }
         return true;
     }
@@ -403,6 +407,13 @@ public class AuthInputPackets extends TeleportHandler {
         } else if (!player.isPassenger()) {
             // Boar did not move the player, so the landing is the claim's: a vertical collision on a move down.
             LivingTicker.stopFlightOnLanding(player, player.claim.verticalCollision() && player.claim.position().y < player.prevClaim.position().y);
+        }
+        return true;
+    }
+
+    private boolean spinHitRetry(final InputTick tick) {
+        if (tick.runner != null) {
+            SpinHitRetry.attempt(tick.player, tick.start, tick.rerun);
         }
         return true;
     }

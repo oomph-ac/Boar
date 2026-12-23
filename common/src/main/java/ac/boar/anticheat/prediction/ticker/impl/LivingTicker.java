@@ -30,8 +30,6 @@ import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
-import java.util.List;
-
 public class LivingTicker extends EntityTicker {
     // The FrictionModifierOverrideComponent of this tick, from the vertical control
     private float frictionOverride = 1;
@@ -62,9 +60,8 @@ public class LivingTicker extends EntityTicker {
     public void tick() {
         super.tick();
 
-        if (player.dirtyRiptide && player.input.has(PlayerAuthInputData.START_SPIN_ATTACK)) {
-            player.actorDataFlag.set(EntityFlag.DAMAGE_NEARBY_MOBS, true);
-            // System.out.println("Trying to riptide.");
+        if (player.startsSpinAttack()) {
+            player.startRiptide();
 
             // SpinAttackSystem::_tickSpinAttackAction
             final float yawIndex = player.actorRotation.yaw * MathUtil.DEGREE_TO_RAD * 10430.378F;
@@ -95,12 +92,54 @@ public class LivingTicker extends EntityTicker {
 
             player.stateVector.velocity = player.stateVector.velocity.add(strength * dirX, pushY, strength * dirZ);
             player.getMovementTrace().log("riptide: vel=" + player.stateVector.velocity + " onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
-            player.autoSpinAttackTicks = 20;
-
             player.thisTickSpinAttack = true;
         }
 
+        this.tickSpinAttack();
         this.aiStep();
+    }
+
+    // The start and the stop of a spin in an input that gets no prediction
+    public static void takeSpinAttack(final BoarPlayer player) {
+        if (player.startsSpinAttack()) {
+            player.startRiptide();
+        }
+        if (player.input.has(PlayerAuthInputData.STOP_SPIN_ATTACK)) {
+            player.stopRiptide();
+        }
+        player.spinAttackTicks = player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS) ? player.spinAttackTicks + 1 : 0;
+    }
+
+    // SpinAttackSystem::_tickPostDamageNearbyMobs (104c912cc): the spin ends on a hit mob, at a wall the last move ran into, on the ground from its 6th tick, or at its 20th.
+    private void tickSpinAttack() {
+        if (!player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS)) {
+            player.spinAttackTicks = 0;
+            return;
+        }
+
+        final int ticks = player.spinAttackTicks++;
+        if (player.input.has(PlayerAuthInputData.STOP_SPIN_ATTACK)) {
+            this.takeSpinHits();
+            player.stopRiptide();
+        } else if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) || ticks >= 19 || ticks >= 5 && player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
+            player.stopRiptide();
+        }
+    }
+
+    // Each mob within 1 block of the player's box multiplies the velocity by -0.2 (SpinAttackSystem::_fetchEntitiesForSpinAttack 104c7592c).
+    private void takeSpinHits() {
+        if (player.falseSpinAttack) {
+            return;
+        }
+        if (player.spinHits < 0) {
+            final Box reach = player.aabbShape.boundingBox.expand(1);
+            player.spinHits = (int) player.compensatedWorld.getEntities().values().stream().filter(entity -> entity.isMob() && entity.getCurrent() != null
+                    && entity.getCurrent().getBoundingBox(0).union(entity.getCurrent().getBoundingBox()).intersects(reach)).count();
+        }
+        for (int i = 0; i < player.spinHits; i++) {
+            player.stateVector.velocity = player.stateVector.velocity.multiply(-0.2F);
+        }
+        player.getMovementTrace().log("riptide: ended, hits=" + player.spinHits + " vel=" + player.stateVector.velocity);
     }
 
     public void aiStep() {
@@ -171,11 +210,6 @@ public class LivingTicker extends EntityTicker {
         this.travelRidden(input);
         this.applyEffectsFromBlocks();
 
-        if (player.autoSpinAttackTicks > 0) {
-            --player.autoSpinAttackTicks;
-            this.checkAutoSpinAttack(oldBox, player.aabbShape.boundingBox);
-        }
-
         // Seems to be the case, even if the server doesn't send the data packet, this will still get determined at the end of the tick.
         player.actorDataFlag.set(EntityFlag.IN_SCAFFOLDING, false);
         player.actorDataFlag.set(EntityFlag.IN_ASCENDABLE_BLOCK, false);
@@ -198,34 +232,6 @@ public class LivingTicker extends EntityTicker {
         }
 
         player.actorDataFlag.set(EntityFlag.OVER_SCAFFOLDING, player.actorDataFlag.has(EntityFlag.OVER_DESCENDABLE_BLOCK) && player.actorDataFlag.has(EntityFlag.SNEAKING));
-    }
-
-    protected final void checkAutoSpinAttack(Box aABB, Box aABB2) {
-        Box aABB3 = aABB.union(aABB2);
-
-        List<EntityCache> list = player.compensatedWorld.getEntities().values().stream().toList();
-        if (!list.isEmpty()) {
-            for (EntityCache entity : list) {
-                if (entity.getCurrent() == null) {
-                    continue;
-                }
-
-                if (!entity.getCurrent().getBoundingBox().intersects(aABB3)) {
-                    continue;
-                }
-
-                player.dirtySpinStop = true;
-                // player.autoSpinAttackTicks = 0;
-                // player.velocity = player.velocity.multiply(-0.2F);
-                break;
-            }
-        } else if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
-            player.stopRiptide();
-        }
-
-        if (player.autoSpinAttackTicks <= 0) {
-            player.stopRiptide();
-        }
     }
 
     protected void travelRidden(final Vec3 input) {

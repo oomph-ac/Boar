@@ -9,6 +9,7 @@ public class PostAuthInputPackets {
     public static void onInputEnd(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
         player.dirtyRiptide = false;
         player.thisTickSpinAttack = false;
+        player.spinHits = -1;
         player.doingInventoryAction = false;
 
         // Although I'd like to avoid to do this at all times, it's justttt to be safe.
