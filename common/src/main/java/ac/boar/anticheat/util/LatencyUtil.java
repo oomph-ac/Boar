@@ -24,9 +24,6 @@ import java.util.*;
 public final class LatencyUtil {
     private final BoarPlayer player;
     private final Map<Long, Latency> pending = new LinkedHashMap<>();
-    private volatile int inFlight = 0;
-    // When the oldest latency packet that waits for its answer was sent, or 0 when none waits.
-    private volatile long oldestPendingMs;
     // Guesses of when the client handled each latency list (the acks sent with one latency packet). Set only while a list is dispatched.
     // They do NOT decide ack confirmation or release order.
     // Users: the FollowerMove/Motion handlers stamp FollowerHistory with them (the best-guess vehicle pose for rider seats and boat control).
@@ -129,11 +126,12 @@ public final class LatencyUtil {
     public Latency prevAcceptedLatency;
 
     public boolean hasInFlight() {
-        return this.inFlight > 0;
+        return !this.pending.isEmpty();
     }
 
+    // When the oldest latency packet that waits for its answer was sent, or 0 when none waits.
     public long oldestPendingMs() {
-        return this.oldestPendingMs;
+        return this.pending.isEmpty() ? 0 : this.pending.values().iterator().next().ms;
     }
 
     public void queue(long id, boolean ours) {
@@ -184,11 +182,7 @@ public final class LatencyUtil {
     }
 
     private void add(Latency latency) {
-        if (this.pending.isEmpty()) {
-            this.oldestPendingMs = latency.ms;
-        }
         this.pending.put(latency.id, latency);
-        this.inFlight = this.pending.size();
     }
 
     public void onLatencyAccepted(Latency latency) {
@@ -232,8 +226,6 @@ public final class LatencyUtil {
                 break;
             }
         }
-        this.inFlight = this.pending.size();
-        this.oldestPendingMs = this.pending.isEmpty() ? 0 : this.pending.values().iterator().next().ms;
 
         return ours;
     }

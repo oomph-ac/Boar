@@ -4,6 +4,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.protocol.bedrock.packet.NetworkStackLatencyPacket;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -12,22 +13,25 @@ public class BatchAcknowledgmentTransport implements BoarBatchedAcknowledgmentTr
     private static final AtomicLong ID_COUNTER = new AtomicLong();
 
     protected final BoarPlayer player;
-    private final PendingAckBucket bucket = new PendingAckBucket();
+    // The acknowledgments that the next outbound batch carries.
+    private List<Acknowledgment> pending = new ArrayList<>();
 
     @Override
     public void markPending(Acknowledgment ack) {
-        this.bucket.add(ack);
+        this.pending.add(ack);
     }
 
     @Override
     public List<Acknowledgment> drainPending() {
         this.player.handOverHeldAcknowledgments();
-        return this.bucket.drain();
+        final List<Acknowledgment> drained = this.pending;
+        this.pending = new ArrayList<>();
+        return drained;
     }
 
     @Override
     public boolean hasPending() {
-        return !this.bucket.isEmpty();
+        return !this.pending.isEmpty();
     }
 
     @Override

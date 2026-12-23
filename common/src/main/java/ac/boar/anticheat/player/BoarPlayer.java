@@ -171,7 +171,7 @@ public final class BoarPlayer extends PlayerData {
 
     private boolean timedOut;
     // The latency packets sent before this time count as sent then, so that a player the platform moved to another server gets a full wait there.
-    private volatile long latencyWaitFrom;
+    private long latencyWaitFrom;
     private final AtomicBoolean removedForFaults = new AtomicBoolean();
 
     // The routes of packets to the client that run now, nested when Boar sends a packet of its own during one, all on one thread.
