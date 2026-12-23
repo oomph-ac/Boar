@@ -342,7 +342,7 @@ public class LivingTicker extends EntityTicker {
         player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velAfterFinalize=" + player.stateVector.velocity);
 
         Vec3 vec33 = player.stateVector.velocity;
-        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.doesNotCollide(vec33.x, vec33.y + 0.6f - player.stateVector.position.y + d, vec33.z)) {
+        if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.canHopOutInto(vec33.x, vec33.y + 0.6f - player.stateVector.position.y + d, vec33.z)) {
             player.getMovementTrace().log("fluid: edge hop, y velocity set to 0.3");
             player.stateVector.velocity.y = 0.3F;
         }

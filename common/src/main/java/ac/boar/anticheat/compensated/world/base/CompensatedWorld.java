@@ -59,6 +59,9 @@ public class CompensatedWorld {
     // The chunk columns the server sent in each dimension, recorded as it sends them and dropped once they are far from the player.
     @Getter(AccessLevel.NONE)
     private final Map<Dimension, LongSet> sentColumns = new HashMap<>();
+    // The sent columns that Boar dropped out of its own view, and that the client may still have.
+    @Getter(AccessLevel.NONE)
+    private final LongSet droppedColumns = new LongOpenHashSet();
     // The spawn points the client may keep a view around, by where they come from. The client moves one view around its spawn (Player::moveSpawnView), and Boar has not
     // traced which of these it follows, so it keeps the columns around each.
     @Getter(AccessLevel.NONE)
@@ -246,6 +249,7 @@ public class CompensatedWorld {
 
             // Drop its waiting block updates too, or they would be applied over fresh blocks when the chunk is sent again.
             this.pendingBlockUpdates.remove(key);
+            this.droppedColumns.add((long) key);
             return true;
         });
 
@@ -258,6 +262,7 @@ public class CompensatedWorld {
             final int playerChunkZ = GenericMath.floor(position.z) >> 4;
             sent.removeIf(key -> !isChunkInView(this.viewDistance + CLIENT_VIEW_MARGIN_CHUNKS, (int) key, (int) (key >> 32), playerChunkX, playerChunkZ)
                     && !this.isInSpawnView((int) key, (int) (key >> 32)));
+            this.droppedColumns.retainAll(sent);
         }
     }
 
@@ -360,6 +365,7 @@ public class CompensatedWorld {
 
     public void clearChunks() {
         this.chunks.clear();
+        this.droppedColumns.clear();
         this.exemptedChunks.clear();
         this.pendingBlockUpdates.clear();
         this.lastChunkClean = Long.MIN_VALUE;
@@ -388,6 +394,11 @@ public class CompensatedWorld {
     public boolean wasSentAt(final float x, final float z) {
         final LongSet sent = this.sentColumns.get(this.dimension);
         return sent != null && sent.contains(MathUtil.chunkPositionToLong(GenericMath.floor(x) >> 4, GenericMath.floor(z) >> 4));
+    }
+
+    // Whether the client does not have this column.
+    protected boolean isMissing(int chunkX, int chunkZ) {
+        return this.getChunk(chunkX, chunkZ) == null && !this.droppedColumns.contains(MathUtil.chunkPositionToLong(chunkX, chunkZ));
     }
 
     public boolean isChunkLoaded(int blockX, int blockZ) {
