@@ -30,7 +30,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -52,8 +51,6 @@ public class CompensatedWorld {
     private final BoarPlayer player;
     private final Long2ObjectMap<BoarChunk> chunks = new Long2ObjectOpenHashMap<>();
     private final LongSet exemptedChunks = new LongOpenHashSet();
-    @Getter(AccessLevel.NONE)
-    private final Long2ObjectMap<Map<PendingBlockUpdateKey, Integer>> pendingBlockUpdates = new Long2ObjectOpenHashMap<>();
 
     private Dimension dimension;
     // The chunk columns the server sent in each dimension, recorded as it sends them and dropped once they are far from the player.
@@ -247,8 +244,6 @@ public class CompensatedWorld {
                 return false;
             }
 
-            // Drop its waiting block updates too, or they would be applied over fresh blocks when the chunk is sent again.
-            this.pendingBlockUpdates.remove(key);
             this.droppedColumns.add((long) key);
             return true;
         });
@@ -298,40 +293,8 @@ public class CompensatedWorld {
 
     public void put(int x, int z, BoarChunkSection[] chunks, boolean[] knownSections) {
         long chunkPosition = MathUtil.chunkPositionToLong(x, z);
-        final BoarChunkSection[] sections = Arrays.copyOf(chunks, chunks.length);
-        this.chunks.put(chunkPosition, new BoarChunk(sections, new ArrayList<>(), true, this.player.tick, knownSections));
+        this.chunks.put(chunkPosition, new BoarChunk(Arrays.copyOf(chunks, chunks.length), new ArrayList<>(), true, this.player.tick, knownSections));
         this.updateChunkExemption(chunkPosition, x, z);
-        this.applyPendingBlockUpdates(chunkPosition, sections);
-    }
-
-    // A chunk column as it was before a chunk or sub-chunk packet changed it, which restoreChunk puts back for a packet Boar dropped.
-    public record SavedChunk(long position, BoarChunk chunk, BoarChunk.Contents contents, boolean exempted, Map<PendingBlockUpdateKey, Integer> pending) {
-    }
-
-    public SavedChunk saveChunk(int chunkX, int chunkZ) {
-        final long position = MathUtil.chunkPositionToLong(chunkX, chunkZ);
-        final BoarChunk chunk = this.chunks.get(position);
-        final Map<PendingBlockUpdateKey, Integer> pending = this.pendingBlockUpdates.get(position);
-        return new SavedChunk(position, chunk, chunk == null ? null : chunk.contents(), this.exemptedChunks.contains(position), pending == null ? null : new HashMap<>(pending));
-    }
-
-    public void restoreChunk(SavedChunk saved) {
-        if (saved.chunk() == null) {
-            this.chunks.remove(saved.position());
-        } else {
-            saved.chunk().restore(saved.contents());
-            this.chunks.put(saved.position(), saved.chunk());
-        }
-        if (saved.exempted()) {
-            this.exemptedChunks.add(saved.position());
-        } else {
-            this.exemptedChunks.remove(saved.position());
-        }
-        if (saved.pending() == null) {
-            this.pendingBlockUpdates.remove(saved.position());
-        } else {
-            this.pendingBlockUpdates.put(saved.position(), saved.pending());
-        }
     }
 
     // Loads a column whose sections below firstAirSection the client asks for. The client keeps the blocks of a column that it asks for already, and replaces any other (LegacyClientNetworkHandler::handle 0x1030f688c).
@@ -367,7 +330,6 @@ public class CompensatedWorld {
         }
 
         this.updateChunkExemption(chunkPosition, chunkX, chunkZ);
-        this.applyPendingBlockUpdates(chunkPosition, chunk.sections(), sectionY);
     }
 
     private void updateChunkExemption(long chunkPosition, int chunkX, int chunkZ) {
@@ -382,7 +344,6 @@ public class CompensatedWorld {
         this.chunks.clear();
         this.droppedColumns.clear();
         this.exemptedChunks.clear();
-        this.pendingBlockUpdates.clear();
         this.lastChunkClean = Long.MIN_VALUE;
     }
 
@@ -440,6 +401,12 @@ public class CompensatedWorld {
                 && this.player.tick - chunk.loadedTick() < MAX_SUB_CHUNK_WAIT_TICKS;
     }
 
+    // Whether Boar still takes the section of this block as not come.
+    public boolean isAwaitedAt(final Vector3i position) {
+        final BoarChunk chunk = this.getChunk(position.getX() >> 4, position.getZ() >> 4);
+        return chunk != null && this.isAwaited(chunk, position.getY());
+    }
+
     public void updateBlock(final Vector3i position, int layer, int block) {
         this.updateBlock(position.getX(), position.getY(), position.getZ(), layer, block);
     }
@@ -450,83 +417,18 @@ public class CompensatedWorld {
         }
 
         final BoarChunk chunk = this.getChunk(x >> 4, z >> 4);
-        if (chunk == null || chunk.getSection((y - this.getMinY()) >> 4) == null) {
-            this.queuePendingBlockUpdate(x, y, z, layer, block);
-            return;
-        }
-
-        this.applyBlockUpdate(chunk.sections(), x, y, z, layer, block);
-    }
-
-    private void queuePendingBlockUpdate(int x, int y, int z, int layer, int block) {
-        final long chunkPosition = MathUtil.chunkPositionToLong(x >> 4, z >> 4);
-        Map<PendingBlockUpdateKey, Integer> updates = this.pendingBlockUpdates.get(chunkPosition);
-        if (updates == null) {
-            updates = new HashMap<>();
-            this.pendingBlockUpdates.put(chunkPosition, updates);
-        }
-        updates.put(new PendingBlockUpdateKey(x, y, z, layer), block);
-    }
-
-    private void applyPendingBlockUpdates(long chunkPosition, BoarChunkSection[] column) {
-        final Map<PendingBlockUpdateKey, Integer> updates = this.pendingBlockUpdates.remove(chunkPosition);
-        if (updates == null) {
-            return;
-        }
-
-        for (Map.Entry<PendingBlockUpdateKey, Integer> entry : updates.entrySet()) {
-            final PendingBlockUpdateKey key = entry.getKey();
-            this.applyBlockUpdate(column, key.x(), key.y(), key.z(), key.layer(), entry.getValue());
-        }
-    }
-
-    private void applyPendingBlockUpdates(long chunkPosition, BoarChunkSection[] column, int sectionY) {
-        final Map<PendingBlockUpdateKey, Integer> updates = this.pendingBlockUpdates.get(chunkPosition);
-        if (updates == null) {
-            return;
-        }
-
-        final Iterator<Map.Entry<PendingBlockUpdateKey, Integer>> iterator = updates.entrySet().iterator();
-        while (iterator.hasNext()) {
-            final Map.Entry<PendingBlockUpdateKey, Integer> entry = iterator.next();
-            final PendingBlockUpdateKey key = entry.getKey();
-            if ((key.y() - this.getMinY()) >> 4 != sectionY) {
-                continue;
-            }
-
-            this.applyBlockUpdate(column, key.x(), key.y(), key.z(), key.layer(), entry.getValue());
-            iterator.remove();
-        }
-
-        if (updates.isEmpty()) {
-            this.pendingBlockUpdates.remove(chunkPosition);
-        }
-    }
-
-    private void applyBlockUpdate(BoarChunkSection[] column, int x, int y, int z, int layer, int block) {
-        final int index = (y - this.getMinY()) >> 4;
-        if (index < 0 || index >= column.length) {
-            return;
-        }
-
-        BoarChunkSection section = column[index];
+        final int sectionY = (y - this.getMinY()) >> 4;
+        BoarChunkSection section = chunk == null ? null : chunk.getSection(sectionY);
+        // A column or a section that comes after this update has the block in it already.
         if (section == null) {
-            if (!this.player.gameContent.blocks().airIds().contains(block)) {
-                section = new BoarChunkSection(this.player.gameContent.blocks().airId());
-                column[index] = section;
-            } else {
-                return;
-            }
-        } else if (section.isShared()) {
+            return;
+        }
+        if (section.isShared()) {
             // COW so that we never modify a section shared with other players worlds
             section = section.copy();
-            column[index] = section;
+            chunk.sections()[sectionY] = section;
         }
-
         section.setFullBlock(x & 0xF, y & 0xF, z & 0xF, layer, block);
-    }
-
-    private record PendingBlockUpdateKey(int x, int y, int z, int layer) {
     }
 
     public BoarBlockState getBlockState(Mutable vector3i, int layer) {

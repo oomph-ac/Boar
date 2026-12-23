@@ -7,6 +7,7 @@ import ac.boar.api.anticheat.annotations.CheckInfo;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.PredictedMovementComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
@@ -15,6 +16,7 @@ import ac.boar.anticheat.prediction.engine.data.VectorType;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
+import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 
 @CheckInfo(name = "Prediction")
@@ -102,16 +104,20 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
         }
     }
 
-    // With mitigations off, flag a move from a claim in a column the server never sent: the client does not move the player there (InitialTickFilterSystem::validChunkFilterTickEntity 0x104a540bc).
+    // With mitigations off, flag a move from a claim in a column the server never sent, or one still unanswered while the client's answers are more than a second late: the client does not move the player there (InitialTickFilterSystem::validChunkFilterTickEntity 0x104a540bc).
     public void onUnloadedChunkInput() {
         final Vec3 from = player.prevClaim.position();
-        if (player.tick < 10 || !player.disableMitigations() || player.clientSideGeneration || player.compensatedWorld.wasSentAt(from.x, from.z) || !this.canCheckUnloadedChunks()) {
+        if (player.tick < 10 || !player.disableMitigations() || player.clientSideGeneration || player.compensatedWorld.wasSentAt(from.x, from.z) && !this.holdsTheAnswerFor(from) || !this.canCheckUnloadedChunks()) {
             return;
         }
         final float moved = from.distanceTo(player.claim.position());
         if (moved > FROZEN_TOLERANCE) {
-            this.flag(moved, "moved in a chunk the server never sent tick=" + player.tick + " from=" + from + " actualPos=" + player.claim.position());
+            this.flag(moved, "moved in a chunk the client does not have tick=" + player.tick + " from=" + from + " actualPos=" + player.claim.position());
         }
+    }
+
+    private boolean holdsTheAnswerFor(final Vec3 position) {
+        return player.getLatencyUtil().answerWaitNs() > PredictedMovementComponent.HELD_ANSWER_NS && player.ghostBlocks.awaitsChunk(GenericMath.floor(position.x) >> 4, GenericMath.floor(position.z) >> 4);
     }
 
     private boolean canCheckUnloadedChunks() {
