@@ -1,6 +1,6 @@
 package ac.boar.anticheat.packets.player;
 
-import ac.boar.anticheat.ack.types.GlideBoostAck;
+import ac.boar.anticheat.ack.types.MovementEffectAck;
 import ac.boar.anticheat.ack.types.VelocityAck;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
@@ -19,25 +19,27 @@ public class PlayerVelocityPackets {
     }
 
     public static void onMovementEffect(final BoarPlayer player, final BoarPacketContext context, final MovementEffectPacket packet) {
-        if (packet.getEntityRuntimeId() != player.runtimeEntityId || packet.getEffectType() != MovementEffectType.GLIDE_BOOST) {
+        if (packet.getEntityRuntimeId() != player.runtimeEntityId) {
             return;
         }
 
         // If you have rewind history that is not 0 and send tick id 0 this will fucked up the movement~~~:tm:
         // Well anyway.... if you just send a valid tick id or send an invalid id it works fine :D
         packet.setTick(Integer.MIN_VALUE);
-        player.sendLatencyStack(new GlideBoostAck(packet.getDuration()));
+        player.sendLatencyStack(new MovementEffectAck(packet.getEffectType(), packet.getDuration()));
     }
 
     public static void applyVelocity(final BoarPlayer player, final VelocityAck ack) {
         player.certainVelocity = new Vector(VectorType.VELOCITY, ack.motion());
     }
 
-    public static void applyGlideBoost(final BoarPlayer player, final GlideBoostAck ack) {
-        if (player.movementEffects.glideBoostTicks == 0 && ack.duration() == 0 || ack.duration() == Integer.MAX_VALUE) {
-            player.movementEffects.glideBoostTicks = 1;
-            return;
+    public static void applyMovementEffect(final BoarPlayer player, final MovementEffectAck ack) {
+        if (ack.type() == MovementEffectType.GEYSER_BOOST) {
+            // The client never ends an effect of -1 ticks (TickMovementEffectsSystem 1051fd98c).
+            player.movementEffects.geyserBoostTicks = ack.duration() == -1 ? Integer.MAX_VALUE : ack.duration();
+        } else if (ack.type() == MovementEffectType.GLIDE_BOOST) {
+            final boolean single = player.movementEffects.glideBoostTicks == 0 && ack.duration() == 0 || ack.duration() == Integer.MAX_VALUE;
+            player.movementEffects.glideBoostTicks = single ? 1 : Math.max(1, ack.duration() / 2);
         }
-        player.movementEffects.glideBoostTicks = Math.max(1, ack.duration() / 2);
     }
 }

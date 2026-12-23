@@ -11,6 +11,7 @@ import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BlockClimber;
+import ac.boar.anticheat.prediction.GeyserBoost;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.prediction.engine.impl.FlyingPredictionEngine;
@@ -203,6 +204,7 @@ public class LivingTicker extends EntityTicker {
 
         this.player.depenetration.removeSeparatedOneWayBoxes(oldBox);
         this.travelRidden(input);
+        GeyserBoost.push(player, oldBox);
         this.applyEffectsFromBlocks();
 
         BlockClimber.tick(player);
