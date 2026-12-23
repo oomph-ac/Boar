@@ -304,36 +304,6 @@ public class CompensatedWorld {
         this.applyPendingBlockUpdates(chunkPosition, sections);
     }
 
-    // A chunk column as it was before a chunk or sub-chunk packet changed it, which restoreChunk puts back for a packet Boar dropped.
-    public record SavedChunk(long position, BoarChunk chunk, BoarChunk.Contents contents, boolean exempted, Map<PendingBlockUpdateKey, Integer> pending) {
-    }
-
-    public SavedChunk saveChunk(int chunkX, int chunkZ) {
-        final long position = MathUtil.chunkPositionToLong(chunkX, chunkZ);
-        final BoarChunk chunk = this.chunks.get(position);
-        final Map<PendingBlockUpdateKey, Integer> pending = this.pendingBlockUpdates.get(position);
-        return new SavedChunk(position, chunk, chunk == null ? null : chunk.contents(), this.exemptedChunks.contains(position), pending == null ? null : new HashMap<>(pending));
-    }
-
-    public void restoreChunk(SavedChunk saved) {
-        if (saved.chunk() == null) {
-            this.chunks.remove(saved.position());
-        } else {
-            saved.chunk().restore(saved.contents());
-            this.chunks.put(saved.position(), saved.chunk());
-        }
-        if (saved.exempted()) {
-            this.exemptedChunks.add(saved.position());
-        } else {
-            this.exemptedChunks.remove(saved.position());
-        }
-        if (saved.pending() == null) {
-            this.pendingBlockUpdates.remove(saved.position());
-        } else {
-            this.pendingBlockUpdates.put(saved.position(), saved.pending());
-        }
-    }
-
     // Loads a column whose sections below firstAirSection the client asks for. The client keeps the blocks of a column that it asks for already, and replaces any other (LegacyClientNetworkHandler::handle 0x1030f688c).
     // The sections from firstAirSection up become air in Boar also for a kept column, since Boar cannot tell it from one that the client dropped and Boar still has, where the client has air.
     public void putRequested(int chunkX, int chunkZ, int firstAirSection, BoarChunkSection air) {
