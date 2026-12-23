@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction.engine.impl;
 
+import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -43,6 +44,9 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
         if (!climbing) {
             if (!levitating && (!player.scaffoldDescend || player.entityContext.hasComponent(OnGroundFlagComponent.TYPE))) {
                 player.stateVector.velocity.y = BounceGravityCorrection.applyGravity(player.stateVector.velocity.y, -player.getEffectiveGravity(), correction);
+                if (player.hasEffect(Effect.SLOW_FALLING)) {
+                    player.fallDistance.fallDistance = 0;
+                }
             }
             player.stateVector.velocity.y *= player.getVerticalDrag();
         }

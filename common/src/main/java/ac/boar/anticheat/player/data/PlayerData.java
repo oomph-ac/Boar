@@ -17,6 +17,7 @@ import ac.boar.anticheat.entity.component.BlockMovementSlowdownMultiplierCompone
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.entity.component.DepenetrationComponent;
+import ac.boar.anticheat.entity.component.FallDistanceComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.EntityDimensions;
@@ -231,6 +232,8 @@ public class PlayerData {
     public boolean edgeBackedOffX, edgeBackedOffZ;
 
     public final BlockMovementSlowdownMultiplierComponent blockMovementSlowdownMultiplier = this.entityContext.addComponent(BlockMovementSlowdownMultiplierComponent.TYPE, new BlockMovementSlowdownMultiplierComponent());
+
+    public final FallDistanceComponent fallDistance = this.entityContext.addComponent(FallDistanceComponent.TYPE, new FallDistanceComponent());
 
     public Fluid selectedFluid = Fluid.EMPTY;
     public final DepenetrationComponent depenetration = this.entityContext.addComponent(DepenetrationComponent.TYPE, new DepenetrationComponent(new Vec3(.01F, .01F, .01F)));

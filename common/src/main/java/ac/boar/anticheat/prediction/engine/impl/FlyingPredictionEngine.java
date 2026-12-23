@@ -42,6 +42,7 @@ public class FlyingPredictionEngine extends PredictionEngine {
         final Vec3 velocity = player.stateVector.velocity;
         // MobMovementDrag::tickApplyPlayerFlyingVerticalDrag (105b6c028)
         velocity.y *= player.getAirDrag(0.6F);
+        player.fallDistance.fallDistance = 0;
 
         // MobMovementFriction::tickNormalFriction<PlayerFlyingTravelComponent> (105b756a4)
         final float horizontal = player.getHorizontalDrag(this.friction, true, this.frictionOverride);
