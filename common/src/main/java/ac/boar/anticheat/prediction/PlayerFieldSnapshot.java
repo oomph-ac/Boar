@@ -29,7 +29,6 @@ public final class PlayerFieldSnapshot {
     private final Vector3i cachedOnPos;
     private final boolean scaffoldDescend;
 
-    private final int ticksSinceCanSlowdown;
     private final boolean prevUsingItemFlag;
     private final long lastItemUseStateChangeTick;
 
@@ -56,7 +55,6 @@ public final class PlayerFieldSnapshot {
         this.cachedOnPos = player.cachedOnPos;
         this.scaffoldDescend = player.scaffoldDescend;
 
-        this.ticksSinceCanSlowdown = player.ticksSinceCanSlowdown;
         this.prevUsingItemFlag = player.prevUsingItemFlag;
         this.lastItemUseStateChangeTick = player.lastItemUseStateChangeTick;
 
@@ -87,7 +85,6 @@ public final class PlayerFieldSnapshot {
         player.cachedOnPos = this.cachedOnPos;
         player.scaffoldDescend = this.scaffoldDescend;
 
-        player.ticksSinceCanSlowdown = this.ticksSinceCanSlowdown;
         player.prevUsingItemFlag = this.prevUsingItemFlag;
         player.lastItemUseStateChangeTick = this.lastItemUseStateChangeTick;
 

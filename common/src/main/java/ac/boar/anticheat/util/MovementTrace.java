@@ -123,7 +123,7 @@ public final class MovementTrace {
         private final float speed;
         private final int glideBoostTicks;
         private final float swimAmount;
-        private final int ticksSinceCrawling, ticksSinceCanSlowdown, spinAttackTicks, sinceLoadingScreen;
+        private final int spinAttackTicks, sinceLoadingScreen;
         private final boolean teleporting, pendingCorrection, correctionCooldown, insideUnloadedChunk, inLoadingScreen, dead, riding;
 
         private TickStart(final BoarPlayer player) {
@@ -151,8 +151,6 @@ public final class MovementTrace {
             this.speed = player.getSpeed();
             this.glideBoostTicks = player.movementEffects.glideBoostTicks;
             this.swimAmount = player.swimAmount.swimAmount;
-            this.ticksSinceCrawling = player.ticksSinceCrawling;
-            this.ticksSinceCanSlowdown = player.ticksSinceCanSlowdown;
             this.spinAttackTicks = player.spinAttackTicks;
             this.sinceLoadingScreen = player.sinceLoadingScreen;
             this.teleporting = player.getTeleportUtil().isTeleporting();
@@ -188,7 +186,6 @@ public final class MovementTrace {
                     "effects: " + (this.effects.isEmpty() ? "none" : this.effects.stream().map(EffectCopy::toString).collect(Collectors.joining(", ")))
                             + " speedAttr=" + this.speed,
                     "counters: glideBoost=" + this.glideBoostTicks + " swimAmount=" + this.swimAmount
-                            + " sinceCrawl=" + this.ticksSinceCrawling + " sinceCanSlowdown=" + this.ticksSinceCanSlowdown
                             + " spinAttack=" + this.spinAttackTicks + " sinceLoadingScreen=" + this.sinceLoadingScreen,
                     "world: teleporting=" + this.teleporting + " pendingCorrection=" + this.pendingCorrection + " correctionCooldown=" + this.correctionCooldown
                             + " unloadedChunk=" + this.insideUnloadedChunk + " inLoadingScreen=" + this.inLoadingScreen + " dead=" + this.dead
