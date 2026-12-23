@@ -125,6 +125,9 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         for (Box column : this.missingColumns(volume)) {
             records.add(new CollisionRecord(column, null, null, true));
         }
+        for (Box floor : this.floorBelowTheWorld(volume)) {
+            records.add(new CollisionRecord(floor, null, null, false));
+        }
         final int minX = GenericMath.floor(volume.minX - 1.0F);
         final int maxX = GenericMath.floor(volume.maxX + 1.0F);
         final int minZ = GenericMath.floor(volume.minZ - 1.0F);
@@ -162,6 +165,11 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         return records;
     }
 
+    // The client puts a floor 40 blocks below the world under a box that is wholly below it (BlockSourceVisitor::visitCollisionShapes 10973f904).
+    private List<Box> floorBelowTheWorld(final Box box) {
+        return box.maxY < this.getMinY() ? List.of(new Box(box.minX, -Float.MAX_VALUE, box.minZ, box.maxX, this.getMinY() - 40, box.maxZ)) : List.of();
+    }
+
     // The client takes each chunk column it does not have within 8 blocks of this box, the box's edges rounded toward 0, as a wall (BlockSourceVisitor::visitCollisionShapes 10973f904).
     public List<Box> missingColumns(final Box box) {
         final List<Box> columns = new ArrayList<>();
@@ -192,6 +200,12 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         ImmutableList.Builder<Box> builder = ImmutableList.builderWithExpectedSize(list.size() + 1);
         if (!list.isEmpty()) {
             builder.addAll(list);
+        }
+
+        for (Box floor : this.floorBelowTheWorld(aABB)) {
+            if (floor.intersects(aABB)) {
+                builder.add(floor);
+            }
         }
 
         final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(aABB);
