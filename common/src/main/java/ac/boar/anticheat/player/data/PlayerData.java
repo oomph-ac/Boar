@@ -42,8 +42,10 @@ import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RequiredArgsConstructor
@@ -130,7 +132,13 @@ public class PlayerData {
 
     public boolean clientNeedsMovementSpeedAttributeUpdate = false;
     public AttributeData lastMovementAttribute;
-    public EnumMap<EntityFlag, Boolean> lastServerFlags;
+    public final EnumMap<EntityFlag, Boolean> lastServerFlags = new EnumMap<>(EntityFlag.class);
+    // The server's flags for this player that wait for the client's answer
+    public final List<Map<EntityFlag, Boolean>> unansweredServerFlags = new ArrayList<>();
+
+    public boolean waitsForServerFlag(final EntityFlag flag) {
+        return this.unansweredServerFlags.stream().anyMatch(flags -> flags.containsKey(flag));
+    }
 
     // Effect status related
     public final MobEffectsComponent mobEffects = this.entityContext.addComponent(MobEffectsComponent.TYPE, new MobEffectsComponent());
