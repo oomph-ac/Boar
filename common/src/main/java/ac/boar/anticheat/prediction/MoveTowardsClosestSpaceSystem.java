@@ -34,8 +34,8 @@ public final class MoveTowardsClosestSpaceSystem {
         final List<Box> inside = new ArrayList<>(), around = new ArrayList<>();
         for (final CollisionRecord record : player.compensatedWorld.collectMovementColliders(box.expand(1, 0, 1))) {
             final Box shape = record.shape();
-            // The client asks for the shapes of blocks only, so not for a boat or a shulker.
-            if (record.blockState() == null || oneWayBoxes.stream().anyMatch(oneWay -> contains(oneWay, shape))) {
+            // The client asks for the shapes of blocks and of the chunk columns it does not have, so not for a boat or a shulker.
+            if (record.blockState() == null && !record.missingColumn() || oneWayBoxes.stream().anyMatch(oneWay -> contains(oneWay, shape))) {
                 continue;
             }
             (shape.intersects(box) ? inside : around).add(shape);
