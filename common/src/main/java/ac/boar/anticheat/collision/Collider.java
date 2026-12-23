@@ -15,7 +15,7 @@ import java.util.List;
 public class Collider {
     public static boolean canFallAtLeast(final BoarPlayer player, float offsetX, float offsetZ, float f) {
         Box probe = player.aabbShape.boundingBox.expand(-0.025F, 0, -0.025F).offset(offsetX, -f, offsetZ);
-        return player.compensatedWorld.noCollision(probe);
+        return player.compensatedWorld.noCollision(probe) && player.compensatedWorld.missingColumns(probe).stream().noneMatch(probe::intersects);
     }
 
     public static Vec3 maybeBackOffFromEdge(final BoarPlayer player, final Vec3 movement) {
@@ -82,7 +82,7 @@ public class Collider {
         final boolean grounded = onGround || movement.y != velocity.y && movement.y < 0.0F;
         if (stepHeight > 0 && grounded && collisionHorizontal) {
             final MovementResult stepResult = calculateAutoStep(box, movement, colliders, context.allowed, stepHeight);
-            if (player.compensatedWorld.noCollision(stepResult.boundingBox())
+            if (colliders.stream().noneMatch(stepResult.boundingBox()::intersects)
                     && velocity.horizontalLengthSquared() < stepResult.velocity().horizontalLengthSquared()
                     && (!clientStepTest || clientAcceptsAutoStep(player, velocity, stepResult.velocity()))) {
                 result = stepResult;
@@ -292,6 +292,10 @@ public class Collider {
     }
 
     public record MoveResult(Vec3 requestedMovement, Vec3 clippedMovement, Box finalBox, List<CollisionRecord> records) {
+        // Near a chunk column the client does not have, no wall stops the velocity, a block's included (ResetHorizontalVelocitySystem::tick 104c0693c).
+        public boolean stopsHorizontalVelocity() {
+            return this.records.stream().noneMatch(CollisionRecord::missingColumn);
+        }
     }
 
     private record MovementResult(Box boundingBox, Vec3 velocity) {

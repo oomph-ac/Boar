@@ -1,5 +1,6 @@
 package ac.boar.anticheat.prediction.vehicle;
 
+import ac.boar.anticheat.collision.Collider;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -73,13 +74,15 @@ public abstract class VehicleTicker {
         slowDown(vehicle, 0.9F, 1.5F, 0.9F);
     }
 
-    // After a vehicle move: returns the velocity with each axis the collision cut short set to zero.
-    // movement: the move we asked for. moved: the move after collision.
-    protected static Vec3 stopOnCollision(final Vec3 movement, final Vec3 moved, float vx, float vy, float vz) {
-        if (moved.x != movement.x) {
+    // After a vehicle move: returns the velocity with each axis the collision cut short set to zero. Near a chunk column the client does not have, x and z keep their speed.
+    // movement: the move we asked for.
+    protected static Vec3 stopOnCollision(final Vec3 movement, final Collider.MoveResult result, float vx, float vy, float vz) {
+        final Vec3 moved = result.clippedMovement();
+        final boolean stopsHorizontal = result.stopsHorizontalVelocity();
+        if (moved.x != movement.x && stopsHorizontal) {
             vx = 0;
         }
-        if (moved.z != movement.z) {
+        if (moved.z != movement.z && stopsHorizontal) {
             vz = 0;
         }
         if (moved.y != movement.y) {
