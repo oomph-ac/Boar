@@ -727,30 +727,34 @@ public final class BoarPlayer extends PlayerData {
         // Matter of fact, this does not only apply to water, but lava as well! really misleading docs lol.
         boolean autoJumping = this.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
         boolean jumping = this.input.has(PlayerAuthInputData.JUMPING);
+        boolean startJumping = this.input.has(PlayerAuthInputData.START_JUMPING);
 
         // MobJumpSystem::doMobJumpSystem (104af4e4c)
+        if ((jumping || autoJumping || startJumping) && this.swimStopsJump()) {
+            this.getMovementTrace().log("jump: stopped by the swim, amount=" + this.swimAmount.swimAmount + " selected=" + this.selectedFluid);
+            return this.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) ? new Vec3(vec3.x, 0, vec3.z) : vec3;
+        }
         if (jumping || autoJumping) {
-            final boolean inWater = this.selectedFluid == Fluid.WATER, inFluid = inWater || this.selectedFluid == Fluid.LAVA;
-            final boolean swimmingWithDryHead = this.actorDataFlag.has(EntityFlag.SWIMMING) && !this.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE);
-            final boolean partialSwimAmount = this.swimAmount.swimAmount > 0 && this.swimAmount.swimAmount < 1;
-            if (inFluid && (swimmingWithDryHead || partialSwimAmount)) {
-                this.getMovementTrace().log("liquid jump: swim-state return, dryHead=" + swimmingWithDryHead + " partialAmount=" + partialSwimAmount + " selected=" + this.selectedFluid);
-                return inWater ? new Vec3(vec3.x, 0, vec3.z) : vec3;
-            }
             if (this.climbs(this.stateVector.position)) {
                 this.getMovementTrace().log("jump: climb");
                 return new Vec3(vec3.x, 0.2F, vec3.z);
             }
-            if (inFluid) {
+            if (this.selectedFluid != Fluid.EMPTY) {
                 return vec3.add(0, 0.04F, 0);
             }
         }
 
-        if (this.entityContext.hasComponent(OnGroundFlagComponent.TYPE) && this.input.has(PlayerAuthInputData.START_JUMPING)) {
+        if (this.entityContext.hasComponent(OnGroundFlagComponent.TYPE) && startJumping) {
             vec3 = this.jumpFromGround(vec3);
         }
 
         return vec3;
+    }
+
+    // Whether the player swims with a dry head, or is part way into or out of a swim or a crawl
+    public boolean swimStopsJump() {
+        return this.actorDataFlag.has(EntityFlag.SWIMMING) && !this.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE)
+            || this.swimAmount.swimAmount > 0 && this.swimAmount.swimAmount < 1;
     }
 
     private Vec3 jumpFromGround(Vec3 vec3) {
