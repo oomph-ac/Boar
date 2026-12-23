@@ -18,6 +18,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
 import ac.boar.anticheat.prediction.EarlyVelocityRetry;
+import ac.boar.anticheat.prediction.MoveTowardsClosestSpaceSystem;
 import ac.boar.anticheat.prediction.PredictionRunner;
 import ac.boar.anticheat.prediction.SpinHitRetry;
 import ac.boar.anticheat.prediction.TickSystems;
@@ -150,6 +151,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("Boar: path of the input", this::path)
             .register("Boar: start velocity", this::startVelocity, TickSystems.Category.RERUN_BY_RETRY)
             .register("ActorNormalTickSystems", this::actorNormalTick, TickSystems.Category.RERUN_BY_RETRY)
+            .register("MoveTowardsClosestSpaceSystem", this::moveTowardsClosestSpace, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: SpinHitRetry", this::spinHitRetry)
             .register("Boar: CollisionRetry", this::collisionRetry)
@@ -392,6 +394,11 @@ public class AuthInputPackets extends TeleportHandler {
         } else {
             LivingTicker.takeSpinAttack(tick.player);
         }
+        return true;
+    }
+
+    private boolean moveTowardsClosestSpace(final InputTick tick) {
+        MoveTowardsClosestSpaceSystem.tick(tick.player);
         return true;
     }
 

@@ -274,6 +274,11 @@ public class Box implements Cloneable {
         return this.intersects(Math.min(pos1.x, pos2.x), Math.min(pos1.y, pos2.y), Math.min(pos1.z, pos2.z), Math.max(pos1.x, pos2.x), Math.max(pos1.y, pos2.y), Math.max(pos1.z, pos2.z));
     }
 
+    // Also when both have a side in the same place
+    public boolean encloses(Box box) {
+        return this.minX <= box.minX && box.maxX <= this.maxX && this.minY <= box.minY && box.maxY <= this.maxY && this.minZ <= box.minZ && box.maxZ <= this.maxZ;
+    }
+
     public boolean contains(Vec3 pos) {
         return this.contains(pos.x, pos.y, pos.z);
     }
