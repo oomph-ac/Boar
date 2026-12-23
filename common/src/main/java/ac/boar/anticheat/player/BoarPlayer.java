@@ -23,7 +23,7 @@ import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.mappings.block.Blocks;
-import ac.boar.anticheat.data.vanilla.AttributeInstance;
+import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.data.HorseJumpInput;
 import ac.boar.anticheat.player.data.MovingBody;
@@ -182,8 +182,7 @@ public final class BoarPlayer extends PlayerData {
     private final Set<Acknowledgment> voidedAcknowledgments = Collections.newSetFromMap(new IdentityHashMap<>());
 
     @SneakyThrows
-    public BoarPlayer(NetworkSession session, BoarConnection connection, GameContent gameContent, InventoryAccessor inventoryAccessor,
-                      Map<String, AttributeInstance> defaultAttributes, boolean disableMitigations) {
+    public BoarPlayer(NetworkSession session, BoarConnection connection, GameContent gameContent, InventoryAccessor inventoryAccessor, boolean disableMitigations) {
         super(gameContent);
 
         this.session = session;
@@ -191,8 +190,6 @@ public final class BoarPlayer extends PlayerData {
         this.disableMitigations = disableMitigations;
 
         this.inventoryAccessor = inventoryAccessor;
-
-        this.attributes.attributes.putAll(defaultAttributes);
     }
 
     void serverTick() {
@@ -691,6 +688,25 @@ public final class BoarPlayer extends PlayerData {
         }
 
         return this.actorDataFlag.has(EntityFlag.SPRINTING) ? 0.026F : 0.02F;
+    }
+
+    // The part of its horizontal velocity the player keeps at the end of a tick, on a block of this friction, or 1 in the air. The override is the FrictionModifierOverrideComponent, or null.
+    // MobMovementFriction::tickNormalFriction (105b713bc on the ground, 105b738f4 in the air and 105b756a4 in a flight)
+    public float getHorizontalDrag(final float friction, final boolean ground, final Float override) {
+        if (override != null) {
+            return friction * override * 0.91F;
+        }
+        final float frictionModifier = this.attributes.get(Attribute.FRICTION_MODIFIER).getValue();
+        if (this.actorDataFlag.has(EntityFlag.USES_LEGACY_FRICTION)) {
+            return friction * frictionModifier * 0.91F;
+        }
+        final float lost = (1 - friction) * (ground ? frictionModifier : this.attributes.get(Attribute.AIR_DRAG_MODIFIER).getValue());
+        return (1 - Math.max(0, Math.min(lost, 1))) * this.getAirDrag(1 - 0.91F);
+    }
+
+    // The part of a velocity the player keeps when the air takes this part of it with an air drag modifier of 1
+    public float getAirDrag(final float lost) {
+        return 1 - Math.max(0, Math.min(lost * this.attributes.get(Attribute.AIR_DRAG_MODIFIER).getValue(), 1));
     }
 
     public BoarBlockState getInBlockState() {
