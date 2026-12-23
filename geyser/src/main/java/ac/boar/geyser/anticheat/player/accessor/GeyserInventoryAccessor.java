@@ -7,12 +7,7 @@ public record GeyserInventoryAccessor(GeyserSession session) implements Inventor
 
     @Override
     public void updateSlot(int slot) {
-        this.session.getPlayerInventoryHolder().updateSlot(slot);
-    }
-
-    @Override
-    public int heldItemSlot() {
-        return this.session.getPlayerInventory().getHeldItemSlot();
+        this.session.getPlayerInventoryHolder().updateSlot(this.session.getPlayerInventory().getOffsetForHotbar(slot));
     }
 
     @Override
