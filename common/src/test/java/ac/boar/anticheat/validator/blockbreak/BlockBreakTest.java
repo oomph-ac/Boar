@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class BlockBreakTest {
     private static final ItemData DIAMOND_PICKAXE = ItemData.builder().definition(new SimpleItemDefinition("minecraft:diamond_pickaxe", 318, false)).count(1).build();
 
-    // Geyser and CubeCraft states give the Java hardness, 50 for obsidian where the client reads 35, so Boar takes a full step for a block whose Bedrock mining it does not have.
+    // A platform's own states can give the Java hardness, 50 for obsidian where the client reads 35, so Boar takes a full step for a block whose Bedrock mining it does not have.
     @Test
     void takesAFullStepForABlockWithoutBedrockMining() {
         VanillaBoarBlockState obsidian = new VanillaBoarBlockState((BoarBlockStateDelegate) Proxy.newProxyInstance(BlockBreakTest.class.getClassLoader(),

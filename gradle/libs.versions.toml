@@ -11,7 +11,6 @@ indra = "4.0.0"
 protocol = "3.0.0.Beta15-20261027.163553-3"
 mcprotocollib = "1.21.11-20260217.182735-13"
 annotations = "26.1.0"
-slf4j = "2.0.20"
 junit = "5.13.4"
 nbt = "3.1.0.Final"
 
@@ -26,7 +25,6 @@ jackson-yaml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-y
 protocol = { module = "org.cloudburstmc.protocol:bedrock-connection", version.ref = "protocol" }
 mcprotocollib = { module = "org.geysermc.mcprotocollib:protocol", version.ref = "mcprotocollib" }
 annotations = { module = "org.jetbrains:annotations", version.ref = "annotations" }
-slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 nbt = { module = "org.cloudburstmc:nbt", version.ref = "nbt" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

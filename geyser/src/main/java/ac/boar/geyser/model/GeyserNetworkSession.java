@@ -9,14 +9,17 @@ import java.util.UUID;
 
 public record GeyserNetworkSession(GeyserSession session) implements NetworkSession {
 
+    // Of the Java account, or of the Bedrock account until Geyser has the Java one.
     @Override
     public String name() {
-        return this.session.name();
+        final String name = this.session.javaUsername();
+        return name == null ? this.session.bedrockUsername() : name;
     }
 
     @Override
     public UUID uuid() {
-        return this.session.playerUuid();
+        final UUID uuid = this.session.javaUuid();
+        return uuid == null ? this.session.getAuthData().uuid() : uuid;
     }
 
     @Override
