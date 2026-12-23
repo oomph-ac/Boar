@@ -1,7 +1,6 @@
 package ac.boar.anticheat.validator.place;
 
 import ac.boar.anticheat.Boar;
-import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -9,7 +8,6 @@ import ac.boar.anticheat.util.math.Direction;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.math.vector.Vector3i;
-import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
@@ -88,45 +86,33 @@ public final class GhostBlocks {
         return false;
     }
 
-    public void restoreCorrectBlock(final Vector3i blockPos) {
-        this.restoreCorrectBlock(blockPos, player.getWorldAccessor().blockStateAt(blockPos, 0));
-    }
-
-    public void restoreCorrectBlock(final Vector3i vector, final BoarBlockState blockState) {
+    public void restoreCorrectBlock(final Vector3i position) {
         if (player.disableMitigations()) {
             return;
         }
 
-        this.syncBlock(vector, blockState);
+        this.syncBlock(position);
         // Reset the item in hand to prevent "missing" blocks, needs more testing
         player.getInventoryAccessor().updateSlot(player.getInventoryAccessor().heldItemSlot());
     }
 
-    public void syncBlock(final Vector3i vector) {
-        this.syncBlock(vector, player.getWorldAccessor().blockStateAt(vector, 0));
-    }
-
-    public void syncBlock(final Vector3i vector, final BoarBlockState blockState) {
+    public void syncBlock(final Vector3i position) {
         // Skip the block resync if:
         // - a server update for this spot is still on its way to the client
         // - the client just placed a block here and the server hasn't answered yet
         // Sending ours could overwrite either with an older state (e.g. air under a bridging player)
-        if (!this.hasPendingServerUpdate(vector) && !this.isUnansweredPlacement(vector)) {
-            BlockDefinition bedrockBlock = blockState.definition(player);
-
-            UpdateBlockPacket updateBlockPacket = new UpdateBlockPacket();
-            updateBlockPacket.setDataLayer(0);
-            updateBlockPacket.setBlockPosition(vector);
-            updateBlockPacket.setDefinition(bedrockBlock);
-            updateBlockPacket.getFlags().addAll(UpdateBlockPacket.FLAG_ALL_PRIORITY);
-            player.getConnection().sendPacket(updateBlockPacket);
-
-            UpdateBlockPacket updateWaterPacket = new UpdateBlockPacket();
-            updateWaterPacket.setDataLayer(1);
-            updateWaterPacket.setBlockPosition(vector);
-            updateWaterPacket.setDefinition(blockState.isWaterlogged() ? player.gameContent.blocks().waterDefinition() : player.gameContent.blocks().airDefinition());
-            updateWaterPacket.getFlags().addAll(UpdateBlockPacket.FLAG_ALL_PRIORITY);
-            player.getConnection().sendPacket(updateWaterPacket);
+        if (this.hasPendingServerUpdate(position) || this.isUnansweredPlacement(position)) {
+            return;
+        }
+        for (int layer = 0; layer <= 1; layer++) {
+            UpdateBlockPacket packet = new UpdateBlockPacket();
+            packet.setDataLayer(layer);
+            packet.setBlockPosition(position);
+            // The runtime ID and not Boar's block state, since Boar does not know every block a server can send.
+            final int runtimeId = player.compensatedWorld.getRawBlockAt(position.getX(), position.getY(), position.getZ(), layer);
+            packet.setDefinition(() -> runtimeId);
+            packet.getFlags().addAll(UpdateBlockPacket.FLAG_ALL_PRIORITY);
+            player.getConnection().sendPacket(packet);
         }
     }
 

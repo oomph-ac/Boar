@@ -28,7 +28,7 @@ import java.util.Set;
 
 /**
  * A Bedrock block state for Boar, answered from the shared block table of {@link BedrockBlockUnion}.
- * A custom state's block is its custom block's CustomBlockType, and that of any other state past the shared table is UNKNOWN_BLOCK. Each keeps its ID so that Boar can send it back to the client, except UNKNOWN_ID.
+ * A custom state's block is its custom block's CustomBlockType, and that of any other state past the shared table is UNKNOWN_BLOCK.
  * A custom state has its block's collision boxes, friction and replaceability from {@link BedrockPalette}, and any other ID past the shared table is a full solid 1x1x1 block.
  *
  * @param intermediaryId the shared ID, or an ID past the shared table from {@link BedrockPalette}
