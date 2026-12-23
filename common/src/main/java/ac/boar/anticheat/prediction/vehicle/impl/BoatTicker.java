@@ -102,7 +102,7 @@ public class BoatTicker extends VehicleTicker {
             this.mountActor(cache);
         }
 
-        if (!this.player.compensatedWorld.isChunkLoadedAt(this.vehicle.body.position().x, this.vehicle.body.position().z)) {
+        if (!this.player.compensatedWorld.isLoadedAt(this.vehicle.body.nativePosition())) {
             // Same as on foot in an unloaded chunk: no movement.
             this.player.getMovementTrace().log("boat: unloaded chunk, held still");
             this.vehicle.body.setVelocity(Vec3.ZERO.clone());
