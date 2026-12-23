@@ -199,7 +199,7 @@ public class AuthInputPackets extends TeleportHandler {
         final int chunkZ = GenericMath.floor(position.z) >> 4;
         final BoarChunk chunkInside = player.compensatedWorld.getChunk(chunkX, chunkZ);
         if (chunkInside != null) {
-            player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(position.x, position.y, position.z);
+            player.insideUnloadedChunk = !player.compensatedWorld.isLoadedAt(player.mover().nativePosition());
             if (Boar.DEBUG_CHUNKS && !chunkInside.hasAllSections() && chunkInside.warnForMissingSections()) {
                 StringBuilder missing = null;
                 for (int idx = 0; idx < chunkInside.sections().length; idx++) {
@@ -461,8 +461,7 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean chunksAfterMove(final InputTick tick) {
         final BoarPlayer player = tick.player;
         player.lostStateInput = false;
-        final Vec3 position = player.mover().position();
-        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(position.x, position.y, position.z);
+        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedAt(player.mover().nativePosition());
         player.compensatedWorld.cleanChunksAtPlayerPosition();
         return true;
     }

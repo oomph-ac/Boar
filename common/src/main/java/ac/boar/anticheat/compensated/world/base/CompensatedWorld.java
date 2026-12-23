@@ -41,7 +41,7 @@ import java.util.stream.Stream;
 @Getter
 public class CompensatedWorld {
     private static final int INITIAL_CHUNK_CLEANUP_DELAY_TICKS = 300;
-    // How long, in player ticks after Boar first gets a chunk, a player is held for a sub-chunk the server has not sent yet.
+    // How long, in player ticks after Boar first gets a chunk, Boar waits for a sub-chunk the server has not sent yet.
     private static final int MAX_SUB_CHUNK_WAIT_TICKS = 200;
     // How many chunks past its view the client may still hold a column: Player::moveView (0x109444c84) widens the client's own view by 0x70 blocks under a flag
     // (Player+0xa4a) that Boar does not track.
@@ -329,6 +329,20 @@ public class CompensatedWorld {
         }
     }
 
+    // Loads a column whose sections below firstAirSection the client asks for. The client keeps the blocks of a column it already asked for, and replaces one it got in full (LegacyClientNetworkHandler::handle 0x1030f688c).
+    public void putRequested(int chunkX, int chunkZ, int firstAirSection, BoarChunkSection air) {
+        final int sectionCount = this.dimension.height() >> 4;
+        final long chunkPosition = MathUtil.chunkPositionToLong(chunkX, chunkZ);
+        final BoarChunk chunk = this.getChunk(chunkX, chunkZ);
+        if (chunk == null || !chunk.requested()) {
+            this.chunks.put(chunkPosition, new BoarChunk(new BoarChunkSection[sectionCount], new ArrayList<>(), false, this.player.tick));
+        }
+        this.updateChunkExemption(chunkPosition, chunkX, chunkZ);
+        for (int sectionY = firstAirSection; sectionY < sectionCount; sectionY++) {
+            this.updateSection(chunkX, chunkZ, sectionY, air, true);
+        }
+    }
+
     public void updateSection(int chunkX, int chunkZ, int sectionY, BoarChunkSection section, boolean known) {
         final int sectionCount = this.dimension.height() >> 4;
         if (sectionY < 0 || sectionY >= sectionCount) {
@@ -402,22 +416,16 @@ public class CompensatedWorld {
         return this.isChunkLoaded(GenericMath.floor(x), GenericMath.floor(z));
     }
 
-    public boolean isLoadedForPlayerAt(float x, float y, float z) {
-        final BoarChunk chunk = this.getChunk(GenericMath.floor(x) >> 4, GenericMath.floor(z) >> 4);
-        if (chunk == null) {
-            return false;
-        }
-        // The server only sends a sub-chunk the client asks for, and can refuse one, so stop waiting on an old chunk: a client must not stay held forever.
-        if (chunk.hasAllSections() || this.player.tick - chunk.loadedTick() >= MAX_SUB_CHUNK_WAIT_TICKS) {
-            return true;
-        }
-
-        final int feetY = GenericMath.floor(y);
-        return this.hasSectionOrOutside(chunk, feetY) && this.hasSectionOrOutside(chunk, feetY - 1);
+    // Whether the client ticks an entity at this position, which for a player is the one of its eyes (InitialTickFilterSystem::validChunkFilterTickEntity 104a540bc).
+    public boolean isLoadedAt(final Vec3 nativePosition) {
+        final BoarChunk chunk = this.getChunk(GenericMath.floor(nativePosition.x) >> 4, GenericMath.floor(nativePosition.z) >> 4);
+        return chunk != null && !this.isAwaited(chunk, GenericMath.floor(nativePosition.y));
     }
 
-    private boolean hasSectionOrOutside(BoarChunk chunk, int blockY) {
-        return blockY < this.getMinY() || blockY >= this.getHeightY() || chunk.getSection((blockY - this.getMinY()) >> 4) != null;
+    // Whether the client still waits for the section of this block. The server can refuse a section, so Boar stops waiting on an old chunk: a client must not stay held forever.
+    protected boolean isAwaited(final BoarChunk chunk, final int blockY) {
+        return !chunk.hasAllSections() && blockY >= this.getMinY() && blockY < this.getHeightY() && chunk.getSection((blockY - this.getMinY()) >> 4) == null
+                && this.player.tick - chunk.loadedTick() < MAX_SUB_CHUNK_WAIT_TICKS;
     }
 
     public void updateBlock(final Vector3i position, int layer, int block) {

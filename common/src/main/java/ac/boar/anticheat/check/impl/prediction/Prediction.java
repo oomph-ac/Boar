@@ -89,7 +89,7 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
     // With mitigations off, flag a predicted input whose predicted or claimed chunk is not loaded when the claim is more than a block past the prediction.
     public void onPredictedInput(final Vec3 start) {
         if (player.tick < 10 || !player.disableMitigations()
-                || player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z)
+                || player.compensatedWorld.isLoadedAt(player.nativePosition())
                 && player.compensatedWorld.isChunkLoadedAt(player.claim.position().x, player.claim.position().z)
                 || !this.canCheckUnloadedChunks()) {
             return;
