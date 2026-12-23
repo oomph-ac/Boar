@@ -268,7 +268,7 @@ public class AuthInputPackets extends TeleportHandler {
                         player.getVehicleData().logHorseDeath(player, "decline reason=pending-teleport");
                     }
                     player.getVehicleData().heldTeleportHandled |= packet.getInputData().contains(PlayerAuthInputData.HANDLE_TELEPORT);
-                    player.tickFollowerHistories();
+                    player.tickFollowerHistories(true);
                     player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
                     player.compensatedWorld.cleanChunksAtPlayerPosition();
                     return false;
@@ -317,7 +317,7 @@ public class AuthInputPackets extends TeleportHandler {
     }
 
     private boolean tickFollowerHistories(final InputTick tick) {
-        tick.player.tickFollowerHistories();
+        tick.player.tickFollowerHistories(false);
         return true;
     }
 

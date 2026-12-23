@@ -59,6 +59,8 @@ public final class EntityCache {
     private Vec3 boatVelocity = Vec3.ZERO;
     // A new rider link overwrites this value. A repeated link leaves it alone.
     private float boatAngularVelocity;
+    // The ticks the boat has been under water since it last floated
+    private int boatTicksUnderWater;
     private boolean inVehicle;
     private float pitch, yaw, headYaw;
 
@@ -428,6 +430,15 @@ public final class EntityCache {
             this.boatBuoyancy = new BoatBuoyancy();
         }
         return this.boatBuoyancy;
+    }
+
+    // BoatMoveFrictionSystem::boatMoveFriction (0x105af49d8)
+    public void countBoatUnderWater(final BoatBuoyancy.Probe floating) {
+        if (floating.resurface()) {
+            this.boatTicksUnderWater++;
+        } else if (floating.canFloat() && !this.hasFlag(EntityFlag.OUT_OF_CONTROL)) {
+            this.boatTicksUnderWater = 0;
+        }
     }
 
     private CachedEntityState current;
