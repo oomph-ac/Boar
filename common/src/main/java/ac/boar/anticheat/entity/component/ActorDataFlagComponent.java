@@ -14,11 +14,8 @@ import java.util.Set;
 public final class ActorDataFlagComponent implements CopyableComponent<ActorDataFlagComponent> {
     public static final TypeInfo<ActorDataFlagComponent> TYPE = TypeInfo.of(ActorDataFlagComponent.class);
 
-    private final Set<EntityFlag> flags = EnumSet.noneOf(EntityFlag.class);
-
-    public void clear() {
-        this.flags.clear();
-    }
+    // A player falls until the server sends its flags.
+    private final Set<EntityFlag> flags = EnumSet.of(EntityFlag.HAS_GRAVITY);
 
     public void set(final EntityFlag flag, boolean value) {
         if (value) {

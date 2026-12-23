@@ -156,6 +156,8 @@ public class TeleportHandler {
         final boolean gliding = player.actorDataFlag.has(EntityFlag.GLIDING);
         final boolean water = touches(player, startBox, Fluid.WATER) || touches(player, endBox, Fluid.WATER);
         final boolean lava = touches(player, startBox, Fluid.LAVA) || touches(player, endBox, Fluid.LAVA);
+        // Water, lava and a glide also pull a player without gravity down.
+        final float airGravity = player.actorDataFlag.has(EntityFlag.HAS_GRAVITY) ? PlayerData.GRAVITY : 0, maxGravity = Math.max(airGravity, gliding ? PlayerData.GRAVITY : lava ? 0.02F : water ? 0.005F : 0);
         float maxY, minY, maxLength;
         // The y above which a glide's lift costs it horizontal speed
         float liftFrom = Float.MAX_VALUE;
@@ -167,8 +169,9 @@ public class TeleportHandler {
             maxLength = length + EXEMPT_VELOCITY_MARGIN;
         } else {
             // Water, lava, a glide and a flight with no key held have a drag of their own, so the bound keeps at least what the player keeps with modifiers of 1.
-            final float drag = Math.max(player.getAirDrag(0.98F), 0.98F);
-            maxY = minY = (velocity.y - 0.08F) * drag;
+            final float drag = Math.max(player.getVerticalDrag(), 0.98F);
+            maxY = (velocity.y - airGravity) * drag;
+            minY = (velocity.y - maxGravity) * drag;
             final float blockFriction = groundAtStart ? player.compensatedWorld.getBlockState(start.down(0.1F).toVector3i(), 0).getFriction() : 1;
             float friction = Math.max(player.getHorizontalDrag(blockFriction, player.abilities.travelsFlying(), null), blockFriction * 0.91F);
             // The push of the tick: on the ground the walk at the speed attribute (with Speed and the sprint) on the block's friction, and a sprint jump's 0.2 for a jump that rose or met a ceiling, and in the air the sprint's 0.026.
@@ -259,10 +262,10 @@ public class TeleportHandler {
         }
         maxY = Math.max(maxY, lift);
         // The client moves down by its fall before the gravity and the drag, and a landing only stops it, so it falls at most its drop in the tick plus the gravity, within the float error of both feet heights.
-        minY = Math.max(minY, -(Math.max(0, start.y - end.y) + 0.08F + feetError(player, start.y) + feetError(player, end.y)));
+        minY = Math.max(minY, -(Math.max(0, start.y - end.y) + maxGravity + feetError(player, start.y) + feetError(player, end.y)));
         if (bounciness > 0 && ceilingOver(player, end.x, end.y, end.z)) {
             // A ceiling turns the player's bounciness times its rise into a fall, and the gravity then adds to that fall.
-            minY = Math.min(minY, -Math.max(maxY, velocity.y) * bounciness - 0.08F);
+            minY = Math.min(minY, -Math.max(maxY, velocity.y) * bounciness - maxGravity);
         }
         // EntityInsideSystem::tickInsideBubbleColumnBlock (105154a44, 105154ab0) moves the velocity after the move and the drag once for each bubble column in the box.
         final Box inside = endBox.contract(1.0E-3F);
