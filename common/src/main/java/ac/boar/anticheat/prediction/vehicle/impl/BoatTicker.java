@@ -102,7 +102,7 @@ public class BoatTicker extends VehicleTicker {
             this.mountActor(cache);
         }
 
-        if (!this.player.compensatedWorld.isChunkLoadedAt(this.vehicle.body.position().x, this.vehicle.body.position().z)) {
+        if (!this.player.compensatedWorld.isLoadedAt(this.vehicle.body.nativePosition())) {
             // Same as on foot in an unloaded chunk: no movement.
             this.player.getMovementTrace().log("boat: unloaded chunk, held still");
             this.vehicle.body.setVelocity(Vec3.ZERO.clone());
@@ -506,7 +506,7 @@ public class BoatTicker extends VehicleTicker {
         final BoarBlockState below = this.player.compensatedWorld.getBlockState(x, y - 1, z, 0);
         if (current.isAir() || current.is(Blocks.SNOW)) {
             if (this.vehicle.isOnGround()) {
-                return new Friction(blockFriction(below), true, false);
+                return new Friction(this.blockFriction(below, x, y - 1, z), true, false);
             }
             return this.player.compensatedWorld.getLiquidBlockState(x, y - 1, z).is(Blocks.WATER) ? new Friction(WATER_FRICTION, true, true) : new Friction(air, false, false);
         }
@@ -517,12 +517,12 @@ public class BoatTicker extends VehicleTicker {
 
         // getFrictionBasedOnCollision: the current block counts only if its collision box has size on all three axes.
         final BoarBlockState block = this.player.compensatedWorld.getBlockState(x, y, z, 0);
-        return new Friction(blockFriction(hasVolume(block) ? block : below), true, false);
+        return new Friction(hasVolume(block) ? block.getFriction() : this.blockFriction(below, x, y - 1, z), true, false);
     }
 
-    private static float blockFriction(final BoarBlockState block) {
-        // AirBlock has its own friction. It is used when the boat's center is over air but the hull still touches the ground.
-        return block.isAir() ? AIR_BLOCK_FRICTION : block.getFriction();
+    private float blockFriction(final BoarBlockState block, final int x, final int y, final int z) {
+        // AirBlock has its own friction. It is used when the boat's center is over air but the hull still touches the ground. A section the client still asks for is not air to it.
+        return block.isAir() && this.player.compensatedWorld.isLoadedAt(new Vec3(x, y, z)) ? AIR_BLOCK_FRICTION : block.getFriction();
     }
 
     private float floatVelocity(final BoatBuoyancy buoyancy, final BoatBuoyancy.Probe floating, final float velocity) {

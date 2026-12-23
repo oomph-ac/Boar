@@ -12,6 +12,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
+import ac.boar.anticheat.util.geyser.BoarChunk;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Mutable;
 import ac.boar.anticheat.util.math.Vec3;
@@ -141,14 +142,15 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         // BlockSourceVisitor::visitCollisionShapes<BlockSourceVisitor::MoveCollisionVisitor>
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                if (!this.isChunkLoaded(x, z)) {
+                final BoarChunk chunk = this.getChunk(x >> 4, z >> 4);
+                if (chunk == null) {
                     markUnknownBlockRead();
                     continue;
                 }
                 for (int y = minY; y <= maxY; y++) {
                     final BoarBlockState state = this.getBlockState(x, y, z, 0);
                     final Vector3i position = Vector3i.from(x, y, z);
-                    for (Box shape : state.findCollision(this.getPlayer(), position, volume, false)) {
+                    for (Box shape : this.shapes(chunk, state, position, volume, false)) {
                         // see BlockType::addCollisionShapes and BlockCollisionBoxComponent::addComponentCollisionShapes
                         if (shape.minX < shape.maxX && shape.minY < shape.maxY && shape.minZ < shape.maxZ && shape.intersects(volume)) {
                             records.add(new CollisionRecord(shape, state, position, false));
@@ -177,6 +179,15 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         return columns;
     }
 
+    // The client fills a section it still asks the server for with minecraft:client_request_placeholder_block, a full cube (LevelChunk::LevelChunk 10a09b6e0).
+    private List<Box> shapes(final BoarChunk chunk, final BoarBlockState state, final Vector3i position, final Box volume, final boolean intersecting) {
+        if (!this.isAwaited(chunk, position.getY())) {
+            return state.findCollision(this.getPlayer(), position, volume, intersecting);
+        }
+        final Box cube = Box.FULL_BLOCK.offset(position.getX(), position.getY(), position.getZ());
+        return intersecting && !cube.intersects(volume) ? List.of() : List.of(cube);
+    }
+
     public List<Box> collectColliders(List<Box> list, Box aABB) {
         ImmutableList.Builder<Box> builder = ImmutableList.builderWithExpectedSize(list.size() + 1);
         if (!list.isEmpty()) {
@@ -186,9 +197,10 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(aABB);
         while (iterator.step()) {
             int x = iterator.getX(), y = iterator.getY(), z = iterator.getZ();
-            if (this.isChunkLoaded(x, z)) {
+            final BoarChunk chunk = this.getChunk(x >> 4, z >> 4);
+            if (chunk != null) {
                 BoarBlockState state = this.getBlockState(x, y, z, 0);
-                builder.addAll(state.findCollision(this.getPlayer(), Vector3i.from(x, y, z), aABB, true));
+                builder.addAll(this.shapes(chunk, state, Vector3i.from(x, y, z), aABB, true));
             } else {
                 markUnknownBlockRead();
             }
