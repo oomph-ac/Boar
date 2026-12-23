@@ -159,6 +159,10 @@ public class TeleportUtil {
         }
     }
 
+    public boolean hasAcceptedTeleport() {
+        return this.acceptedTeleport != null;
+    }
+
     public TeleportData takeAcceptedTeleport() {
         final TeleportData data = this.acceptedTeleport;
         this.acceptedTeleport = null;

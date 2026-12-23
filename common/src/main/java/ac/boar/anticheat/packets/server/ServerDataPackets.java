@@ -176,12 +176,13 @@ public class ServerDataPackets {
         final Float height = packet.getMetadata().get(EntityDataTypes.HEIGHT);
         final Float width = packet.getMetadata().get(EntityDataTypes.WIDTH);
         final Float scale = packet.getMetadata().get(EntityDataTypes.SCALE);
-        Vector3i bedPosition = packet.getMetadata().get(EntityDataTypes.BED_POSITION);
+        final Byte playerFlags = packet.getMetadata().get(EntityDataTypes.PLAYER_FLAGS);
+        final Vector3i bedPosition = packet.getMetadata().get(EntityDataTypes.BED_POSITION);
 
         final EnumMap<EntityFlag, Boolean> flags = packet.getMetadata().getFlags();
         final boolean observedFlagsKey = packet.getMetadata().containsKey(EntityDataTypes.FLAGS);
         final boolean observedFlags2Key = packet.getMetadata().containsKey(EntityDataTypes.FLAGS_2);
-        if (flags == null && height == null && width == null && scale == null && bedPosition == null) {
+        if (flags == null && height == null && width == null && scale == null && playerFlags == null && bedPosition == null) {
             return;
         }
 
@@ -196,7 +197,7 @@ public class ServerDataPackets {
             }
         }
         // Dimension seems to be controlled server-side as far as I know (tested with clumsy).
-        final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, words, bedPosition, player.tick);
+        final PlayerMetadataAck acknowledgment = new PlayerMetadataAck(width, height, scale, words, playerFlags, bedPosition, player.tick);
         if (Boar.getConfig().debugMode()) {
             final int acknowledgmentId = System.identityHashCode(acknowledgment);
             player.getMovementTrace().log("metadata enqueue: ack=" + acknowledgmentId + " playerTick=" + player.tick
@@ -420,13 +421,7 @@ public class ServerDataPackets {
             }
         }
 
-        if (ack.bedPosition() != null) {
-            player.bedPosition = ack.bedPosition().equals(Vector3i.ZERO) ? null : ack.bedPosition();
-        }
-
-        if (ack.flags() != null && Boolean.FALSE.equals(ack.flags().get(EntityFlag.SLEEPING))) {
-            player.bedPosition = null;
-        }
+        player.sleep.onServerData(ack.playerFlags(), ack.bedPosition());
     }
 
     public static void applyUpdateAttributes(final BoarPlayer player, final UpdateAttributesAck ack) {
