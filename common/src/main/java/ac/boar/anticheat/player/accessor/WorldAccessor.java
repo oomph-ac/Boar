@@ -1,6 +1,5 @@
 package ac.boar.anticheat.player.accessor;
 
-import ac.boar.anticheat.data.block.BoarBlockState;
 import org.cloudburstmc.math.vector.Vector3i;
 
 /**
@@ -8,9 +7,5 @@ import org.cloudburstmc.math.vector.Vector3i;
  */
 public interface WorldAccessor {
 
-    BoarBlockState blockStateAt(Vector3i position, int layer);
-
-    default boolean isItemFrameAt(Vector3i position) {
-        return false;
-    }
+    boolean isItemFrameAt(Vector3i position);
 }
