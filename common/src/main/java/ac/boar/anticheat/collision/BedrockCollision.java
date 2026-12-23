@@ -5,13 +5,13 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.util.block.BlockUtil;
+import ac.boar.anticheat.util.block.specific.PowderSnowBlock;
 import ac.boar.anticheat.util.math.Axis;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Direction;
 import ac.boar.mappings.block.BlockMappings;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.mappings.block.Properties;
-import ac.boar.mappings.item.Items;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 
@@ -58,7 +58,7 @@ public class BedrockCollision {
     protected final static List<Box> ANVIL_X_SHAPE = List.of(new Box(0.0F, 0.0F, 0.125F, 1.0F, 1.0F, 0.875F));
     protected final static List<Box> ANVIL_OTHER_SHAPE = List.of(new Box(0.125F, 0.0F, 0.0F, 0.875F, 1.0F, 1.0F));
 
-    protected final static List<Box> FALLING_POWDER_SNOW_SNOW = List.of(new Box(0.0F, 0.0F, 0.0F, 0.0625F, 0.05625F, 0.0625F));
+    protected final static List<Box> FALL_INTO_POWDER_SNOW_SHAPE = List.of(new Box(0, 0, 0, 1, 0.9F, 1));
 
     protected final static List<Box> END_PORTAL_FRAME_SHAPE = List.of(new Box(0, 0, 0, 1, 0.8125F, 1));
 
@@ -128,12 +128,19 @@ public class BedrockCollision {
             return END_PORTAL_FRAME_SHAPE;
         }
 
-        if (state.is(Blocks.POWDER_SNOW)) {
-            boolean leatherBoostOn = player.gameContent.items().stack(player.compensatedInventory.armorContainer.getBacking(3).getData()).is(Items.LEATHER_BOOTS);
-            final float y = player.mover().position().y;
-            // PowderSnowBlock::getCollisionShape (109d2e484) holds the player from FLT_EPSILON under the block's top.
-            if (leatherBoostOn && y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, y)) && !(player.input.has(PlayerAuthInputData.SNEAKING)|| player.input.has(PlayerAuthInputData.DESCEND_BLOCK))) {
-                return SOLID_SHAPE;
+        // Boar does not know how far a vehicle fell, so it falls into the snow.
+        if (state.is(Blocks.POWDER_SNOW) && player.getVehicleData() == null) {
+            final boolean leatherBoots = PowderSnowBlock.canEntityWalkOnPowderSnow(player);
+            final boolean descends = leatherBoots && (player.input.has(PlayerAuthInputData.SNEAKING) || player.input.has(PlayerAuthInputData.DESCEND_BLOCK));
+            final float y = player.stateVector.position.y;
+            // PowderSnowBlock::getCollisionShape (109d2e484) stops a player from FLT_EPSILON under the block's top.
+            if (!descends && y >= vector3i.getY() + 1 - Math.max(1.1920929E-7F, claimedFeetError(player, y))) {
+                if (player.fallDistance.fallDistance > 2.5F) {
+                    return FALL_INTO_POWDER_SNOW_SHAPE;
+                }
+                if (leatherBoots) {
+                    return SOLID_SHAPE;
+                }
             }
         }
 

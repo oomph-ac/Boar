@@ -120,6 +120,12 @@ public class EntityTicker {
         player.fluidHeight.put(Fluid.LAVA, lava.height());
         player.fluidHeight.put(Fluid.WATER, water.height());
         player.selectedFluid = lava.found() ? Fluid.LAVA : water.found() ? Fluid.WATER : Fluid.EMPTY;
+        if (water.found()) {
+            player.fallDistance.fallDistance = 0;
+        } else if (lava.found()) {
+            // LavaResetFallDistanceSystem (104acb4e4)
+            player.fallDistance.fallDistance *= 0.5F;
+        }
         this.applyFluidPush(entries);
     }
 
@@ -366,6 +372,7 @@ public class EntityTicker {
                 }
             }
         }
+        player.fallDistance.move(vec32.y, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
 
         player.beforeCollision = vec3.clone();
         player.afterCollision = vec32.clone();
