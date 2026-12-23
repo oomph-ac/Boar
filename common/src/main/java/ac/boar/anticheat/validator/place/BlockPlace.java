@@ -110,7 +110,7 @@ public final class BlockPlace {
         }
 
         final ItemCache heldItem = player.compensatedInventory.inventoryContainer.getHeldItemCache();
-        final BoarItemStack heldStack = BoarItemStack.of(player.getSession(), heldItem.getData());
+        final BoarItemStack heldStack = player.gameContent.items().stack(heldItem.getData());
         final Item item = heldStack.item();
 
         final boolean doingSecondaryAction = player.input.has(PlayerAuthInputData.SNEAKING) && !heldItem.isEmpty();
@@ -286,12 +286,12 @@ public final class BlockPlace {
             }
 
             writes.add(new BlockWrite(position, layer, player.gameContent.blocks().airId()));
-            return this.usedItem(packet, clicked, heldItem, writes, HeldItemChange.FILL_BUCKET, BoarItemStack.of(player.getSession(), itemRef, 1).toItemData(player.getSession()), null);
+            return this.usedItem(packet, clicked, heldItem, writes, HeldItemChange.FILL_BUCKET, player.gameContent.items().data(itemRef, 1), null);
         }
 
         // When Boar does not know the held item, it places the block of the item the client names only if that block moves a player as stone does.
         final boolean claimed = UnknownItem.is(heldItem.getData()) && packet.getItemInHand() != null;
-        final Item placedItem = claimed ? BoarItemStack.of(player.getSession(), packet.getItemInHand()).item() : item;
+        final Item placedItem = claimed ? player.gameContent.items().stack(packet.getItemInHand()).item() : item;
         Placement placement = null;
         if (placedItem.isBlock()) {
             final Block mappedBlock = BlockMappings.get().getItemToBlock().get(placedItem);
