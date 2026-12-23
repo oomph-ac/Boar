@@ -19,14 +19,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 // Boar's own rules for ghost blocks, the blocks the client shows that the server never placed. No client system matches them. GhostBlocks decides whether a block click
 // goes to the server and owns the resync of blocks to the client. For that it tracks the player's block placements against the block updates the server sends:
 // 1. Blocks the client placed that the server has not answered yet, so block resyncs don't overwrite them.
 // 2. Server block updates the client has not received yet, so block resyncs don't overwrite them.
 // 3. Which placement each placement was clicked against, to limit how far players can build on blocks the server refused.
-// Server updates are counted on the outbound thread and removed on ack, so the first two maps are concurrent.
 public final class GhostBlocks {
 
     private static final int PLACEMENT_LIFETIME = 200; // How long any client block placement is tracked for
@@ -34,12 +32,11 @@ public final class GhostBlocks {
 
     private final BoarPlayer player;
 
-    private final Map<Vector3i, Integer> unansweredPlacements = new ConcurrentHashMap<>();
-    private final Map<Vector3i, Integer> pendingServerUpdates = new ConcurrentHashMap<>();
+    private final Map<Vector3i, Integer> unansweredPlacements = new HashMap<>();
+    private final Map<Vector3i, Integer> pendingServerUpdates = new HashMap<>();
     // Breaks the server has not answered, and breaks it refused whose block the client has not got back yet
-    private final Map<Vector3i, PendingBreak> pendingBreaks = new ConcurrentHashMap<>();
+    private final Map<Vector3i, PendingBreak> pendingBreaks = new HashMap<>();
 
-    // Read on the inbound thread and updated by server block updates on the outbound thread, so every use holds this map's lock.
     private final Map<Vector3i, ChainedPlacement> clientPlacedBlocks = new HashMap<>();
 
     private long lastFailureDebugTick = Long.MIN_VALUE;
@@ -141,28 +138,26 @@ public final class GhostBlocks {
             return;
         }
 
-        synchronized (this.clientPlacedBlocks) {
-            final Vector3i placedKey = key(placedPosition);
-            final ChainedPlacement old = this.clientPlacedBlocks.get(placedKey);
-            // Keep a placement the server refused or has not sent an answer for yet, so placing on the same spot again can't cut the chain built on it.
-            if (old != null && !(old.confirmed && old.allowed)) {
-                if (old.confirmed) {
-                    old.placedAgain = true;
-                } else {
-                    old.latestPrePlaceRuntimeId = prePlaceRuntimeId;
-                }
-                return;
+        final Vector3i placedKey = key(placedPosition);
+        final ChainedPlacement old = this.clientPlacedBlocks.get(placedKey);
+        // Keep a placement the server refused or has not sent an answer for yet, so placing on the same spot again can't cut the chain built on it.
+        if (old != null && !(old.confirmed && old.allowed)) {
+            if (old.confirmed) {
+                old.placedAgain = true;
+            } else {
+                old.latestPrePlaceRuntimeId = prePlaceRuntimeId;
             }
-            if (old != null) {
-                this.clientPlacedBlocks.remove(placedKey);
-                old.unlink();
-            }
-
-            // A block that replaced the clicked block (tall grass, merging into the clicked slab...) is not next to it, so it starts its own chain.
-            final boolean nextToClicked = placedKey.equals(key(clickedPosition).add(face.getUnitVector()));
-            final ChainedPlacement parent = nextToClicked ? this.clientPlacedBlocks.get(key(clickedPosition)) : null;
-            this.clientPlacedBlocks.put(placedKey, new ChainedPlacement(prePlaceRuntimeId, face, parent));
+            return;
         }
+        if (old != null) {
+            this.clientPlacedBlocks.remove(placedKey);
+            old.unlink();
+        }
+
+        // A block that replaced the clicked block (tall grass, merging into the clicked slab...) is not next to it, so it starts its own chain.
+        final boolean nextToClicked = placedKey.equals(key(clickedPosition).add(face.getUnitVector()));
+        final ChainedPlacement parent = nextToClicked ? this.clientPlacedBlocks.get(key(clickedPosition)) : null;
+        this.clientPlacedBlocks.put(placedKey, new ChainedPlacement(prePlaceRuntimeId, face, parent));
     }
 
     public void onClientBreak(final Vector3i position, final int preBreakRuntimeId) {
@@ -191,11 +186,9 @@ public final class GhostBlocks {
             return;
         }
 
-        synchronized (this.clientPlacedBlocks) {
-            final ChainedPlacement placement = this.clientPlacedBlocks.get(key);
-            if (placement != null) {
-                placement.setAllowed(runtimeId != placement.prePlaceRuntimeId && runtimeId != placement.latestPrePlaceRuntimeId);
-            }
+        final ChainedPlacement placement = this.clientPlacedBlocks.get(key);
+        if (placement != null) {
+            placement.setAllowed(runtimeId != placement.prePlaceRuntimeId && runtimeId != placement.latestPrePlaceRuntimeId);
         }
     }
 
@@ -207,13 +200,11 @@ public final class GhostBlocks {
 
     // How many refused placements the chain at this position holds: the one here and the ones under it, up to the first one the server allowed.
     public int ghostBlockChainSize(Vector3i position) {
-        synchronized (this.clientPlacedBlocks) {
-            int size = 0;
-            for (ChainedPlacement node = this.clientPlacedBlocks.get(key(position)); node != null && !node.allowed && size < MAX_CHAIN_WALK; node = node.parent()) {
-                size++;
-            }
-            return size;
+        int size = 0;
+        for (ChainedPlacement node = this.clientPlacedBlocks.get(key(position)); node != null && !node.allowed && size < MAX_CHAIN_WALK; node = node.parent()) {
+            size++;
         }
+        return size;
     }
 
     public boolean isUnansweredPlacement(Vector3i position) {
@@ -244,15 +235,13 @@ public final class GhostBlocks {
         this.unansweredPlacements.values().removeIf(ticks -> ticks <= 0);
         this.pendingBreaks.values().removeIf(pending -> --pending.remainingTicks <= 0);
 
-        synchronized (this.clientPlacedBlocks) {
-            this.clientPlacedBlocks.values().removeIf(placement -> {
-                if (--placement.remainingTicks > 0) {
-                    return false;
-                }
-                placement.unlink();
-                return true;
-            });
-        }
+        this.clientPlacedBlocks.values().removeIf(placement -> {
+            if (--placement.remainingTicks > 0) {
+                return false;
+            }
+            placement.unlink();
+            return true;
+        });
     }
 
     // Server packets can give us their own Vector3i class, which doesn't match ours as a map key.
@@ -264,9 +253,7 @@ public final class GhostBlocks {
     public void clearPlacements() {
         this.unansweredPlacements.clear();
         this.pendingBreaks.clear();
-        synchronized (this.clientPlacedBlocks) {
-            this.clientPlacedBlocks.clear();
-        }
+        this.clientPlacedBlocks.clear();
     }
 
     private void placementDebug(final String message) {
@@ -284,8 +271,8 @@ public final class GhostBlocks {
 
     private static final class PendingBreak {
         private final int preBreakRuntimeId;
-        private volatile boolean refused;
-        private volatile int remainingTicks = PLACEMENT_LIFETIME;
+        private boolean refused;
+        private int remainingTicks = PLACEMENT_LIFETIME;
 
         private PendingBreak(final int preBreakRuntimeId) {
             this.preBreakRuntimeId = preBreakRuntimeId;

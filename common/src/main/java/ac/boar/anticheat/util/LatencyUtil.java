@@ -264,11 +264,8 @@ public final class LatencyUtil {
         }
 
         private void dispatch(BoarPlayer player, long replyNs, long lastInputNs) {
-            List<Acknowledgment> snapshot;
-            synchronized (this) {
-                snapshot = this.acknowledgments;
-                this.acknowledgments = null;
-            }
+            final List<Acknowledgment> snapshot = this.acknowledgments;
+            this.acknowledgments = null;
             if (snapshot != null) {
                 final VehicleData rideAtListStart = player.getVehicleData();
                 final EntityCache boatAtListStart = boatWithPlayerFirstPassenger(player, rideAtListStart);
