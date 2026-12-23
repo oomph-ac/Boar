@@ -62,9 +62,11 @@ import org.cloudburstmc.protocol.bedrock.packet.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public class PlayerInventoryPackets {
     public static void onTransaction(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet) {
@@ -163,12 +165,11 @@ public class PlayerInventoryPackets {
         if (context.mitigationsOff() || !cancelled && !player.transactionValidator.isShouldDropPacket()) {
             return null;
         }
-        // The client broke the block, and the server that never hears of it does not send it back.
-        if (cancelled && packet.getTransactionType() == InventoryTransactionType.ITEM_USE && packet.getActionType() == 2) {
+        if (cancelled) {
             try {
-                resendClickedBlock(player, packet);
+                resendBlocksAndItem(player, packet);
             } catch (RuntimeException e) {
-                player.fault("resend of a refused block break", describeTransaction(packet), e);
+                player.fault("resend after a refused transaction", describeTransaction(packet), e);
             }
         }
         return cancelled ? "invalid transaction" : "valid, but not for the server";
@@ -178,23 +179,39 @@ public class PlayerInventoryPackets {
         return "type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition();
     }
 
-    // With mitigations on the transaction is dropped, so the client keeps what it predicted at the clicked block until Boar resends it.
     private static void resendAfterThrow(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet, final RuntimeException e) {
         if (!context.mitigationsOff()) {
             try {
-                resendClickedBlock(player, packet);
+                resendBlocksAndItem(player, packet);
             } catch (RuntimeException resend) {
                 e.addSuppressed(resend);
             }
         }
     }
 
-    private static void resendClickedBlock(final BoarPlayer player, final InventoryTransactionPacket packet) {
-        if (packet.getTransactionType() == InventoryTransactionType.ITEM_USE && packet.getBlockPosition() != null && MathUtil.isValid(packet.getBlockPosition())) {
-            player.ghostBlocks.syncBlock(BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace()));
-            player.ghostBlocks.syncBlock(packet.getBlockPosition());
-            if (packet.getHotbarSlot() >= 0 && packet.getHotbarSlot() <= 8) {
-                player.getInventoryAccessor().updateSlot(packet.getHotbarSlot());
+    // The server never hears of a dropped transaction, so Boar sends the client the blocks and the slots again, as a server does for one it refuses itself (ItemUseInventoryTransaction::onTransactionError 109819d28, ComplexInventoryTransaction::onTransactionError 1098051bc).
+    private static void resendBlocksAndItem(final BoarPlayer player, final InventoryTransactionPacket packet) {
+        final Set<Integer> slots = new LinkedHashSet<>();
+        if (packet.getTransactionType() == InventoryTransactionType.ITEM_USE) {
+            // A click on the air (1) and a spear jab (3) name no block.
+            if (packet.getActionType() != 1 && packet.getActionType() != 3 && packet.getBlockPosition() != null && MathUtil.isValid(packet.getBlockPosition())) {
+                // With the blocks over and under both, since a door or a tall plant is two blocks (ItemUseInventoryTransaction::resendBlocksAroundArea 1098193e4)
+                final Set<Vector3i> blocks = new LinkedHashSet<>();
+                for (final Vector3i block : List.of(BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace()), packet.getBlockPosition())) {
+                    blocks.addAll(List.of(block, block.up(), block.down()));
+                }
+                blocks.forEach(player.ghostBlocks::syncBlock);
+            }
+            slots.add(packet.getHotbarSlot());
+        }
+        for (final InventoryActionData action : packet.getActions()) {
+            if (action.getSource() != null && action.getSource().getType() == InventorySource.Type.CONTAINER && action.getSource().getContainerId() == ContainerId.INVENTORY) {
+                slots.add(action.getSlot());
+            }
+        }
+        for (final int slot : slots) {
+            if (slot >= 0 && slot < player.compensatedInventory.inventoryContainer.getContainerSize()) {
+                player.getInventoryAccessor().updateSlot(slot);
             }
         }
     }

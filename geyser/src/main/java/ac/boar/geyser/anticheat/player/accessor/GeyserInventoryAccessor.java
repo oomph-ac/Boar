@@ -8,7 +8,8 @@ public record GeyserInventoryAccessor(GeyserSession session) implements Inventor
 
     @Override
     public void updateSlot(int slot) {
-        this.session.ensureInEventLoop(() -> this.session.getPlayerInventoryHolder().updateSlot(this.session.getPlayerInventory().getOffsetForHotbar(slot)));
+        // Java numbers the slots of the main inventory as Bedrock does (9 to 35), but not the hotbar.
+        this.session.ensureInEventLoop(() -> this.session.getPlayerInventoryHolder().updateSlot(slot < 9 ? this.session.getPlayerInventory().getOffsetForHotbar(slot) : slot));
     }
 
     @Override
