@@ -27,10 +27,7 @@ import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.InputInteractionModel;
 import org.cloudburstmc.protocol.bedrock.data.InputMode;
-import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
-import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleBlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
-import org.cloudburstmc.protocol.common.NamedDefinition;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,6 +64,7 @@ public class BoatTicker extends VehicleTicker {
     private static final float BUTTON_MIN_SPEED = 2.5F;
     private static final float BUTTON_SPEED_DECAY = 0.05F;
     private static final float BUTTON_STOP_SPEED = 0.01F;
+    private static final int NO_CONTROL_TICKS_UNDER_WATER = 25;
 
     public BoatTicker(BoarPlayer player, VehicleData vehicle) {
         super(player, vehicle);
@@ -217,14 +215,14 @@ public class BoatTicker extends VehicleTicker {
 
     // The vehicle's components are copies, and aabbShape is null while the vehicle has no AABBShapeComponent.
     private record BoatTickState(VehicleBody.Snapshot body, AABBShapeComponent aabbShape, ActorRotationComponent actorRotation, boolean onGround,
-                                 float yawVelocity, BoatPaddleComponent boatPaddle, DepenetrationComponent depenetration, Vec3 slowdown) {
+                                 float yawVelocity, BoatPaddleComponent boatPaddle, DepenetrationComponent depenetration, int ticksUnderWater, Vec3 slowdown) {
         static BoatTickState extract(final BoarPlayer player, final EntityCache cache) {
             final var vehicle = player.getVehicleData();
             final VehicleBody.Snapshot body = vehicle.body.snapshot();
             final AABBShapeComponent aabbShape = vehicle.entity.tryGetComponent(AABBShapeComponent.TYPE);
             return new BoatTickState(body, aabbShape == null ? null : aabbShape.copy(), vehicle.actorRotation.copy(), vehicle.isOnGround(),
                     vehicle.yawVelocity, vehicle.boatPaddle().copy(),
-                    cache.getDepenetration().copy(), vehicle.slowdown == null ? null : vehicle.slowdown.clone());
+                    cache.getDepenetration().copy(), cache.getBoatTicksUnderWater(), vehicle.slowdown == null ? null : vehicle.slowdown.clone());
         }
 
         void unpack(final BoarPlayer player, final EntityCache cache) {
@@ -236,6 +234,7 @@ public class BoatTicker extends VehicleTicker {
             vehicle.setOnGround(this.onGround);
             vehicle.boatPaddle().copyFrom(this.boatPaddle);
             cache.getDepenetration().copyFrom(this.depenetration);
+            cache.setBoatTicksUnderWater(this.ticksUnderWater);
             vehicle.slowdown = this.slowdown == null ? null : this.slowdown.clone();
         }
     }
@@ -321,26 +320,29 @@ public class BoatTicker extends VehicleTicker {
         }
         paddles.tick++;
 
-        // BoatMoveControlSystem::boatControl
-        // BoatMoveFrictionSystem turns off thrust in dry air. The paddle animation and timing still advance.
-        final float firstPaddleForce = this.paddleForce(paddles.first);
-        final float secondPaddleForce = this.paddleForce(paddles.second);
-        final float firstForce = frictionState.canPaddle() ? firstPaddleForce : 0;
-        final float secondForce = frictionState.canPaddle() ? secondPaddleForce : 0;
+        // BoatMoveControlSystem::boatControl (0x105b2e180)
+        float thrust = 0, torque = 0;
+        if (cache.getBoatTicksUnderWater() < NO_CONTROL_TICKS_UNDER_WATER) {
+            // BoatMoveFrictionSystem turns off thrust in dry air. The paddle animation and timing still advance.
+            final float firstPaddleForce = this.paddleForce(paddles.first);
+            final float secondPaddleForce = this.paddleForce(paddles.second);
+            final float firstForce = frictionState.canPaddle() ? firstPaddleForce : 0;
+            final float secondForce = frictionState.canPaddle() ? secondPaddleForce : 0;
 
-        float thrust = firstForce + secondForce;
-        float torque = firstForce * TORQUE_ARM + secondForce * -TORQUE_ARM;
-        if (vx * vx + vz * vz < SLOW_SPEED_SQR && torque != 0) {
-            thrust *= friction;
-            torque *= SLOW_TURN_BOOST;
+            thrust = firstForce + secondForce;
+            torque = firstForce * TORQUE_ARM + secondForce * -TORQUE_ARM;
+            if (vx * vx + vz * vz < SLOW_SPEED_SQR && torque != 0) {
+                thrust *= friction;
+                torque *= SLOW_TURN_BOOST;
+            }
+
+            this.vehicle.yawVelocity = (torque * TURN_SCALE + this.vehicle.yawVelocity) * friction;
+            this.vehicle.actorRotation.yaw += this.vehicle.yawVelocity;
+
+            final float angle = (90.0F - this.vehicle.actorRotation.yaw) * MathUtil.DEGREE_TO_RAD;
+            vx = (vx + thrust * (float) Math.sin(angle)) * friction;
+            vz = (vz + thrust * (float) Math.cos(angle)) * friction;
         }
-
-        this.vehicle.yawVelocity = (torque * TURN_SCALE + this.vehicle.yawVelocity) * friction;
-        this.vehicle.actorRotation.yaw += this.vehicle.yawVelocity;
-
-        final float angle = (90.0F - this.vehicle.actorRotation.yaw) * MathUtil.DEGREE_TO_RAD;
-        vx = (vx + thrust * (float) Math.sin(angle)) * friction;
-        vz = (vz + thrust * (float) Math.cos(angle)) * friction;
 
         // Move and collide. For y, use the velocity from the end of the last tick plus the liquid push. Friction and thrust only change x and z.
         float vy = this.vehicle.body.velocity().y;
@@ -377,7 +379,7 @@ public class BoatTicker extends VehicleTicker {
         vx = inside.x;
         vy = inside.y;
         vz = inside.z;
-        final BuoyancyProbe floating = this.buoyancyProbe(buoyancy);
+        final BoatBuoyancy.Probe floating = buoyancy.probe(this.player, this.vehicle.body.nativePosition());
         if (buoyancy.appliesGravity()) {
             vy = (vy - GRAVITY) * GRAVITY_DRAG;
         }
@@ -390,7 +392,7 @@ public class BoatTicker extends VehicleTicker {
         if (Boar.getInstance().getPlatform().developerDebug()) {
             this.player.getMovementTrace().log("boat: buttons=" + buttons + " intent=(" + firstIntent + "," + secondIntent + ")"
                     + " paddleSpeed=(" + paddles.first.speed + "," + paddles.second.speed + ") thrust=" + thrust + " torque=" + torque
-                    + " friction=" + friction + " canPaddle=" + frictionState.canPaddle() + " yawVelocity=" + this.vehicle.yawVelocity
+                    + " friction=" + friction + " canPaddle=" + frictionState.canPaddle() + " underWater=" + cache.getBoatTicksUnderWater() + " yawVelocity=" + this.vehicle.yawVelocity
                     + " predictedYaw=" + this.vehicle.actorRotation.yaw + " clientYaw=" + this.vehicle.vehicleRotation.getY() + " box=" + dimensions
                     + " movement=" + movement + " moved=" + moved + " buoyancy=" + buoyancy.enabled() + " gravity=" + buoyancy.appliesGravity()
                     + " float=" + floating + " floatMode=" + buoyancy.movement() + " autoStep=" + buoyancy.autoStep());
@@ -486,7 +488,8 @@ public class BoatTicker extends VehicleTicker {
 
     private Friction friction(final BoatBuoyancy buoyancy, final EntityCache cache) {
         final float air = cache.hasFlag(EntityFlag.LEASHED) ? LEASHED_AIR_FRICTION : AIR_FRICTION;
-        final BuoyancyProbe floating = this.buoyancyProbe(buoyancy);
+        final BoatBuoyancy.Probe floating = buoyancy.probe(this.player, this.vehicle.body.nativePosition());
+        cache.countBoatUnderWater(floating);
         if (floating.canFloat() || floating.resurface()) {
             return new Friction(WATER_FRICTION, true, true);
         }
@@ -495,7 +498,7 @@ public class BoatTicker extends VehicleTicker {
         final int y = GenericMath.floor(this.vehicle.body.nativeOriginY());
         final int z = GenericMath.floor(this.vehicle.body.position().z);
         // Material checks use the liquid block. Friction values come from the normal block.
-        final BoarBlockState current = this.liquidBlock(x, y, z);
+        final BoarBlockState current = this.player.compensatedWorld.getLiquidBlockState(x, y, z);
         if (current.is(Blocks.WATER)) {
             return new Friction(WATER_FRICTION, true, true);
         }
@@ -505,7 +508,7 @@ public class BoatTicker extends VehicleTicker {
             if (this.vehicle.isOnGround()) {
                 return new Friction(blockFriction(below), true, false);
             }
-            return this.liquidBlock(x, y - 1, z).is(Blocks.WATER) ? new Friction(WATER_FRICTION, true, true) : new Friction(air, false, false);
+            return this.player.compensatedWorld.getLiquidBlockState(x, y - 1, z).is(Blocks.WATER) ? new Friction(WATER_FRICTION, true, true) : new Friction(air, false, false);
         }
 
         if (!this.vehicle.isOnGround()) {
@@ -522,53 +525,7 @@ public class BoatTicker extends VehicleTicker {
         return block.isAir() ? AIR_BLOCK_FRICTION : block.getFriction();
     }
 
-    private record BuoyancyProbe(boolean canFloat, boolean resurface) {
-        private static final BuoyancyProbe NONE = new BuoyancyProbe(false, false);
-    }
-
-    private BuoyancyProbe buoyancyProbe(final BoatBuoyancy buoyancy) {
-        if (!buoyancy.hasLiquids()) {
-            return BuoyancyProbe.NONE;
-        }
-
-        final int x = GenericMath.floor(this.vehicle.body.position().x);
-        final int y = GenericMath.floor(this.vehicle.body.nativeOriginY());
-        final int z = GenericMath.floor(this.vehicle.body.position().z);
-        final BoarBlockState current = this.liquidBlock(x, y, z);
-        final BoarBlockState above = this.liquidBlock(x, y + 1, z);
-        final BlockDefinition currentDefinition = current.definition(this.player);
-        final BlockDefinition aboveDefinition = above.definition(this.player);
-        final int depth = liquidDepth(current, currentDefinition);
-        final int level = depth < 8 ? depth + 1 : 1;
-        final float cutoff = (float) (y + 1) - ((float) level / 9.0F + -0.11111111F);
-        final boolean matchesCurrent = matchesLiquid(buoyancy, currentDefinition);
-        final boolean matchesAbove = matchesLiquid(buoyancy, aboveDefinition);
-        return new BuoyancyProbe(this.vehicle.body.nativeOriginY() < cutoff && matchesCurrent && !matchesAbove, matchesCurrent && matchesAbove);
-    }
-
-    private static boolean matchesLiquid(final BoatBuoyancy buoyancy, final BlockDefinition block) {
-        // The buoyancy profile uses Bedrock block names. flowing_water and water are different names here.
-        return block instanceof NamedDefinition definition && buoyancy.matches(definition.getIdentifier());
-    }
-
-    private static int liquidDepth(final BoarBlockState block, final BlockDefinition definition) {
-        if (definition instanceof SimpleBlockDefinition simple) {
-            final Object depth = simple.getState().getCompound("states").get("liquid_depth");
-            return depth instanceof Number number ? number.intValue() : 0;
-        }
-        if (!block.is(Blocks.WATER) && !block.is(Blocks.LAVA)) {
-            return 0;
-        }
-        try {
-            final Integer depth = block.get(Properties.LEVEL);
-            return depth == null ? 0 : depth;
-        } catch (IllegalArgumentException absent) {
-            // A configured block without LiquidDepth gets depth 0, which means level 1.
-            return 0;
-        }
-    }
-
-    private float floatVelocity(final BoatBuoyancy buoyancy, final BuoyancyProbe floating, final float velocity) {
+    private float floatVelocity(final BoatBuoyancy buoyancy, final BoatBuoyancy.Probe floating, final float velocity) {
         float submerged = 1.0F;
         if (floating.canFloat()) {
             final float fraction = this.vehicle.body.nativeOriginY() - (float) Math.floor(this.vehicle.body.nativeOriginY());
@@ -585,12 +542,6 @@ public class BoatTicker extends VehicleTicker {
         final float target = (submerged + -0.1F) * 0.15F;
         final float limit = velocity * 0.7F + 0.05F;
         return target < limit ? target : limit;
-    }
-
-    // BlockSource::getLiquidBlock: the extra block layer if it is not air, else the normal block.
-    private BoarBlockState liquidBlock(final int x, final int y, final int z) {
-        final BoarBlockState extra = this.player.compensatedWorld.getBlockState(x, y, z, 1);
-        return extra.isAir() ? this.player.compensatedWorld.getBlockState(x, y, z, 0) : extra;
     }
 
     private static boolean hasVolume(final BoarBlockState state) {

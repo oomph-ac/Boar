@@ -500,6 +500,12 @@ public class CompensatedWorld {
         return BoarBlockState.create(getBlockAt(x, y, z, layer), Vector3i.from(x, y, z), layer);
     }
 
+    // BlockSource::getLiquidBlock: the extra block layer if it is not air, else the normal block.
+    public BoarBlockState getLiquidBlockState(int x, int y, int z) {
+        final BoarBlockState extra = this.getBlockState(x, y, z, 1);
+        return extra.isAir() ? this.getBlockState(x, y, z, 0) : extra;
+    }
+
     /**
      * Strict read. Returns empty unless we know where each block slot came from.
      * A decoded section that sent only layer 0 has air in layer 1.

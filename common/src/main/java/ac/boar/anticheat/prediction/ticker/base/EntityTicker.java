@@ -64,15 +64,10 @@ public class EntityTicker {
         final int y = GenericMath.floor(headY);
         final int z = GenericMath.floor(player.stateVector.position.z);
 
-        // BlockSource::getLiquidBlock - use layer 0 only when the extra layer contains air.
-        BoarBlockState block = player.compensatedWorld.getBlockState(x, y, z, 1);
-        final boolean useLayerZero = block.isAir();
-        if (useLayerZero) {
-            block = player.compensatedWorld.getBlockState(x, y, z, 0);
-        }
+        final BoarBlockState block = player.compensatedWorld.getLiquidBlockState(x, y, z);
         if (!block.is(Blocks.WATER)) {
             player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
-                    + "] cell=[" + x + "," + y + "," + z + "] layer=" + (useLayerZero ? 0 : 1)
+                    + "] cell=[" + x + "," + y + "," + z + "] layer=" + block.getLayer()
                     + " block=" + block.block() + " sampleOffset=" + player.headSampleOffsetY + " headInWater=false");
             return;
         }
@@ -83,7 +78,7 @@ public class EntityTicker {
         final float surfaceY = (float) (y + 1) - ((float) n / 9.0F - 0.11111111F);
         player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, headY < surfaceY);
         player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
-                + "] cell=[" + x + "," + y + "," + z + "] layer=" + (useLayerZero ? 0 : 1)
+                + "] cell=[" + x + "," + y + "," + z + "] layer=" + block.getLayer()
                 + " rawDepth=" + rawDepth + " surfaceY=" + surfaceY + " sampleOffset=" + player.headSampleOffsetY
                 + " currentOffset=" + player.vanillaOffset.vanillaOffsetY + " previousOffset=" + player.vanillaOffset.previousVanillaOffsetY
                 + " headInWater=" + player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE));
@@ -130,13 +125,6 @@ public class EntityTicker {
         return true;
     }
 
-    // BlockSource::getLiquidBlock
-    private FluidState getSelectedFluidState(final int x, final int y, final int z) {
-        final BoarBlockState extra = player.compensatedWorld.getBlockState(x, y, z, 1);
-        final BoarBlockState selected = extra.isAir() ? player.compensatedWorld.getBlockState(x, y, z, 0) : extra;
-        return selected.getFluidState(0);
-    }
-
     private FluidContact gatherFluid(final Box bounds, final Fluid tag, final List<FluidFlowEntry> entries, final boolean trace) {
         // LiquidPhysicsSystem::_liquidBlockFetch
         final Box box = tag == Fluid.LAVA ? contractForFluidScan(bounds, 0.1F, 0.4F, 0.1F) : contractForFluidScan(bounds, 0.001F, 0.401F, 0.001F);
@@ -150,7 +138,7 @@ public class EntityTicker {
         for (int y = minY; y < endY; y++) {
             for (int z = minZ; z < endZ; z++) {
                 for (int x = minX; x < endX; x++) {
-                    final FluidState state = this.getSelectedFluidState(x, y, z);
+                    final FluidState state = player.compensatedWorld.getLiquidBlockState(x, y, z).getFluidState(0);
                     if (state.fluid() != tag) {
                         continue;
                     }
@@ -235,7 +223,7 @@ public class EntityTicker {
                         continue;
                     }
                     final Vector3i side = entry.position().add(direction.getUnitVector());
-                    final FluidState state = this.getSelectedFluidState(side.getX(), side.getY(), side.getZ());
+                    final FluidState state = player.compensatedWorld.getLiquidBlockState(side.getX(), side.getY(), side.getZ()).getFluidState(0);
                     // LiquidPhysicsSystem::_liquidBlockFetch
                     sideFlowing |= state.fluid() == selected && state.level() > 0;
                 }

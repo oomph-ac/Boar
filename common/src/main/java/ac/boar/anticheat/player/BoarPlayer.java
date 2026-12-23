@@ -548,7 +548,8 @@ public final class BoarPlayer extends PlayerData {
     }
 
     // AuthInput handles a trusted dismount first, then this runs. Normal entity interpolation (smooth movement) still runs earlier.
-    public void tickFollowerHistories() {
+    // rideHeld: the client has left the vehicle it steered, and Boar waits for the dismount teleport.
+    public void tickFollowerHistories(final boolean rideHeld) {
         final boolean clockSlipped = this.inputClock.slipped(this.inputArrivalNs, this.tick);
         final Vec3 position = this.stateVector.position;
         try {
@@ -559,6 +560,10 @@ public final class BoarPlayer extends PlayerData {
                 final PredictedMovementComponent predictedMovement = cache.getPredictedMovement();
                 if (predictedMovement != null && predictedMovement.latestMoveDistanceSquared(position.x, position.y, position.z) <= PREDICTED_MOVEMENT_TICK_DISTANCE_SQUARED) {
                     predictedMovement.tick(this.getLatencyUtil().answerWaitNs(), this.tick, clockSlipped);
+                }
+                // The client counts the ticks under water of every boat, not only of the one this player steers.
+                if (cache.getVehicleType() == VehicleType.BOAT && cache.getCurrent() != null && (rideHeld || !cache.isLocallySimulatedBoat() || this.getVehicleData().useDriverSwitchTick(this.tick))) {
+                    cache.countBoatUnderWater(cache.getBoatBuoyancy().probe(this, cache.getCurrent().getPos().up(cache.getYOffset())));
                 }
                 // The client shows its own moves of a vehicle it rides or steers, not the server's.
                 if (predictedMovement != null && (riding || cache.isLocallySimulatedBoat())) {

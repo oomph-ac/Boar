@@ -1,10 +1,19 @@
 package ac.boar.anticheat.compensated.cache.entity;
 
+import ac.boar.anticheat.data.block.BoarBlockState;
+import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.util.math.Vec3;
+import ac.boar.mappings.block.Blocks;
+import ac.boar.mappings.block.Properties;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.cloudburstmc.math.GenericMath;
+import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
+import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleBlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes;
+import org.cloudburstmc.protocol.common.NamedDefinition;
 
 import java.math.BigInteger;
 import java.util.HashSet;
@@ -49,6 +58,53 @@ public final class BoatBuoyancy {
 
     public boolean matches(final String identifier) {
         return this.enabled && this.liquids.contains(identifier);
+    }
+
+    // canFloat: the boat is at the surface of its liquid. resurface: the boat is under it.
+    public record Probe(boolean canFloat, boolean resurface) {
+        private static final Probe NONE = new Probe(false, false);
+    }
+
+    // The boat at this wire position, which includes the boat offset.
+    public Probe probe(final BoarPlayer player, final Vec3 position) {
+        if (!this.hasLiquids()) {
+            return Probe.NONE;
+        }
+
+        final int x = GenericMath.floor(position.x);
+        final int y = GenericMath.floor(position.y);
+        final int z = GenericMath.floor(position.z);
+        final BoarBlockState current = player.compensatedWorld.getLiquidBlockState(x, y, z);
+        final BlockDefinition currentDefinition = current.definition(player);
+        final BlockDefinition aboveDefinition = player.compensatedWorld.getLiquidBlockState(x, y + 1, z).definition(player);
+        final int depth = liquidDepth(current, currentDefinition);
+        final int level = depth < 8 ? depth + 1 : 1;
+        final float cutoff = (float) (y + 1) - ((float) level / 9.0F + -0.11111111F);
+        final boolean matchesCurrent = this.matches(currentDefinition);
+        final boolean matchesAbove = this.matches(aboveDefinition);
+        return new Probe(position.y < cutoff && matchesCurrent && !matchesAbove, matchesCurrent && matchesAbove);
+    }
+
+    private boolean matches(final BlockDefinition block) {
+        // The buoyancy profile uses Bedrock block names. flowing_water and water are different names here.
+        return block instanceof NamedDefinition definition && this.matches(definition.getIdentifier());
+    }
+
+    private static int liquidDepth(final BoarBlockState block, final BlockDefinition definition) {
+        if (definition instanceof SimpleBlockDefinition simple) {
+            final Object depth = simple.getState().getCompound("states").get("liquid_depth");
+            return depth instanceof Number number ? number.intValue() : 0;
+        }
+        if (!block.is(Blocks.WATER) && !block.is(Blocks.LAVA)) {
+            return 0;
+        }
+        try {
+            final Integer depth = block.get(Properties.LEVEL);
+            return depth == null ? 0 : depth;
+        } catch (IllegalArgumentException absent) {
+            // A configured block without LiquidDepth gets depth 0, which means level 1.
+            return 0;
+        }
     }
 
     public void update(final EntityDataMap update) {
