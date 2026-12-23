@@ -55,7 +55,7 @@ final class BedrockEntities {
         return definition != null ? definition : new Definition(identifier, new Type(identifier), 0.6F, 1.8F, 0);
     }
 
-    // Boar names its references by Java identifier; the ones Bedrock has no entity of, such as minecraft:birch_boat (a Bedrock minecraft:boat of any wood), stay empty.
+    // A reference to an entity Bedrock does not have stays empty.
     static void populate(ReferencePopulator<EntityType> types, ReferencePopulator<EntityDefinition> definitions) {
         Set<String> unmatched = new TreeSet<>();
         types.populate((key, type) -> {

@@ -14,7 +14,7 @@ import org.cloudburstmc.protocol.bedrock.packet.*;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Tracks static seats the server owns, apart from normal entities. These actors have no EntityDefinition. */
+/** Tracks the static seats the server owns: actors of the static-seat-identifiers config, which Boar does not track as entities. */
 public final class StaticSeatTracker {
     // Seats as the server sent them, by unique ID and runtime ID. Server packets (spawn, link, remove, movement) look up their IDs here.
     private final Map<Long, Actor> sentUnique = new HashMap<>(), sentRuntime = new HashMap<>();
@@ -45,8 +45,7 @@ public final class StaticSeatTracker {
 
     public void spawn(BoarPlayer player, AddEntityPacket packet) {
         this.retire(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId());
-        if (player.getEntityAccessor().definitionByRuntimeId(packet.getRuntimeEntityId()) != null
-                || packet.getRuntimeEntityId() == player.runtimeEntityId
+        if (packet.getRuntimeEntityId() == player.runtimeEntityId
                 || !Boar.getConfig().staticSeatIdentifiers().contains(packet.getIdentifier())
                 || !MathUtil.finite(packet.getPosition())
                 || !zero(packet.getMotion())

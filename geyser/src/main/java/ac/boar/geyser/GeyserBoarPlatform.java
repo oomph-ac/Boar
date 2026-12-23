@@ -2,6 +2,7 @@ package ac.boar.geyser;
 
 import ac.boar.anticheat.BoarLogger;
 import ac.boar.anticheat.BoarPlatform;
+import ac.boar.anticheat.content.ContentProvider;
 import ac.boar.anticheat.data.block.BlockStateFactory;
 import ac.boar.anticheat.data.effect.EffectProvider;
 import ac.boar.anticheat.data.enchantment.EnchantmentProvider;
@@ -14,15 +15,13 @@ import ac.boar.geyser.anticheat.data.enchantment.GeyserEnchantmentProvider;
 import ac.boar.geyser.anticheat.data.inventory.GeyserItemStackProvider;
 import ac.boar.geyser.mappings.block.GeyserBlockMappings;
 import ac.boar.geyser.mappings.block.GeyserPropertyProvider;
-import ac.boar.geyser.mappings.entity.GeyserEntityMappings;
 import ac.boar.geyser.mappings.item.GeyserItemMappings;
 import ac.boar.mappings.block.Block;
 import ac.boar.mappings.block.BlockMappings;
 import ac.boar.mappings.block.PropertyProvider;
-import ac.boar.mappings.entity.EntityDefinition;
-import ac.boar.mappings.entity.EntityType;
 import ac.boar.mappings.item.Item;
 import ac.boar.mappings.item.ItemMappings;
+import ac.oomph.boarium.boar.BedrockContentProvider;
 import org.geysermc.geyser.session.GeyserSession;
 
 import java.nio.file.Path;
@@ -33,6 +32,11 @@ public record GeyserBoarPlatform(Path dataFolder, BoarLogger logger, BoarPlayerM
     @Override
     public boolean developerDebug() {
         return Boolean.getBoolean("boar.developerDebug");
+    }
+
+    @Override
+    public ContentProvider<?> contentProvider() {
+        return BedrockContentProvider.INSTANCE;
     }
 
     @Override
@@ -73,11 +77,6 @@ public record GeyserBoarPlatform(Path dataFolder, BoarLogger logger, BoarPlayerM
     @Override
     public void finalizeBlockMappings(ReferencePopulator<Block> populator) {
         GeyserBlockMappings.finalizeBlockMappings(populator);
-    }
-
-    @Override
-    public void finalizeEntityMappings(ReferencePopulator<EntityType> typePopulator, ReferencePopulator<EntityDefinition> definitionPopulator) {
-        GeyserEntityMappings.finalizeEntityMappings(typePopulator, definitionPopulator);
     }
 
     @Override

@@ -52,6 +52,10 @@ public interface BoarPlatform {
         return this.contentProvider().propertyProvider();
     }
 
+    default EntityDefinition entityDefinition(String identifier) {
+        return this.contentProvider().entityDefinition(identifier);
+    }
+
     Path dataFolder();
 
     BoarLogger logger();
