@@ -168,7 +168,7 @@ public class TeleportHandler {
             maxY = minY = (velocity.y - 0.08F) * 0.98F;
             float friction = friction(player, groundAtStart, start);
             // The push of the tick: on the ground the walk at the speed attribute (with Speed and the sprint) on the block's friction, and a sprint jump's 0.2 for a jump that rose or met a ceiling, and in the air the sprint's 0.026.
-            final boolean jumped = player.input.has(PlayerAuthInputData.START_JUMPING) && player.actorDataFlag.has(EntityFlag.SPRINTING) && (end.y > start.y || ceilingOver(player, start.x, start.y, start.z));
+            final boolean jumped = player.input.has(PlayerAuthInputData.START_JUMPING) && player.actorDataFlag.has(EntityFlag.SPRINTING) && (player.claim.nativeOriginY() > player.prevClaim.nativeOriginY() || ceilingOver(player, start.x, start.y, start.z));
             final float ratio = 0.54600006F / friction;
             final float push = groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
             final StatusEffect levitation = player.getEffect(Effect.LEVITATION);

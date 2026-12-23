@@ -406,7 +406,7 @@ public class AuthInputPackets extends TeleportHandler {
             LivingTicker.stopFlightOnLanding(player, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         } else if (!player.isPassenger()) {
             // Boar did not move the player, so the landing is the claim's: a vertical collision on a move down.
-            LivingTicker.stopFlightOnLanding(player, player.claim.verticalCollision() && player.claim.position().y < player.prevClaim.position().y);
+            LivingTicker.stopFlightOnLanding(player, player.claim.verticalCollision() && player.claim.nativeOriginY() < player.prevClaim.nativeOriginY());
         }
         return true;
     }

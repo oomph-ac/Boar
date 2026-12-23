@@ -73,6 +73,8 @@ public class LegacyAuthInputPackets {
 
         player.getTeleportUtil().updateLastKnownValid(body.nativePosition());
 
+        keepOwnHeight(player);
+
         final UncertainRunner uncertainRunner = new UncertainRunner(player);
 
         // Properly calculated offset by comparing position instead of poorly calculated velocity that get calculated using (pos - prevPos) to account for floating point errors.
@@ -257,6 +259,16 @@ public class LegacyAuthInputPackets {
             // The last input described the other body, so the previous claim is Boar's own state.
             final MovingBody body = player.judged();
             player.prevClaim = new ClientClaim(claim.vehicle(), body.position().clone(), body.nativeOriginY(), body.velocity().clone(), last.motion(), last.horizontalCollision(), last.verticalCollision());
+        }
+        // Before the move as well, since an input Boar does not predict takes the claim as it is.
+        keepOwnHeight(player);
+    }
+
+    // The eyes the client sends can be the same for two feet heights one float step apart, so keep Boar's height where it gives the same eyes.
+    private static void keepOwnHeight(final BoarPlayer player) {
+        final MovingBody body = player.judged();
+        if (player.claimInStateForm() && player.claim.nativeOriginY() == body.nativeOriginY()) {
+            player.claim.position().y = body.position().y;
         }
     }
 

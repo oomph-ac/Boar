@@ -184,7 +184,7 @@ public class LivingTicker extends EntityTicker {
         // The jump reads the movement's flight (JumpInputSystemImpl::doJumpInputSystem 104a9f658), so a flying player gets no jump, and no climb either. A player that sinks through scaffolding does not rise in it (MobJumpSystem::doMobJumpSystem 104af4e4c).
         if (flying) {
             player.getMovementTrace().log("flying: no jump or climb");
-        } else if (inAscendable && !(descending && onAscendable) && player.claim.position().subtract(player.prevClaim.position()).y > 0) {
+        } else if (inAscendable && !(descending && onAscendable) && player.claim.nativeOriginY() > player.prevClaim.nativeOriginY()) {
             if (player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK)) {
                 player.getMovementTrace().log("ascendable: y velocity set to 0.15");
                 player.stateVector.velocity.y = 0.15F;

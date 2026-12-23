@@ -303,7 +303,7 @@ public class EntityTicker {
 
         Vec3 oldVec3 = vec3.clone();
         boolean wasOnGround = player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
-        // After its own moves the client's box stands on the floor, but Boar's position taken from the eyes it sends can sit up to one float step of the eyes' Y inside it (0.000015 at Y 256), so a move that asks for no Y and only lifts the box out of that step is no vertical collision.
+        // Where Boar took its position from the client's eyes, it can sit up to one float step of the eyes' Y inside the floor the client's box stands on (0.000015 at Y 256), so a move that asks for no Y and only lifts the box out of that step is no vertical collision.
         // After a server position the client's box is rounded the same way (boxFromPosition), so there the lift is a vertical collision.
         final float eyesUlp = player.boxFromPosition ? 0 : Math.ulp(Math.abs(player.stateVector.position.y) + player.getPlayerYOffset());
         final Collider.MoveResult moveResult = Collider.collideMove(
