@@ -25,7 +25,6 @@ import ac.boar.anticheat.fault.Fault;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
-import ac.boar.anticheat.player.accessor.WorldAccessor;
 import ac.boar.anticheat.player.data.HorseJumpInput;
 import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.PlayerBody;
@@ -84,8 +83,6 @@ public final class BoarPlayer extends PlayerData {
     private final NetworkSession session;
     @Getter
     private final BoarConnection connection;
-    @Getter
-    private final WorldAccessor worldAccessor;
     @Getter
     private final InventoryAccessor inventoryAccessor;
 
@@ -185,7 +182,7 @@ public final class BoarPlayer extends PlayerData {
     private final Set<Acknowledgment> voidedAcknowledgments = Collections.newSetFromMap(new IdentityHashMap<>());
 
     @SneakyThrows
-    public BoarPlayer(NetworkSession session, BoarConnection connection, GameContent gameContent, WorldAccessor worldAccessor, InventoryAccessor inventoryAccessor,
+    public BoarPlayer(NetworkSession session, BoarConnection connection, GameContent gameContent, InventoryAccessor inventoryAccessor,
                       Map<String, AttributeInstance> defaultAttributes, boolean disableMitigations) {
         super(gameContent);
 
@@ -193,7 +190,6 @@ public final class BoarPlayer extends PlayerData {
         this.connection = connection;
         this.disableMitigations = disableMitigations;
 
-        this.worldAccessor = worldAccessor;
         this.inventoryAccessor = inventoryAccessor;
 
         this.attributes.attributes.putAll(defaultAttributes);

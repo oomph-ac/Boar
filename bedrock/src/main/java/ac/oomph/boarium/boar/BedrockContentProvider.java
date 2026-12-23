@@ -17,6 +17,7 @@ import ac.boar.mappings.item.ItemMappings;
 import ac.oomph.boarium.boar.blocks.BedrockBlock;
 import ac.oomph.boarium.boar.blocks.BedrockBlockMappings;
 import ac.oomph.boarium.boar.blocks.BedrockBlockTable;
+import ac.oomph.boarium.boar.blocks.BedrockBlockUnion;
 import ac.oomph.boarium.boar.blocks.BedrockPalette;
 import ac.oomph.boarium.boar.blocks.BedrockProperties;
 import ac.oomph.boarium.boar.blocks.BedrockState;
@@ -32,6 +33,20 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
     public static final BedrockContentProvider INSTANCE = new BedrockContentProvider();
 
     private BedrockContentProvider() {
+    }
+
+    /**
+     * Loads the vanilla tables of a protocol, so that a bad one fails at start with its cause, not at a login.
+     *
+     * @return false when Boar has none for it
+     */
+    public static boolean load(int protocol) {
+        if (BedrockBlockTable.forProtocol(protocol) == null) {
+            return false;
+        }
+        BedrockBlockUnion.get().toShared(protocol, 0);
+        BedrockItems.forProtocol(protocol);
+        return true;
     }
 
     /**

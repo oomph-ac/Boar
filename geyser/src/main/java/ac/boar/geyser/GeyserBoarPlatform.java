@@ -3,28 +3,12 @@ package ac.boar.geyser;
 import ac.boar.anticheat.BoarLogger;
 import ac.boar.anticheat.BoarPlatform;
 import ac.boar.anticheat.content.ContentProvider;
-import ac.boar.anticheat.data.block.BlockStateFactory;
-import ac.boar.anticheat.data.effect.EffectProvider;
-import ac.boar.anticheat.data.enchantment.EnchantmentProvider;
-import ac.boar.anticheat.player.BoarPlayerManager;
-import ac.boar.anticheat.util.ReferencePopulator;
-import ac.boar.geyser.anticheat.data.block.GeyserBlockStateFactory;
-import ac.boar.geyser.anticheat.data.effect.GeyserEffectProvider;
-import ac.boar.geyser.anticheat.data.enchantment.GeyserEnchantmentProvider;
-import ac.boar.geyser.mappings.block.GeyserBlockMappings;
-import ac.boar.geyser.mappings.block.GeyserPropertyProvider;
-import ac.boar.geyser.mappings.item.GeyserItemMappings;
-import ac.boar.mappings.block.Block;
-import ac.boar.mappings.block.BlockMappings;
-import ac.boar.mappings.block.PropertyProvider;
-import ac.boar.mappings.item.Item;
-import ac.boar.mappings.item.ItemMappings;
+import ac.boar.geyser.player.GeyserPlayerManager;
 import ac.oomph.boarium.boar.BedrockContentProvider;
-import org.geysermc.geyser.session.GeyserSession;
 
 import java.nio.file.Path;
 
-public record GeyserBoarPlatform(Path dataFolder, BoarLogger logger, BoarPlayerManager<GeyserSession> playerManager) implements BoarPlatform {
+public record GeyserBoarPlatform(Path dataFolder, BoarLogger logger, GeyserPlayerManager playerManager) implements BoarPlatform {
 
     // for local tests, to use run w/ -Dboar.developerDebug=true
     @Override
@@ -35,45 +19,5 @@ public record GeyserBoarPlatform(Path dataFolder, BoarLogger logger, BoarPlayerM
     @Override
     public ContentProvider<?> contentProvider() {
         return BedrockContentProvider.INSTANCE;
-    }
-
-    @Override
-    public BlockMappings loadBlockMappings() {
-        return GeyserBlockMappings.load();
-    }
-
-    @Override
-    public BlockStateFactory blockStateFactory() {
-        return GeyserBlockStateFactory.get();
-    }
-
-    @Override
-    public ItemMappings loadItemMappings() {
-        return GeyserItemMappings.load();
-    }
-
-    @Override
-    public EnchantmentProvider enchantmentProvider() {
-        return GeyserEnchantmentProvider.get();
-    }
-
-    @Override
-    public EffectProvider effectProvider() {
-        return GeyserEffectProvider.get();
-    }
-
-    @Override
-    public PropertyProvider propertyProvider() {
-        return GeyserPropertyProvider.get();
-    }
-
-    @Override
-    public void finalizeBlockMappings(ReferencePopulator<Block> populator) {
-        GeyserBlockMappings.finalizeBlockMappings(populator);
-    }
-
-    @Override
-    public void finalizeItemMappings(ReferencePopulator<Item> populator) {
-        GeyserItemMappings.finalizeItemMappings(populator);
     }
 }

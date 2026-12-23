@@ -5,7 +5,6 @@ import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
 import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
-import ac.boar.anticheat.player.accessor.WorldAccessor;
 import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.protocol.BoarBatchAcknowledger;
 import ac.boar.protocol.BoarConnection;
@@ -28,7 +27,6 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
                 networkSession,
                 connection,
                 this.getGameContent(session),
-                this.createWorldAccessor(session),
                 this.createInventoryAccessor(session),
                 this.createDefaultAttributes(),
                 this.shouldDisableMitigations(session)
@@ -88,11 +86,6 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
     protected abstract BoarConnection getConnection(T session);
 
     protected abstract GameContent getGameContent(T session);
-
-    // The default is for a platform whose item frames are blocks to Boar, as they are to the client.
-    protected WorldAccessor createWorldAccessor(T session) {
-        return position -> false;
-    }
 
     protected abstract InventoryAccessor createInventoryAccessor(T session);
 
