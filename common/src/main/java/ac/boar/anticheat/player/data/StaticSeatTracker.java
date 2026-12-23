@@ -58,9 +58,6 @@ public final class StaticSeatTracker {
         this.sentUnique.put(actor.uniqueId, actor);
         this.sentRuntime.put(actor.runtimeId, actor);
         player.sendLatencyStack(new StaticSeatAck(actor, StaticSeatAck.Kind.SPAWN));
-        for (EntityLinkData link : packet.getEntityLinks()) {
-            link(player, link);
-        }
     }
 
     /**
