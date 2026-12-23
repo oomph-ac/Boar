@@ -9,7 +9,6 @@ import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.api.anticheat.annotations.CheckInfo;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
-import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 @CheckInfo(name = "Velocity")
 public final class Velocity extends BaseCheck implements OffsetHandlerCheck {
@@ -30,7 +29,7 @@ public final class Velocity extends BaseCheck implements OffsetHandlerCheck {
                 && !player.isMovementExempted()
                 && player.actorGameType.gameType != GameType.CREATIVE
                 && player.actorGameType.gameType != GameType.SPECTATOR
-                && !player.actorDataFlag.has(EntityFlag.NO_AI)
+                && !player.isImmobile()
                 && !player.dead
                 && player.getVehicleData() == null
                 && !player.inLoadingScreen
