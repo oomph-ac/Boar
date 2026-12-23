@@ -32,6 +32,7 @@ import ac.boar.anticheat.player.data.PlayerBody;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.DolphinBoost;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.teleport.TeleportUtil;
@@ -518,6 +519,7 @@ public final class BoarPlayer extends PlayerData {
         } catch (Exception e) {
             this.fault("entity tick", e);
         }
+        DolphinBoost.tick(this);
     }
 
     // AuthInput handles a trusted dismount first, then this runs. Normal entity interpolation (smooth movement) still runs earlier.
@@ -616,6 +618,7 @@ public final class BoarPlayer extends PlayerData {
     public void postTick() {
         this.movementEffects.glideBoostTicks--; // Glide boost should tick regardless if the player is gliding or not!
         this.movementEffects.geyserBoostTicks--;
+        this.movementEffects.dolphinBoostTicks--;
         this.getItemInUse().postTick();
     }
 
