@@ -31,6 +31,8 @@ public interface BoarBlockStateDelegate {
 
     boolean isFaceSturdy(BoarPlayer player);
 
+    boolean isSolidBlocking();
+
     Vector3i getPosition();
 
     int getLayer();

@@ -27,6 +27,9 @@ public interface BoarBlockState {
 
     boolean isFaceSturdy(BoarPlayer player);
 
+    // Whether the client takes the block for solid, whatever its shape: true for soul sand, false for glass and shulker boxes
+    boolean isSolidBlocking();
+
     boolean isAir();
 
     // True if placing a block against this one replaces it (tall grass, snow layer, etc.) instead of going next to it.
