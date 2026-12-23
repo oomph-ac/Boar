@@ -1,5 +1,6 @@
 package ac.boar.protocol;
 
+import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
 
@@ -137,5 +138,17 @@ public final class BoarPacketContext {
     // The work to run once the packet is let through.
     public List<Runnable> postTasks() {
         return this.postTasks;
+    }
+
+    // A task that throws is reported as a fault, and the tasks after it still run.
+    public void runPostTasks() {
+        final boolean fromClient = this.sender == Sender.CLIENT;
+        for (final Runnable task : this.postTasks) {
+            try {
+                task.run();
+            } catch (Throwable e) {
+                this.player.fault("task after " + this.packet.getClass().getSimpleName() + BoarPipeline.direction(fromClient), null, e, Fault.Action.NONE, !fromClient);
+            }
+        }
     }
 }

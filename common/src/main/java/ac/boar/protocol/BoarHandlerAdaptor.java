@@ -3,17 +3,17 @@ package ac.boar.protocol;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.MessageToMessageCodec;
+import io.netty.channel.ChannelPromise;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.protocol.bedrock.netty.BedrockPacketWrapper;
 import org.cloudburstmc.protocol.bedrock.netty.codec.packet.BedrockPacketCodec;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
-
-import java.util.List;
+import org.cloudburstmc.protocol.bedrock.packet.DisconnectPacket;
 
 @RequiredArgsConstructor
-public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapper, BedrockPacketWrapper> implements PacketInjector {
+public class BoarHandlerAdaptor extends ChannelDuplexHandler implements PacketInjector {
     private final BoarPlayer player;
     private final BedrockPacketCodec codec;
     private final CloudburstConnection connection;
@@ -63,11 +63,53 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
         }
     }
 
+    // Not a netty codec, which takes a dropped packet for an error of the encoder and fails its write.
     @Override
-    protected void encode(ChannelHandlerContext ctx, BedrockPacketWrapper msg, List<Object> out) {
-        final BoarPacketContext.Sender sender = this.connection.takeMark(msg.getPacket()) ? BoarPacketContext.Sender.BOAR : BoarPacketContext.Sender.SERVER;
-        if (player.isClosed()) {
+    public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+        if (!(msg instanceof BedrockPacketWrapper wrapper)) {
+            ctx.write(msg, promise);
             return;
+        }
+        boolean passes = false;
+        try {
+            passes = this.passToClient(ctx, wrapper);
+        } finally {
+            if (!passes) {
+                wrapper.release();
+            }
+        }
+        if (passes) {
+            ctx.write(wrapper, promise);
+        } else {
+            promise.trySuccess();
+        }
+    }
+
+    @Override
+    public void channelRead(ChannelHandlerContext ctx, Object msg) {
+        if (!(msg instanceof BedrockPacketWrapper wrapper)) {
+            ctx.fireChannelRead(msg);
+            return;
+        }
+        boolean passes = false;
+        try {
+            passes = this.passToServer(wrapper);
+        } finally {
+            if (!passes) {
+                wrapper.release();
+            }
+        }
+        if (passes) {
+            ctx.fireChannelRead(wrapper);
+        }
+    }
+
+    // Shows Boar a packet to the client and encodes it. False when the packet is dropped.
+    private boolean passToClient(ChannelHandlerContext ctx, BedrockPacketWrapper msg) {
+        final BoarPacketContext.Sender sender = this.connection.takeMark(msg.getPacket()) ? BoarPacketContext.Sender.BOAR : BoarPacketContext.Sender.SERVER;
+        // Geyser closes the session right after it sends the kick, which still has to reach the client.
+        if (player.isClosed() && !(msg.getPacket() instanceof DisconnectPacket)) {
+            return false;
         }
 
         final BoarPacketContext context = new BoarPacketContext(this.player, msg.getPacket(), sender);
@@ -78,34 +120,28 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
         }
 
         if (context.cancelled()) {
-            return;
+            return false;
         }
 
-        msg.setPacketBuffer(null);
-
-        ByteBuf buf = ctx.alloc().buffer(128);
+        final ByteBuf buf = ctx.alloc().buffer(128);
         try {
-            BedrockPacket packet = context.packet();
-            msg.setPacketId(this.codec.getPacketId(packet));
+            msg.setPacketId(this.codec.getPacketId(context.packet()));
             this.codec.encodeHeader(buf, msg);
-            this.codec.getCodec().tryEncode(this.codec.getHelper(), buf, packet);
-
-            msg.setPacketBuffer(buf.retain());
-            out.add(msg.retain());
-        } catch (Exception e) {
-            // The packet is dropped when encoding fails.
-            this.player.fault("encode of " + context.packet().getClass().getSimpleName() + " to the client", null, e, Fault.Action.STATE_LOST, true);
-        } finally {
+            this.codec.getCodec().tryEncode(this.codec.getHelper(), buf, context.packet());
+        } catch (Throwable e) {
             buf.release();
+            this.player.fault("encode of " + context.packet().getClass().getSimpleName() + " to the client", null, e, Fault.Action.STATE_LOST, true);
+            return false;
         }
-
-        context.postTasks().forEach(Runnable::run);
+        msg.setPacketBuffer(buf);
+        context.runPostTasks();
+        return true;
     }
 
-    @Override
-    protected void decode(ChannelHandlerContext ctx, BedrockPacketWrapper msg, List<Object> out) {
+    // Shows Boar a packet to the server. False when the packet is dropped.
+    private boolean passToServer(BedrockPacketWrapper msg) {
         if (player.isClosed()) {
-            return;
+            return false;
         }
 
         final BoarPacketContext context = new BoarPacketContext(this.player, msg.getPacket(), BoarPacketContext.Sender.CLIENT);
@@ -116,12 +152,9 @@ public class BoarHandlerAdaptor extends MessageToMessageCodec<BedrockPacketWrapp
         }
 
         if (context.cancelled()) {
-            return;
+            return false;
         }
-
-        msg.setPacket(context.packet());
-        out.add(msg.retain());
-
-        context.postTasks().forEach(Runnable::run);
+        context.runPostTasks();
+        return true;
     }
 }
