@@ -90,18 +90,4 @@ public class BoarChunk {
             this.hasAllSections = true;
         }
     }
-
-    public Contents contents() {
-        return new Contents(this.sections.clone(), this.knownSections.clone(), this.hasAllSections);
-    }
-
-    public void restore(Contents contents) {
-        System.arraycopy(contents.sections(), 0, this.sections, 0, this.sections.length);
-        System.arraycopy(contents.known(), 0, this.knownSections, 0, this.knownSections.length);
-        this.hasAllSections = contents.hasAllSections();
-    }
-
-    // The sections, which of them are known, and whether all are there.
-    public record Contents(BoarChunkSection[] sections, boolean[] known, boolean hasAllSections) {
-    }
 }
