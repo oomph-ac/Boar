@@ -1,5 +1,6 @@
 package ac.boar.anticheat.teleport;
 
+import ac.boar.anticheat.entity.component.ActorDataFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.types.MovementCorrectionAck;
@@ -27,12 +28,15 @@ import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 @RequiredArgsConstructor
 public class TeleportUtil {
 
     private static final int MIN_CHUNK_AGE_FOR_BLOCK_SYNC = 200;
+    private static final Set<EntityFlag> INPUT_FLAGS = EnumSet.of(EntityFlag.SPRINTING, EntityFlag.SNEAKING, EntityFlag.USING_ITEM, EntityFlag.SWIMMING, EntityFlag.GLIDING, EntityFlag.CRAWLING, EntityFlag.DAMAGE_NEARBY_MOBS);
 
     private final BoarPlayer player;
 
@@ -344,18 +348,15 @@ public class TeleportUtil {
         }
     }
 
-    // Resend the server's last flags for this player, with our sprint, sneak and item use state, with the correction's tick.
+    // Resend the server's last flags for this player with the correction's tick, and Boar's state of the flags that the client's input changes, in the flag words the server has sent.
     // The client replays with these, so they must match what we predicted with.
     private void syncMetadata() {
-        final EnumMap<EntityFlag, Boolean> lastFlags = player.lastServerFlags;
-        if (lastFlags == null || player.getVehicleData() != null) {
+        if (player.lastServerFlags.isEmpty() || player.getVehicleData() != null) {
             return;
         }
 
-        final EnumMap<EntityFlag, Boolean> flags = new EnumMap<>(lastFlags);
-        flags.put(EntityFlag.SPRINTING, player.actorDataFlag.has(EntityFlag.SPRINTING));
-        flags.put(EntityFlag.SNEAKING, player.actorDataFlag.has(EntityFlag.SNEAKING));
-        flags.put(EntityFlag.USING_ITEM, player.actorDataFlag.has(EntityFlag.USING_ITEM));
+        final EnumMap<EntityFlag, Boolean> flags = new EnumMap<>(player.lastServerFlags);
+        ActorDataFlagComponent.completeWords(flags).keySet().stream().filter(INPUT_FLAGS::contains).forEach(flag -> flags.put(flag, player.actorDataFlag.has(flag)));
 
         final SetEntityDataPacket packet = new SetEntityDataPacket();
         packet.setRuntimeEntityId(player.runtimeEntityId);

@@ -242,7 +242,7 @@ public class PlayerItemInUse {
         return this.fromServer && sentTick >= this.serverStartSentTick;
     }
 
-    // AssignSynchedActorDataSystem writes every flag, and StartOrStopUsingItemSystem (0x104a9d908) then stops a use whose flag is gone.
+    // AssignSynchedActorDataSystem writes every flag of the words the packet holds, and StartOrStopUsingItemSystem (0x104a9d908) then stops a use whose flag is gone.
     public void onServerFlagsSent(final boolean using) {
         this.unansweredServerFlags++;
         if (this.transactionStartTick < 0) {
