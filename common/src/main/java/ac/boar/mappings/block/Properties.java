@@ -18,6 +18,7 @@ public final class Properties {
     public static final Property<Integer> LEVEL = create("level");
     public static final Property<Boolean> LIT = create("lit");
     public static final Property<Boolean> OPEN = create("open");
+    public static final Property<String> POTENT_SULFUR_STATE = create("potent_sulfur_state");
     public static final Property<Integer> RESPAWN_ANCHOR_CHARGES = create("respawn_anchor_charges");
     public static final Property<String> SLAB_TYPE = create("slab_type");
     public static final Property<String> VAULT_STATE = create("vault_state");
