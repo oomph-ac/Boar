@@ -333,6 +333,9 @@ public class AuthInputPackets extends TeleportHandler {
             startRun(player, player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.judged().velocity());
         }
         player.boundStartOnGround = player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
+        if (player.isPassenger()) {
+            player.fallDistance.fallDistance = 0;
+        }
         if (player.getVehicleData() != null) {
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
