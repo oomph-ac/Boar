@@ -17,6 +17,7 @@ import ac.boar.mappings.block.Blocks;
 import ac.boar.mappings.block.Properties;
 import ac.boar.mappings.block.Property;
 import org.cloudburstmc.math.vector.Vector3i;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
@@ -159,10 +160,6 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
     @Override
     public void entityInside(BoarPlayer player, Mutable pos) {
         final InsideBlock inside = this.insideBlock();
-        if (inside == InsideBlock.POWDER_SNOW && player.aabbShape.boundingBox.offset(0, 1.0E-3F, 0).contains(pos.getX(), pos.getY(), pos.getZ())) {
-            return;
-        }
-
         if (inside == InsideBlock.BUBBLE_COLUMN) {
             boolean drag = get(Properties.DRAG);
 
@@ -184,15 +181,17 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
 
         final Vec3 movementMultiplier = switch (inside) {
             case SWEET_BERRY_BUSH -> new Vec3(0.8F, 0.75F, 0.8F);
-            case POWDER_SNOW -> player.stateVector.position.y < pos.getY() + 1 - 1.0E-5f ? new Vec3(0.9F, 1.5F, 0.9F) : Vec3.ZERO;
+            case POWDER_SNOW -> new Vec3(0.9F, 1.5F, 0.9F);
             case WEB -> player.hasEffect(Effect.WEAVING) ? new Vec3(0.5F, 0.25F, 0.5F) : new Vec3(0.25F, 0.05F, 0.25F);
             default -> Vec3.ZERO;
         };
 
-        if (movementMultiplier.equals(Vec3.ZERO)) {
+        // A creative player that flies is not slowed (BlockMovementSlowdownMultiplierSystem::immunePlayer 1050c8964).
+        if (movementMultiplier.equals(Vec3.ZERO) || player.abilities.travelsFlying() && player.abilities.abilities.contains(Ability.INSTABUILD)) {
             return;
         }
 
+        player.fallDistance.fallDistance = 0;
         final boolean xLargerThanThreshold = Math.abs(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.x) >= 1.0E-7;
         final boolean yLargerThanThreshold = Math.abs(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.y) >= 1.0E-7;
         final boolean zLargerThanThreshold = Math.abs(player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier.z) >= 1.0E-7;
