@@ -289,17 +289,17 @@ public class PlayerData {
         return this.tick != 1 && this.fluidHeight.getOrDefault(Fluid.LAVA, 0F) != 0.0;
     }
 
-    public final float getEffectiveGravity(final Vec3 vec3) {
-        return vec3.y < 0.0 && this.hasEffect(Effect.SLOW_FALLING) ? Math.min(GRAVITY, 0.01F) : GRAVITY;
-    }
-
+    // The gravity on the ground and in the air. MobMovementGravity::tickGroundGravity (105b79220) and tickAirGravity (105b7a3f8)
     public final float getEffectiveGravity() {
-        return this.getEffectiveGravity(this.stateVector.velocity);
+        if (!this.actorDataFlag.has(EntityFlag.HAS_GRAVITY)) {
+            return 0;
+        }
+        return this.stateVector.velocity.y < 0 && this.hasEffect(Effect.SLOW_FALLING) ? 0.01F : GRAVITY;
     }
 
     // doGlideMoveSystem (1051ce3fc) takes the gravity of Slow Falling whatever the direction of the velocity.
     public final float getGlideGravity() {
-        return this.hasEffect(Effect.SLOW_FALLING) ? Math.min(GRAVITY, 0.01F) : GRAVITY;
+        return this.hasEffect(Effect.SLOW_FALLING) ? 0.01F : GRAVITY;
     }
 
     public float getSpeed() {
