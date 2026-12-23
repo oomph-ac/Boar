@@ -101,7 +101,7 @@ public final class BoarServerRoutes {
                 .always("attributes", ServerDataPackets::onAttributes)
                 .always("checks", PacketCheckRunner::toClient);
         server(MovementEffectPacket.class).modifies().mustPassWhen((player, packet) -> packet.getEntityRuntimeId() == player.runtimeEntityId)
-                .always("glide boost", PlayerVelocityPackets::onMovementEffect)
+                .always("movement effect", PlayerVelocityPackets::onMovementEffect)
                 .always("checks", PacketCheckRunner::toClient);
         server(StartGamePacket.class).modifies().mustPass()
                 .always("start game", ServerDataPackets::onStartGame)
