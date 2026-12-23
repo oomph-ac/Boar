@@ -107,10 +107,6 @@ public class BedrockCollision {
     }
 
     public static List<Box> getCollisionBox(final BoarPlayer player, final Box box, final Vector3i vector3i, final BoarBlockState state) {
-        if (vector3i.getY() == player.compensatedWorld.getDimension().minY() - 41) {
-            return SOLID_SHAPE;
-        }
-
         if (state.is(Blocks.SEA_LANTERN)) {
             return SOLID_SHAPE;
         }
