@@ -176,7 +176,7 @@ public class TeleportUtil {
         this.player.setPos(position.down(this.player.getPlayerYOffset()));
         player.nativeOriginY = position.y;
         player.boxFromPosition = true;
-        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedForPlayerAt(player.stateVector.position.x, player.stateVector.position.y, player.stateVector.position.z);
+        player.insideUnloadedChunk = !player.compensatedWorld.isLoadedAt(player.nativePosition());
     }
 
     public void startInterpolation(Vec3 target) {

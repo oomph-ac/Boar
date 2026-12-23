@@ -107,7 +107,7 @@ public class HorseTicker extends VehicleTicker {
 
     // One tick of horse travel. The class comment says how an unknown jump is handled.
     private void travelTick(final EntityCache cache) {
-        if (!this.player.compensatedWorld.isChunkLoadedAt(this.vehicle.body.position().x, this.vehicle.body.position().z)) {
+        if (!this.player.compensatedWorld.isLoadedAt(this.vehicle.body.nativePosition())) {
             VehicleTicker.stopHorseTravel(this.player, this.vehicle, "unloaded chunk", cache);
             this.vehicle.slowdown = null;
             this.player.getMovementTrace().log("horse: unloaded chunk, held still");
