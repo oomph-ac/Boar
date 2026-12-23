@@ -348,13 +348,14 @@ public class EntityTicker {
         }
 
         final MovementCollision.StandingBlock standing = MovementCollision.selectStandingBlock(moveResult.finalBox(), moveResult.records());
+        final boolean stopsX = collidedX && moveResult.stopsHorizontalVelocity(), stopsZ = collidedZ && moveResult.stopsHorizontalVelocity();
         final BounceGravityCorrection bounceCorrection;
         if (player.getSession().protocolVersion() >= Bedrock_v975.CODEC.getProtocolVersion()) {
-            bounceCorrection = restituteMovementAfterCollisions(standing, collidedX, collidedZ, moveResult.requestedMovement(), moveResult.clippedMovement());
+            bounceCorrection = restituteMovementAfterCollisions(standing, stopsX, stopsZ, moveResult.requestedMovement(), moveResult.clippedMovement());
         } else {
             bounceCorrection = null;
             if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE)) {
-                player.stateVector.velocity = new Vec3(collidedX ? 0 : player.stateVector.velocity.x, player.stateVector.velocity.y, collidedZ ? 0 : player.stateVector.velocity.z);
+                player.stateVector.velocity = new Vec3(stopsX ? 0 : player.stateVector.velocity.x, player.stateVector.velocity.y, stopsZ ? 0 : player.stateVector.velocity.z);
             }
             if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE)) {
                 if (standing == null) { // mainly can happen with teleports
@@ -377,7 +378,7 @@ public class EntityTicker {
     }
 
     // ComputeBlockRestitutionSystem::tick
-    private BounceGravityCorrection restituteMovementAfterCollisions(final MovementCollision.StandingBlock standing, final boolean xCollision, final boolean zCollision, final Vec3 requested, final Vec3 actual) {
+    private BounceGravityCorrection restituteMovementAfterCollisions(final MovementCollision.StandingBlock standing, final boolean stopsX, final boolean stopsZ, final Vec3 requested, final Vec3 actual) {
         final Vec3 incoming = player.stateVector.velocity;
         float restitutionY = 0.0F;
         if (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && incoming.y < 0.0F && Math.abs(incoming.y) >= MIN_BOUNCE_SPEED && !player.actorDataFlag.has(EntityFlag.SNEAKING) && standing != null) {
@@ -388,9 +389,9 @@ public class EntityTicker {
         }
         final BounceGravityCorrection correction = BounceGravityCorrection.fromMove(restitutionY, requested.y, actual.y);
         player.stateVector.velocity = new Vec3(
-                xCollision ? 0.0F : incoming.x,
+                stopsX ? 0.0F : incoming.x,
                 player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) ? restitutionY : incoming.y,
-                zCollision ? 0.0F : incoming.z
+                stopsZ ? 0.0F : incoming.z
         );
         player.getMovementTrace().log("restitution: incoming=" + incoming + " requested=" + requested + " actual=" + actual
                 + " block=" + (standing == null ? "none" : standing.state().block() + " at " + standing.position())
