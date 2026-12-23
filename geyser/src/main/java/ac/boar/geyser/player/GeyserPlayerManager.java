@@ -3,7 +3,6 @@ package ac.boar.geyser.player;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.BatchAcknowledgmentTransport;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
-import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
@@ -21,10 +20,8 @@ import io.netty.channel.ChannelPromise;
 import org.cloudburstmc.protocol.bedrock.netty.BedrockPacketWrapper;
 import org.cloudburstmc.protocol.bedrock.netty.codec.packet.BedrockPacketCodec;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
-import org.geysermc.geyser.entity.attribute.GeyserAttributeType;
 import org.geysermc.geyser.session.GeyserSession;
 
-import java.util.HashMap;
 import java.util.Map;
 
 public class GeyserPlayerManager extends BedrockPlayerManager<GeyserSession> {
@@ -91,21 +88,6 @@ public class GeyserPlayerManager extends BedrockPlayerManager<GeyserSession> {
     @Override
     protected InventoryAccessor createInventoryAccessor(GeyserSession session) {
         return new GeyserInventoryAccessor(session);
-    }
-
-    @Override
-    protected Map<String, AttributeInstance> createDefaultAttributes() {
-        Map<String, AttributeInstance> attributes = new HashMap<>();
-        for (GeyserAttributeType type : GeyserAttributeType.values()) {
-            final String identifier = type.getBedrockIdentifier();
-            if (identifier == null || attributes.containsKey(type.getBedrockIdentifier())) {
-                continue;
-            }
-
-            attributes.put(identifier, new AttributeInstance(type.getDefaultValue()));
-        }
-
-        return attributes;
     }
 
     @Override
