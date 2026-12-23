@@ -91,8 +91,8 @@ public final class GhostBlocks {
         }
 
         this.syncBlock(position);
-        // Reset the item in hand to prevent "missing" blocks, needs more testing
-        player.getInventoryAccessor().updateSlot(player.getInventoryAccessor().heldItemSlot());
+        // The client has already taken a placed block from the item in its hand.
+        player.getInventoryAccessor().updateSlot(player.compensatedInventory.heldItemSlot);
     }
 
     public void syncBlock(final Vector3i position) {
