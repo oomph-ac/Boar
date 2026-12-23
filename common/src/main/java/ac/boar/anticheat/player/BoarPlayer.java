@@ -677,6 +677,11 @@ public final class BoarPlayer extends PlayerData {
         return this.actorDataFlag.has(EntityFlag.SPRINTING) ? 0.026F : 0.02F;
     }
 
+    // The speed a tick of a flight adds (MobMovementSpeed::tickPlayerFlyingSpeed 105b87178)
+    public float getFlyingSpeed() {
+        return this.abilities.getFlySpeed() * (this.actorDataFlag.has(EntityFlag.SPRINTING) ? 2 : 1);
+    }
+
     // The part of its horizontal velocity the player keeps at the end of a tick. The friction is the block's under the player, or 1 in the air. The override is the FrictionModifierOverrideComponent, or null.
     // MobMovementFriction::tickNormalFriction (105b713bc on the ground, 105b738f4 in the air and 105b756a4 in a flight)
     public float getHorizontalDrag(final float friction, final boolean flying, final Float override) {
