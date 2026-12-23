@@ -12,9 +12,8 @@ import lombok.Getter;
 import org.geysermc.event.subscribe.Subscribe;
 import org.geysermc.geyser.api.command.Command;
 import org.geysermc.geyser.api.command.CommandSource;
-import org.geysermc.geyser.api.connection.GeyserConnection;
 import org.geysermc.geyser.api.event.bedrock.SessionDisconnectEvent;
-import org.geysermc.geyser.api.event.bedrock.SessionLoginEvent;
+import org.geysermc.geyser.api.event.bedrock.SessionInitializeEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineCommandsEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserPostInitializeEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserRegisterPermissionsEvent;
@@ -24,42 +23,27 @@ import org.geysermc.geyser.api.extension.ExtensionLogger;
 import org.geysermc.geyser.api.util.TriState;
 import org.geysermc.geyser.session.GeyserSession;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 public class GeyserBoar implements Extension {
     @Getter
     private static ExtensionLogger logger;
-    private static final Map<String, GeyserSession> nameToSessions = new HashMap<>();
 
     private GeyserBoarPlatform platform;
     private final GeyserMovementAttributes movementAttributes = new GeyserMovementAttributes();
 
     @Subscribe
-    public void onSessionJoin(SessionLoginEvent event) {
-        GeyserConnection connection = event.connection();
-        if (!(connection instanceof GeyserSession session)) {
-            return;
+    public void onSessionInitialize(SessionInitializeEvent event) {
+        if (event.connection() instanceof GeyserSession session) {
+            this.platform.playerManager().addAtStartGame(session);
         }
-
-        BoarPlayer player = this.platform.playerManager().add(session);
-        if (player == null) {
-            return;
-        }
-
-        // System.out.println("Adding name " + event.connection().bedrockUsername() + " " + session);
-        nameToSessions.put(event.connection().bedrockUsername(), session);
     }
 
     @Subscribe
     public void onSessionLeave(SessionDisconnectEvent event) {
-        BoarPlayer player = Boar.getInstance().getPlayerManager().remove(event.connection());
-        if (player == null) {
-            return;
+        if (event.connection() instanceof GeyserSession session) {
+            this.platform.playerManager().leave(session);
         }
-
-        nameToSessions.remove(event.connection().bedrockUsername());
     }
 
     @Subscribe
@@ -137,9 +121,8 @@ public class GeyserBoar implements Extension {
                     }
 
                     final String prefix = Boar.getInstance().getAlertManager().getPrefix();
-                    GeyserSession session = nameToSessions.get(args[0]);
-                    BoarPlayer player = Boar.getInstance().getPlayerManager().get(session);
-                    if (session == null || player == null) {
+                    BoarPlayer player = this.platform.playerManager().byBedrockName(args[0]);
+                    if (player == null) {
                         source.sendMessage(prefix + "§cFailed to find player session.");
                         return;
                     }
