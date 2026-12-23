@@ -334,7 +334,7 @@ public class AuthInputPackets extends TeleportHandler {
         if (player.getVehicleData() != null) {
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
-        } else if (player.getEntity().bedPosition() != null) {
+        } else if (player.bedPosition != null) {
             player.getMovementTrace().log("path: in bed, skipped");
             return false;
         } else if (this.processTeleport(player)) {

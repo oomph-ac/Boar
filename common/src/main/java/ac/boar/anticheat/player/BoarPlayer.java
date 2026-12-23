@@ -24,7 +24,6 @@ import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
-import ac.boar.anticheat.player.accessor.EntityAccessor;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.accessor.WorldAccessor;
 import ac.boar.anticheat.player.data.HorseJumpInput;
@@ -49,7 +48,6 @@ import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import ac.boar.api.anticheat.model.MessageRecipient;
 import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.mappings.block.BlockMappings;
-import ac.boar.mappings.entity.Entity;
 import ac.boar.mappings.entity.EntityDefinition;
 import ac.boar.mappings.entity.EntityDefinitions;
 import ac.boar.mappings.entity.EntityTypes;
@@ -87,11 +85,7 @@ public final class BoarPlayer extends PlayerData {
     @Getter
     private final BoarConnection connection;
     @Getter
-    private final Entity entity;
-    @Getter
     private final WorldAccessor worldAccessor;
-    @Getter
-    private final EntityAccessor entityAccessor;
     @Getter
     private final InventoryAccessor inventoryAccessor;
 
@@ -111,6 +105,12 @@ public final class BoarPlayer extends PlayerData {
 
         final EntityCache cache = this.compensatedWorld.getTrackedEntityByUniqueId(uniqueId);
         return cache != null && cache.getType().is(EntityTypes.PLAYER);
+    }
+
+    // Null when Boar does not track the vehicle, or when the server has given its runtime ID to another actor.
+    public EntityCache serverVehicle() {
+        final EntityCache vehicle = this.serverVehicleId != null ? this.compensatedWorld.getTrackedEntityByUniqueId(this.serverVehicleId) : null;
+        return vehicle != null && vehicle.getUniqueId() == this.serverVehicleId ? vehicle : null;
     }
 
     // When the current input arrived (in nanoseconds). We use it as the client tick time.
@@ -185,19 +185,15 @@ public final class BoarPlayer extends PlayerData {
     private final Set<Acknowledgment> voidedAcknowledgments = Collections.newSetFromMap(new IdentityHashMap<>());
 
     @SneakyThrows
-    public BoarPlayer(NetworkSession session, BoarConnection connection, Entity entity,
-                      GameContent gameContent, WorldAccessor worldAccessor, EntityAccessor entityAccessor,
-                      InventoryAccessor inventoryAccessor, Map<String, AttributeInstance> defaultAttributes,
-                      boolean disableMitigations) {
+    public BoarPlayer(NetworkSession session, BoarConnection connection, GameContent gameContent, WorldAccessor worldAccessor, InventoryAccessor inventoryAccessor,
+                      Map<String, AttributeInstance> defaultAttributes, boolean disableMitigations) {
         super(gameContent);
 
         this.session = session;
         this.connection = connection;
-        this.entity = entity;
         this.disableMitigations = disableMitigations;
 
         this.worldAccessor = worldAccessor;
-        this.entityAccessor = entityAccessor;
         this.inventoryAccessor = inventoryAccessor;
 
         this.attributes.attributes.putAll(defaultAttributes);
@@ -430,8 +426,9 @@ public final class BoarPlayer extends PlayerData {
         this.session.disconnectFromServer(Boar.getInstance().getAlertManager().getPrefix() + " Something went wrong. Please join again.");
     }
 
-    // For a player the platform moved to another server: Boar's timeout, its removal and the player's fault counts were about the last one.
+    // For a player the platform moved to another server: the player's ride, Boar's timeout, its removal and the player's fault counts were about the last one.
     public void serverChanged() {
+        this.serverVehicleId = null;
         this.timedOut = false;
         this.removedForFaults.set(false);
         this.latencyWaitFrom = System.currentTimeMillis();

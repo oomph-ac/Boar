@@ -91,6 +91,11 @@ public final class BedrockContentProvider implements ContentProvider<BedrockCont
     }
 
     @Override
+    public EntityDefinition entityDefinition(String identifier) {
+        return BedrockEntities.definition(identifier);
+    }
+
+    @Override
     public void finalizeBlockMappings(ReferencePopulator<Block> populator) {
         BedrockBlock.populate(populator);
     }

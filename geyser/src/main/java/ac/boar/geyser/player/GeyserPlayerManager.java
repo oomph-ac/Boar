@@ -5,21 +5,17 @@ import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.BoarPlayerManager;
-import ac.boar.anticheat.player.accessor.EntityAccessor;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.accessor.WorldAccessor;
 import ac.boar.anticheat.player.data.BlockMappingInfo;
 import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.protocol.BoarConnection;
 import ac.boar.protocol.CloudburstConnection;
-import ac.boar.geyser.anticheat.player.accessor.GeyserEntityAccessor;
 import ac.boar.geyser.anticheat.player.accessor.GeyserInventoryAccessor;
 import ac.boar.geyser.anticheat.player.accessor.GeyserWorldAccessor;
 import ac.boar.geyser.mappings.block.GeyserFallingFlowMaterials;
 import ac.boar.geyser.mappings.block.GeyserHorseJumpMaterials;
-import ac.boar.geyser.mappings.entity.GeyserEntity;
 import ac.boar.geyser.model.GeyserNetworkSession;
-import ac.boar.mappings.entity.Entity;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -58,11 +54,6 @@ public class GeyserPlayerManager extends BoarPlayerManager<GeyserSession> {
     }
 
     @Override
-    protected Entity getPlayerEntity(GeyserSession session) {
-        return new GeyserEntity(session.getPlayerEntity());
-    }
-
-    @Override
     protected BlockMappingInfo getMappingInfo(GeyserSession session) {
         BlockMappings mappings = session.getBlockMappings();
         BlockDefinition bedrockAir = mappings.getBedrockAir();
@@ -93,11 +84,6 @@ public class GeyserPlayerManager extends BoarPlayerManager<GeyserSession> {
     @Override
     protected WorldAccessor createWorldAccessor(GeyserSession session) {
         return new GeyserWorldAccessor(session);
-    }
-
-    @Override
-    protected EntityAccessor createEntityAccessor(GeyserSession session) {
-        return new GeyserEntityAccessor(session);
     }
 
     @Override
