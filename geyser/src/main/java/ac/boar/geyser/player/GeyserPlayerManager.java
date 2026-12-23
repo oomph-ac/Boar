@@ -20,7 +20,6 @@ import ac.boar.geyser.mappings.block.GeyserHorseJumpMaterials;
 import ac.boar.geyser.mappings.entity.GeyserEntity;
 import ac.boar.geyser.model.GeyserNetworkSession;
 import ac.boar.mappings.entity.Entity;
-import io.netty.channel.EventLoop;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -36,8 +35,6 @@ import org.geysermc.geyser.session.UpstreamSession;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 public class GeyserPlayerManager extends BoarPlayerManager<GeyserSession> {
 
@@ -126,18 +123,5 @@ public class GeyserPlayerManager extends BoarPlayerManager<GeyserSession> {
     @Override
     protected BoarAcknowledgmentTransport createAckTransport(BoarPlayer player) {
         return new BatchAcknowledgmentTransport(player);
-    }
-
-    @Override
-    protected ScheduledFuture<?> beginTicking(GeyserSession session, Runnable ticker) {
-        final Field field;
-        try {
-            field = GeyserSession.class.getDeclaredField("tickEventLoop");
-            field.setAccessible(true);
-
-            return ((EventLoop) field.get(session)).scheduleAtFixedRate(ticker, 50000000, 50000000, TimeUnit.NANOSECONDS);
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            throw new RuntimeException("Failed to begin ticking for session '" + session.getDebugInfo() + "'", e);
-        }
     }
 }
