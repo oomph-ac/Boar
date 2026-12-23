@@ -10,7 +10,6 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.StringUtil;
-import ac.boar.anticheat.util.block.BlockUtil;
 import ac.boar.anticheat.util.math.Direction;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.validator.inventory.click.ItemRequestProcessor;
@@ -209,9 +208,7 @@ public final class ItemTransactionValidator {
                 final float reach = player.actorGameType.gameType == GameType.CREATIVE ? 12.5F : 12;
                 if (!isValidPos || packet.getActionType() != 1 && !jab && distance > reach * reach) {
                     if (isValidPos) {
-                        player.ghostBlocks.restoreCorrectBlock(BlockUtil.getBlockPosition(position, packet.getBlockFace()));
-                        player.ghostBlocks.restoreCorrectBlock(position);
-                        placementDebug("denied clicked=" + position + " face=" + packet.getBlockFace() + " reason=too far from " + playerPosition + ", resynced");
+                        placementDebug("denied clicked=" + position + " face=" + packet.getBlockFace() + " reason=too far from " + playerPosition);
                     }
                     return fail("ITEM_USE: invalid block position " + position + ", distanceSq=" + distance + ", pos=" + playerPosition);
                 }
