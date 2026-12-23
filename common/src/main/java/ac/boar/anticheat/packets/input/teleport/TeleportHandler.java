@@ -177,10 +177,11 @@ public class TeleportHandler {
             minY = (velocity.y - maxGravity) * drag;
             final float blockFriction = groundAtStart ? player.compensatedWorld.getBlockState(start.down(0.1F).toVector3i(), 0).getFriction() : 1;
             float friction = Math.max(player.getHorizontalDrag(blockFriction, player.abilities.travelsFlying(), null), blockFriction * 0.91F);
-            // The push of the tick: on the ground the walk at the speed attribute (with Speed and the sprint) on the block's friction, and a sprint jump's 0.2 for a jump that rose or met a ceiling, and in the air the sprint's 0.026.
+            // The push of the tick: on the ground the walk at the speed attribute (with Speed and the sprint) on the block's friction, and a sprint jump's 0.2 for a jump that rose or met a ceiling, in the air the sprint's 0.026, and in a flight at least the flight's.
             final boolean jumped = player.input.has(PlayerAuthInputData.START_JUMPING) && player.actorDataFlag.has(EntityFlag.SPRINTING) && (player.claim.nativeOriginY() > player.prevClaim.nativeOriginY() || ceilingOver(player, start.x, start.y, start.z));
             final float ratio = 0.54600006F / (blockFriction * 0.91F);
-            final float push = groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
+            final float walkPush = groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
+            final float push = player.abilities.travelsFlying() ? Math.max(walkPush, player.getFlyingSpeed()) : walkPush;
             if (water) {
                 // A swim up adds 0.04 and a sneak takes 0.04, the swim control moves the velocity at most 0.085 of the way to 1 or -1, and the water keeps 0.8 of the velocity, or 0.9 of the horizontal in a sprint.
                 maxY = Math.max(maxY, (velocity.y + Math.max(0.04F, 0.085F * Math.max(0, 1 - velocity.y))) * 0.8F);
