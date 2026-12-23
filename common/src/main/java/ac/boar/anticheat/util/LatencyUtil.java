@@ -7,6 +7,7 @@ import ac.boar.anticheat.ack.types.FollowerMoveAck;
 import ac.boar.anticheat.ack.types.PlayerMetadataAck;
 import ac.boar.anticheat.ack.types.UpdateAttributesAck;
 import ac.boar.anticheat.ack.types.VehicleClearAck;
+import ac.boar.anticheat.ack.types.VelocityAck;
 import ac.boar.anticheat.check.api.Check;
 import ac.boar.anticheat.check.api.impl.PingBasedCheck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
@@ -132,6 +133,27 @@ public final class LatencyUtil {
     // When the oldest latency packet that waits for its answer was sent, or 0 when none waits.
     public long oldestPendingMs() {
         return this.pending.isEmpty() ? 0 : this.pending.values().iterator().next().ms;
+    }
+
+    // The last velocity for the player in the oldest list that waits for its answer, or null when it has none.
+    public VelocityAck unansweredVelocity() {
+        VelocityAck last = null;
+        for (final Acknowledgment ack : this.oldestPending()) {
+            if (ack instanceof VelocityAck velocity) {
+                last = velocity;
+            }
+        }
+        return last;
+    }
+
+    // For when the client has these velocities already, so that its answer does not bring them again.
+    public void dropUnansweredVelocities() {
+        this.oldestPending().removeIf(VelocityAck.class::isInstance);
+    }
+
+    private List<Acknowledgment> oldestPending() {
+        final List<Acknowledgment> oldest = this.pending.isEmpty() ? null : this.pending.values().iterator().next().acknowledgments;
+        return oldest == null ? Collections.emptyList() : oldest;
     }
 
     public void queue(long id, boolean ours) {
