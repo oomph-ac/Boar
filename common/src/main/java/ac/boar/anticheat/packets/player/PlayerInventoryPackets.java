@@ -163,12 +163,12 @@ public class PlayerInventoryPackets {
         if (context.mitigationsOff() || !cancelled && !player.transactionValidator.isShouldDropPacket()) {
             return null;
         }
-        // The client broke the block, and the server that never hears of it does not send it back.
-        if (cancelled && packet.getTransactionType() == InventoryTransactionType.ITEM_USE && packet.getActionType() == 2) {
+        // The client placed or broke the block or dropped the item, and the server that never hears of it does not send them back, as it does after a transaction it refuses itself (ItemUseInventoryTransaction::onTransactionError 109819d28).
+        if (cancelled) {
             try {
-                resendClickedBlock(player, packet);
+                resendBlocksAndItem(player, packet);
             } catch (RuntimeException e) {
-                player.fault("resend of a refused block break", describeTransaction(packet), e);
+                player.fault("resend after a refused transaction", describeTransaction(packet), e);
             }
         }
         return cancelled ? "invalid transaction" : "valid, but not for the server";
@@ -178,24 +178,35 @@ public class PlayerInventoryPackets {
         return "type=" + packet.getTransactionType() + ", action=" + packet.getActionType() + ", slot=" + packet.getHotbarSlot() + ", blockPosition=" + packet.getBlockPosition();
     }
 
-    // With mitigations on the transaction is dropped, so the client keeps what it predicted at the clicked block until Boar resends it.
+    // With mitigations on the transaction is dropped, so the client keeps what it predicted until Boar resends it.
     private static void resendAfterThrow(final BoarPlayer player, final BoarPacketContext context, final InventoryTransactionPacket packet, final RuntimeException e) {
         if (!context.mitigationsOff()) {
             try {
-                resendClickedBlock(player, packet);
+                resendBlocksAndItem(player, packet);
             } catch (RuntimeException resend) {
                 e.addSuppressed(resend);
             }
         }
     }
 
-    private static void resendClickedBlock(final BoarPlayer player, final InventoryTransactionPacket packet) {
-        if (packet.getTransactionType() == InventoryTransactionType.ITEM_USE && packet.getBlockPosition() != null && MathUtil.isValid(packet.getBlockPosition())) {
-            player.ghostBlocks.syncBlock(BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace()));
-            player.ghostBlocks.syncBlock(packet.getBlockPosition());
-            if (packet.getHotbarSlot() >= 0 && packet.getHotbarSlot() <= 8) {
-                player.getInventoryAccessor().updateSlot(packet.getHotbarSlot());
+    private static void resendBlocksAndItem(final BoarPlayer player, final InventoryTransactionPacket packet) {
+        int slot = -1;
+        if (packet.getTransactionType() == InventoryTransactionType.ITEM_USE) {
+            // A click on the air (1) and a spear jab (3) name no block.
+            if (packet.getActionType() != 1 && packet.getActionType() != 3 && packet.getBlockPosition() != null && MathUtil.isValid(packet.getBlockPosition())) {
+                player.ghostBlocks.syncBlock(BlockUtil.getBlockPosition(packet.getBlockPosition(), packet.getBlockFace()));
+                player.ghostBlocks.syncBlock(packet.getBlockPosition());
             }
+            slot = packet.getHotbarSlot();
+        } else if (packet.getTransactionType() == InventoryTransactionType.NORMAL) {
+            for (final InventoryActionData action : packet.getActions()) {
+                if (action.getSource() != null && action.getSource().getType() == InventorySource.Type.CONTAINER) {
+                    slot = action.getSlot();
+                }
+            }
+        }
+        if (slot >= 0 && slot <= 8) {
+            player.getInventoryAccessor().updateSlot(slot);
         }
     }
 
