@@ -2,11 +2,8 @@ package ac.boar.geyser.anticheat.data.inventory;
 
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.util.Reference;
-import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.geyser.mappings.item.GeyserItem;
-import ac.boar.geyser.model.GeyserNetworkSession;
 import ac.boar.mappings.item.Item;
-import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 import java.util.Optional;
 
@@ -31,10 +28,5 @@ public record GeyserBoarItemStack(org.geysermc.geyser.inventory.GeyserItemStack 
     @Override
     public boolean isEmpty() {
         return this.handle.isEmpty();
-    }
-
-    @Override
-    public ItemData toItemData(NetworkSession session) {
-        return this.handle.getItemData(((GeyserNetworkSession) session).session());
     }
 }

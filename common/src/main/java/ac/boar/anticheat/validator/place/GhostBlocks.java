@@ -1,7 +1,6 @@
 package ac.boar.anticheat.validator.place;
 
 import ac.boar.anticheat.Boar;
-import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Direction;
@@ -50,7 +49,7 @@ public final class GhostBlocks {
         if (result.outcome() == BlockPlace.Outcome.PREDICTED_FAILURE) {
             // Prevent mega block desync. Boar's own held item decides, as the block definition in the click is the client's word and the server places the block anyway.
             final ItemData held = player.compensatedInventory.inventoryContainer.getHeldItemData();
-            final boolean holdsBlock = UnknownItem.is(held) || !ItemTransactionValidator.isEmpty(held) && BoarItemStack.of(player.getSession(), held).item().isBlock();
+            final boolean holdsBlock = UnknownItem.is(held) || !ItemTransactionValidator.isEmpty(held) && player.gameContent.items().stack(held).item().isBlock();
             if (this.lastFailureDebugTick != player.tick || !position.equals(this.lastFailureDebugPos)) {
                 this.lastFailureDebugTick = player.tick;
                 this.lastFailureDebugPos = position;

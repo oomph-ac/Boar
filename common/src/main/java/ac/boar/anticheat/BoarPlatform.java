@@ -4,7 +4,6 @@ import ac.boar.anticheat.content.ContentProvider;
 import ac.boar.anticheat.data.block.BlockStateFactory;
 import ac.boar.anticheat.data.effect.EffectProvider;
 import ac.boar.anticheat.data.enchantment.EnchantmentProvider;
-import ac.boar.anticheat.data.inventory.ItemStackProvider;
 import ac.boar.anticheat.player.BoarPlayerManager;
 import ac.boar.anticheat.util.ReferencePopulator;
 import ac.boar.mappings.block.Block;
@@ -42,10 +41,6 @@ public interface BoarPlatform {
 
     default EffectProvider effectProvider() {
         return this.contentProvider().effectProvider();
-    }
-
-    default ItemStackProvider itemStackProvider() {
-        return this.contentProvider().itemStackProvider();
     }
 
     default PropertyProvider propertyProvider() {

@@ -14,7 +14,6 @@ import ac.boar.anticheat.config.ConfigLoader;
 import ac.boar.anticheat.data.block.BoarBlockStateInst;
 import ac.boar.anticheat.data.effect.EffectInst;
 import ac.boar.anticheat.data.enchantment.EnchantmentInst;
-import ac.boar.anticheat.data.inventory.ItemStackInst;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.BoarPlayerManager;
 import ac.boar.mappings.block.BlockMappingsInst;
@@ -77,7 +76,6 @@ public class Boar {
         BlockMappingsInst.init(platform);
         EntityMappingsInst.init(platform);
         ItemMappingsInst.init(platform);
-        ItemStackInst.init(platform);
 
         BoarBlockStateInst.init(platform);
         EffectInst.init(platform);

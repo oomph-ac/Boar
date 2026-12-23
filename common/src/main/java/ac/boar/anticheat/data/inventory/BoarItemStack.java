@@ -1,9 +1,7 @@
 package ac.boar.anticheat.data.inventory;
 
 import ac.boar.anticheat.util.Reference;
-import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.mappings.item.Item;
-import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 public interface BoarItemStack {
 
@@ -14,15 +12,4 @@ public interface BoarItemStack {
     boolean is(Reference<Item> item);
 
     boolean isEmpty();
-
-    ItemData toItemData(NetworkSession session);
-
-    // An item Boar does not know is no item.
-    static BoarItemStack of(NetworkSession session, ItemData data) {
-        return ItemStackInst.provider().create(session, UnknownItem.is(data) ? ItemData.AIR : data);
-    }
-
-    static BoarItemStack of(NetworkSession session, Reference<Item> item, int amount) {
-        return ItemStackInst.provider().create(session, item, amount);
-    }
 }

@@ -1,11 +1,8 @@
 package ac.oomph.boarium.boar;
 
 import ac.boar.anticheat.data.inventory.BoarItemStack;
-import ac.boar.anticheat.data.inventory.ItemStackProvider;
-import ac.boar.anticheat.player.data.BlockMappingInfo;
 import ac.boar.anticheat.util.Reference;
 import ac.boar.anticheat.util.ReferencePopulator;
-import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.mappings.block.Block;
 import ac.boar.mappings.item.Item;
 import ac.boar.mappings.item.ItemMappings;
@@ -13,12 +10,7 @@ import ac.boar.mappings.item.Items;
 import ac.oomph.boarium.boar.blocks.BedrockBlock;
 import ac.oomph.boarium.boar.blocks.BedrockBlockTable;
 import ac.oomph.boarium.boar.blocks.BedrockPalette;
-import org.cloudburstmc.nbt.NbtList;
-import org.cloudburstmc.nbt.NbtMap;
-import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
-import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
-import org.cloudburstmc.protocol.bedrock.data.inventory.ItemVersion;
 import org.cloudburstmc.protocol.common.DefinitionRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,7 +39,7 @@ import java.util.stream.Collectors;
  * A server's own item places a custom block when the client's does.
  * Boar names its item references by Java identifier, and each of those is also the item's Bedrock name.
  */
-final class BedrockItems implements ItemStackProvider, ItemMappings {
+final class BedrockItems implements ItemMappings {
     private static final Logger LOG = LoggerFactory.getLogger(BedrockItems.class);
     private static final List<String> NAMES = readNames("26_30");
     // The items that place a block of another name, besides the signs
@@ -85,7 +77,6 @@ final class BedrockItems implements ItemStackProvider, ItemMappings {
     static final BedrockItem AIR = ITEMS.get("minecraft:air");
     // The item of every name past a session's limit of its server's own items
     static final BedrockItem UNKNOWN = new BedrockItem("boarium:unknown", null, false);
-    private static final Stack EMPTY = new Stack(AIR, 0);
     static final List<String> REFERENCES = referenceNames();
     static final BedrockItems INSTANCE = new BedrockItems();
     private static final Map<String, Version> LOADED = new ConcurrentHashMap<>();
@@ -133,23 +124,6 @@ final class BedrockItems implements ItemStackProvider, ItemMappings {
             return null;
         }
         return names.size() + " of its items are not the client's items at their runtime IDs (" + BedrockPalette.examples(names) + "), so the client reads them as other items or as none";
-    }
-
-    // Runs for every slot Boar reads, so it gives the item's shared stack, which keeps the item but not the count or NBT.
-    @Override
-    public BoarItemStack create(NetworkSession session, ItemData data) {
-        ItemDefinition definition = data.getDefinition();
-        if (definition == null || data.getCount() <= 0) {
-            return EMPTY;
-        }
-        BedrockItem item = ((ItemSession) session).items().item(definition.getIdentifier());
-        return item == AIR ? EMPTY : item.stack;
-    }
-
-    @Override
-    public BoarItemStack create(NetworkSession session, Reference<Item> reference, int amount) {
-        BedrockItem item = (BedrockItem) reference.find().orElse(AIR);
-        return item == AIR || amount <= 0 ? EMPTY : new Stack(item, amount);
     }
 
     @Override
@@ -293,90 +267,18 @@ final class BedrockItems implements ItemStackProvider, ItemMappings {
         }
     }
 
-    // A player's NetworkSession, which keeps the items of the player's game
-    interface ItemSession {
-        SessionItems items();
-    }
-
-    /**
-     * The items of one session: its client version's items, the first server's item definitions, and the items of the server's names that its version does not have.
-     * Only used on the client's event loop, where Boar runs.
-     */
-    static final class SessionItems {
-        // Far more than a server has items of its own
-        static final int OWN_LIMIT = 1024;
-
-        final DefinitionRegistry<ItemDefinition> definitions;
-        // The block definitions of the session's codec, which give the block of an item Boar makes
-        final DefinitionRegistry<BlockDefinition> blockDefinitions;
-        private final Version version;
-        // The client's block mapping, whose palette has the session's custom blocks
-        private final BlockMappingInfo blocks;
-        private final Map<String, BedrockItem> own = new HashMap<>();
-
-        SessionItems(Version version, DefinitionRegistry<ItemDefinition> definitions, DefinitionRegistry<BlockDefinition> blockDefinitions, BlockMappingInfo blocks) {
-            this.version = version;
-            this.definitions = definitions;
-            this.blockDefinitions = blockDefinitions;
-            this.blocks = blocks;
-        }
-
-        BedrockItem item(String name) {
-            BedrockItem item = this.version.items.get(name);
-            return item != null ? item : this.own(name);
-        }
-
-        private BedrockItem own(String name) {
-            BedrockItem item = this.own.get(name);
-            if (item == null) {
-                if (this.own.size() >= OWN_LIMIT) {
-                    return UNKNOWN;
-                }
-                item = this.ownItem(name);
-                this.own.put(name, item);
-            }
-            return item;
-        }
-
-        /**
-         * The item of a name the server added. ItemRegistry::initClient makes a ComponentItem of a data-driven item, which places the block its minecraft:block_placer names.
-         * It makes no item of version NONE, so ItemRegistry::finishedRegistration makes the block item of a custom block of that name. A legacy item is a plain item of that name, so the block item gets another name.
-         * An item that places a block Boar does not place is a block item without a block, which Boar counts down without placing anything.
-         */
-        private BedrockItem ownItem(String name) {
-            ItemDefinition definition = this.definitions.getDefinition(name);
-            ItemVersion version = definition == null ? null : definition.getVersion();
-            if (version == ItemVersion.NONE && BedrockPalette.hasBlock(this.blocks, name)) {
-                return new BedrockItem(name, BedrockPalette.placedBlock(this.blocks, name), true);
-            }
-            if (version != ItemVersion.DATA_DRIVEN
-                    || !(blockPlacer(definition.getComponentData()) instanceof NbtMap placer)
-                    || !(placer.get("block") instanceof String block)
-                    || !BedrockPalette.hasBlock(this.blocks, block)) {
-                return new BedrockItem(name, null, false);
-            }
-            // PlanterItemComponent::canUseOn allows any clicked block when use_on is empty, and only the blocks it lists otherwise, which Boar does not check.
-            boolean anyBlock = !placer.containsKey("use_on") || placer.get("use_on") instanceof NbtList<?> useOn && useOn.isEmpty();
-            return new BedrockItem(name, anyBlock ? BedrockPalette.placedBlock(this.blocks, block) : null, true);
-        }
-
-        private static Object blockPlacer(NbtMap data) {
-            return data != null && data.get("components") instanceof NbtMap components ? components.get("minecraft:block_placer") : null;
-        }
-    }
-
     static final class BedrockItem implements Item {
         private final String name;
         // The block Boar places with it, or null
         private final Block block;
         private final boolean placesBlock;
-        private final Stack stack;
+        final Stack stack;
 
-        private BedrockItem(String name, Block block, boolean placesBlock) {
+        BedrockItem(String name, Block block, boolean placesBlock) {
             this.name = name;
             this.block = block;
             this.placesBlock = placesBlock;
-            this.stack = new Stack(this, 1);
+            this.stack = new Stack(this);
         }
 
         @Override
@@ -400,7 +302,7 @@ final class BedrockItems implements ItemStackProvider, ItemMappings {
         }
     }
 
-    private record Stack(BedrockItem item, int amount) implements BoarItemStack {
+    record Stack(BedrockItem item) implements BoarItemStack {
         @Override
         public boolean is(Item item) {
             return item == this.item;
@@ -413,18 +315,7 @@ final class BedrockItems implements ItemStackProvider, ItemMappings {
 
         @Override
         public boolean isEmpty() {
-            return this.amount <= 0;
-        }
-
-        // The item with the client's runtime ID, from the first server's item list, or air when that list has no such item.
-        @Override
-        public ItemData toItemData(NetworkSession session) {
-            SessionItems items = ((ItemSession) session).items();
-            ItemDefinition definition = this.isEmpty() ? null : items.definitions.getDefinition(this.item.name);
-            if (definition == null) {
-                return ItemData.AIR;
-            }
-            return ItemData.builder().definition(definition).count(this.amount).blockDefinition(items.blockDefinitions.getDefinition(0)).build();
+            return this.item == AIR;
         }
     }
 }

@@ -1,65 +1,23 @@
 package ac.oomph.boarium.boar;
 
-import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.content.ItemComponents;
 import org.cloudburstmc.nbt.NbtList;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.nbt.NbtType;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemVersion;
-import org.cloudburstmc.protocol.common.DefinitionRegistry;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
- * The components of the items a server added, read from the item registry of the client's first server, which the client keeps for its whole game.
- * Each item is read once, the first time Boar asks for it.
+ * Reads the components of an item a server added from its definition.
  */
-final class BedrockItemComponents implements GameContent.CustomItems {
-    // As BedrockItems' own items: far more than a server has items of its own
-    static final int MAX_ITEMS = BedrockItems.SessionItems.OWN_LIMIT;
+final class BedrockItemComponents {
     // The client has no cap on a digger's blocks; Boar keeps no more than this many.
     static final int MAX_DESTROY_SPEEDS = 1024;
 
-    private final BedrockItems.Version version;
-    private final DefinitionRegistry<ItemDefinition> definitions;
-    private final Map<String, Optional<ItemComponents>> read = new HashMap<>();
-
-    BedrockItemComponents(BedrockItems.Version version, DefinitionRegistry<ItemDefinition> definitions) {
-        this.version = version;
-        this.definitions = definitions;
-    }
-
-    // NONE when Boar does not know the client's vanilla items, as it then cannot tell which items the server added
-    static GameContent.CustomItems of(int protocol, DefinitionRegistry<ItemDefinition> definitions) {
-        BedrockItems.Version version = definitions == null ? null : BedrockItems.forProtocol(protocol);
-        return version == null ? GameContent.CustomItems.NONE : new BedrockItemComponents(version, definitions);
-    }
-
-    @Override
-    public boolean isServerItem(String name) {
-        return name != null && !this.version.items.containsKey(name);
-    }
-
-    // The client also gives a vanilla item the components the server sent for it (ItemRegistry::initClient, Item::initializeFromNetwork 0x109898d30), which Boar does not read yet.
-    @Override
-    public synchronized ItemComponents components(String name) {
-        if (name == null || this.version.items.containsKey(name)) {
-            return null;
-        }
-        Optional<ItemComponents> components = this.read.get(name);
-        if (components == null) {
-            if (this.read.size() >= MAX_ITEMS) {
-                return null;
-            }
-            components = Optional.ofNullable(read(this.definitions.getDefinition(name)));
-            this.read.put(name, components);
-        }
-        return components.orElse(null);
+    private BedrockItemComponents() {
     }
 
     /**

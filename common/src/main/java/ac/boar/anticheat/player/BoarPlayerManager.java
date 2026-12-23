@@ -6,7 +6,6 @@ import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.accessor.WorldAccessor;
-import ac.boar.anticheat.player.data.BlockMappingInfo;
 import ac.boar.api.anticheat.model.NetworkSession;
 import ac.boar.protocol.BoarBatchAcknowledger;
 import ac.boar.protocol.BoarConnection;
@@ -88,14 +87,7 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
 
     protected abstract BoarConnection getConnection(T session);
 
-    // The content of the session's game. A platform with no ContentProvider gives only the block mapping, through getMappingInfo.
-    protected GameContent getGameContent(T session) {
-        return new GameContent(this.getMappingInfo(session));
-    }
-
-    protected BlockMappingInfo getMappingInfo(T session) {
-        throw new UnsupportedOperationException(this.getClass().getName() + " overrides neither getGameContent nor getMappingInfo");
-    }
+    protected abstract GameContent getGameContent(T session);
 
     // The default is for a platform whose item frames are blocks to Boar, as they are to the client.
     protected WorldAccessor createWorldAccessor(T session) {
