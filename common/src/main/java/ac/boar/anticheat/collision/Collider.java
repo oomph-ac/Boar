@@ -49,7 +49,9 @@ public class Collider {
     // The player's move: the player box, auto-step at PlayerData.STEP_HEIGHT, and the client step test (clientAcceptsAutoStep).
     public static MoveResult collideMove(final BoarPlayer player, final Vec3 requestedMovement, final DepenetrationComponent state,
                                          final boolean pushTowardsClosestSpaceFlag) {
-        return collideBox(player, player.aabbShape.boundingBox, requestedMovement, PlayerData.STEP_HEIGHT, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE), state, pushTowardsClosestSpaceFlag, true);
+        // A flying player steps up in the air too (AutoStepFilterSystem 1050b49a0).
+        final boolean onGroundOrFlying = player.abilities.travelsFlying() || player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
+        return collideBox(player, player.aabbShape.boundingBox, requestedMovement, PlayerData.STEP_HEIGHT, onGroundOrFlying, state, pushTowardsClosestSpaceFlag, true);
     }
 
     // Moves any box with no push-out limit and no change to a DepenetrationComponent. Auto-step runs when stepHeight is above zero.
@@ -65,7 +67,7 @@ public class Collider {
 
     // state: the mover's DepenetrationComponent, or null for no push-out limit.
     // clientStepTest: an auto-step is also kept only when clientAcceptsAutoStep passes. Only the player's move (collideMove) uses it.
-    private static MoveResult collideBox(final BoarPlayer player, final Box box, final Vec3 requestedMovement, final float stepHeight, final boolean onGround,
+    private static MoveResult collideBox(final BoarPlayer player, final Box box, final Vec3 requestedMovement, final float stepHeight, final boolean onGroundOrFlying,
                                          final DepenetrationComponent state, final boolean pushTowardsClosestSpaceFlag, final boolean clientStepTest) {
         final CollisionContext context = state == null ? unlimitedContext() : movementContext(player, box, state);
         final Vec3 movement = MovementCollision.clampMovement(requestedMovement);
@@ -79,8 +81,8 @@ public class Collider {
         }
         final Vec3 velocity = result.velocity();
         final boolean collisionHorizontal = movement.x != velocity.x || movement.z != velocity.z;
-        final boolean grounded = onGround || movement.y != velocity.y && movement.y < 0.0F;
-        if (stepHeight > 0 && grounded && collisionHorizontal) {
+        final boolean landed = movement.y != velocity.y && movement.y < 0.0F;
+        if (stepHeight > 0 && (onGroundOrFlying || landed) && collisionHorizontal) {
             final MovementResult stepResult = calculateAutoStep(box, movement, colliders, context.allowed, stepHeight);
             if (colliders.stream().noneMatch(stepResult.boundingBox()::intersects)
                     && velocity.horizontalLengthSquared() < stepResult.velocity().horizontalLengthSquared()
