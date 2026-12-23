@@ -245,7 +245,6 @@ public class PlayerData {
     }
 
     public BoarBlockState inBlockState;
-    public boolean scaffoldDescend;
 
     private VehicleData vehicleData = null;
 

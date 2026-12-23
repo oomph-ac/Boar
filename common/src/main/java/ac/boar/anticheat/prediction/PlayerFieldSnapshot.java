@@ -27,7 +27,6 @@ public final class PlayerFieldSnapshot {
 
     private final BoarBlockState inBlockState;
     private final Vector3i cachedOnPos;
-    private final boolean scaffoldDescend;
 
     private final boolean prevUsingItemFlag;
     private final long lastItemUseStateChangeTick;
@@ -53,7 +52,6 @@ public final class PlayerFieldSnapshot {
 
         this.inBlockState = player.inBlockState;
         this.cachedOnPos = player.cachedOnPos;
-        this.scaffoldDescend = player.scaffoldDescend;
 
         this.prevUsingItemFlag = player.prevUsingItemFlag;
         this.lastItemUseStateChangeTick = player.lastItemUseStateChangeTick;
@@ -83,7 +81,6 @@ public final class PlayerFieldSnapshot {
 
         player.inBlockState = this.inBlockState;
         player.cachedOnPos = this.cachedOnPos;
-        player.scaffoldDescend = this.scaffoldDescend;
 
         player.prevUsingItemFlag = this.prevUsingItemFlag;
         player.lastItemUseStateChangeTick = this.lastItemUseStateChangeTick;
