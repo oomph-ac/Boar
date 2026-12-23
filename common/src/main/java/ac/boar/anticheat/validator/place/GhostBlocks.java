@@ -61,8 +61,7 @@ public final class GhostBlocks {
         final Vector3i newBlockPos = result.neighbor();
         if (result.clickedBlock().isAir() && !this.isUnansweredPlacement(position)) {
             // The player can "click" against AIR during SIMULATION_TICK placements, as MCBE's block chaining does not care if the block is air or not.
-            this.restoreCorrectBlock(newBlockPos);
-            this.restoreCorrectBlock(position);
+            this.restoreCorrectBlock(newBlockPos, position);
 
             // At high ping the server can briefly turn a block the client stands on back into air (optimistic block updates for surrounding blocks)
             // Just keep the click from reaching the server for now
@@ -74,8 +73,7 @@ public final class GhostBlocks {
         }
 
         if (this.exceedsGhostBlockChain(position)) {
-            this.restoreCorrectBlock(newBlockPos);
-            this.restoreCorrectBlock(position);
+            this.restoreCorrectBlock(newBlockPos, position);
             placementDebug("denied clicked=" + position + " face=" + result.face() + " reason=clicked block is a refused ghost block");
             if (Boar.getInstance().getPlatform().developerDebug()) {
                 sendPopup("§cGHOST_BLOCK (" + position.getX() + ", " + position.getY() + ", " + position.getZ() + ")");
@@ -85,12 +83,14 @@ public final class GhostBlocks {
         return false;
     }
 
-    public void restoreCorrectBlock(final Vector3i position) {
+    public void restoreCorrectBlock(final Vector3i... positions) {
         if (player.disableMitigations()) {
             return;
         }
 
-        this.syncBlock(position);
+        for (final Vector3i position : positions) {
+            this.syncBlock(position);
+        }
         // The client may have taken a block from the item in its hand for a placement that Boar refuses.
         player.getInventoryAccessor().updateSlot(player.compensatedInventory.heldItemSlot);
     }
