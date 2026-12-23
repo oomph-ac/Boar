@@ -858,7 +858,8 @@ public final class BoarPlayer extends PlayerData {
         return this.doesNotCollide(this.aabbShape.boundingBox.offset(offsetX, offsetY, offsetZ));
     }
 
-    private boolean doesNotCollide(Box box) {
-        return this.compensatedWorld.noCollision(box) && !containsFluid(box);
+    // Whether a mover can hop out of a liquid into this box. With a chunk column the client does not have within 8 blocks it cannot (MobMovementClimbOutOfLiquid::climbOutOfLiquid 105b3cd8c).
+    public boolean doesNotCollide(Box box) {
+        return this.compensatedWorld.noCollision(box) && !containsFluid(box) && this.compensatedWorld.missingColumns(box).isEmpty();
     }
 }

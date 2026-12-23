@@ -637,7 +637,7 @@ public class HorseTicker extends VehicleTicker {
         final Vec3 moved = result.clippedMovement();
         final float startY = this.vehicle.body.position().y;
 
-        final Vec3 stopped = VehicleTicker.stopOnCollision(movement, moved, vx, vy, vz);
+        final Vec3 stopped = VehicleTicker.stopOnCollision(movement, result, vx, vy, vz);
         vx = stopped.x;
         vy = stopped.y;
         vz = stopped.z;
@@ -684,7 +684,7 @@ public class HorseTicker extends VehicleTicker {
             // moved by (vx, start y - end y + 0.6 + vy, vz) holds no liquid and hits no block. Same test as the player's edge hop. Lava is not modeled.
             final float lift = (startY - VehicleData.boxPosition(this.vehicle.box()).y) + CLIMB_OUT_LIFT + vy;
             final Box climb = this.vehicle.box().offset(vx, lift, vz);
-            if (this.player.compensatedWorld.noCollision(climb) && !this.player.containsFluid(climb)) {
+            if (this.player.doesNotCollide(climb)) {
                 vy = CLIMB_OUT_VELOCITY;
                 this.player.getMovementTrace().log("horse: climb out of liquid, y velocity set to " + CLIMB_OUT_VELOCITY);
             }
