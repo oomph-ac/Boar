@@ -3,11 +3,13 @@ package ac.boar.anticheat.prediction.ticker.impl;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.data.Fluid;
-import ac.boar.anticheat.data.FluidState;
+import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
+import ac.boar.mappings.block.Blocks;
+import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
@@ -114,24 +116,21 @@ public class PlayerTicker extends LivingTicker {
         }
     }
 
+    // SwimControlSystemImpl::doSwimControl 104c7c5dc. A look above level pulls only with a liquid block in the first layer at the eyes, so the water in kelp, seagrass or a waterlogged block does not count.
     private void swimControl() {
         final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER);
-        if (player.actorDataFlag.has(EntityFlag.SWIMMING) && !jumping) { // SwimControlSystem::tick
-            float d = MathUtil.getRotationVector(player.actorRotation.pitch, player.actorRotation.yaw).y;
-
-            // Seems to be the case, on JE they check for fluid state 0.9 blocks up to prevent player from resurfacing when swimming
-            // But on BE they seem to be setting the y motion to 0 instead (you can press space to swim up on JE but not on BE when near water surface)
-            if (player.compensatedWorld.getFluidState(player.stateVector.position.up(0.4F).toVector3i()).fluid() == Fluid.EMPTY && d > 0 && d < 0.55) {
-                player.getMovementTrace().log("swim: at surface, y velocity set to 0 (pitchVecY=" + d + ")");
-                player.stateVector.velocity.y = 0;
-            } else {
-                float e = d < -0.2 ? 0.085F : 0.06F;
-                final FluidState state = player.compensatedWorld.getFluidState(player.stateVector.position.toVector3i());
-                if (d <= 0.0 || state.fluid() != Fluid.EMPTY) {
-                    player.stateVector.velocity = player.stateVector.velocity.add(0, (d - player.stateVector.velocity.y) * e, 0);
-                    player.getMovementTrace().log("swim: pitch adjust (pitchVecY=" + d + " e=" + e + "), vel=" + player.stateVector.velocity);
-                }
-            }
+        if (!player.actorDataFlag.has(EntityFlag.SWIMMING) || jumping) {
+            return;
         }
+        final float up = MathUtil.getRotationVector(player.actorRotation.pitch, player.actorRotation.yaw).y;
+        final Vector3i head = this.headCell();
+        final BoarBlockState block = player.compensatedWorld.getBlockState(head, 0);
+        if (up <= 0 || block.is(Blocks.WATER) || block.is(Blocks.LAVA) || block.is(Blocks.BUBBLE_COLUMN)) {
+            final float pull = up < -0.2F ? 0.085F : 0.06F;
+            player.stateVector.velocity.y += pull * (up - player.stateVector.velocity.y);
+        } else {
+            player.stateVector.velocity.y = 0;
+        }
+        player.getMovementTrace().log("swim: up=" + up + " head cell=" + head + " block=" + block.block() + ", vel=" + player.stateVector.velocity);
     }
 }
