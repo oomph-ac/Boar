@@ -345,11 +345,11 @@ public class LegacyAuthInputPackets {
         final boolean crawlingAtTickStart = flagAtTickStart(player, EntityFlag.CRAWLING, PlayerAuthInputData.START_CRAWLING, PlayerAuthInputData.STOP_CRAWLING);
         player.swimAmount.swimAmount = swimmingAtTickStart || crawlingAtTickStart ? Math.min(player.swimAmount.swimAmount + 0.1F, 1.0F) : Math.max(player.swimAmount.swimAmount - 0.1F, 0.0F);
 
-        if (player.actorDataFlag.has(EntityFlag.CRAWLING)) {
-            player.ticksSinceCrawling++;
-        } else {
-            player.ticksSinceCrawling = 0;
-        }
+        // PlayerMovement::calculateMoveVector (105c32640) reads the flags before the triggers of the tick change them.
+        final boolean sneaksOrCrawls = player.actorDataFlag.has(EntityFlag.SNEAKING) || player.actorDataFlag.has(EntityFlag.CRAWLING);
+        final boolean holdsSneak = player.input.has(PlayerAuthInputData.SNEAK_DOWN) || player.input.has(PlayerAuthInputData.DESCEND);
+        final boolean slowsInput = (sneaksOrCrawls || holdsSneak) && !player.abilities.travelsFlying() && !player.actorDataFlag.has(EntityFlag.SWIMMING);
+        player.sneaking.startInput(slowsInput, sneaksOrCrawls ? player.swiftSneakLevel : 0);
 
         final Vec3 moveVector = player.input.moveVector();
         final Vec3 sprintVector = sprintVector(player);
