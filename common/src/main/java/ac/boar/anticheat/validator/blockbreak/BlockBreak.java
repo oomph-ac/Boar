@@ -777,8 +777,7 @@ public class BlockBreak extends BaseCheck {
     // ground. Once Boar has that chunk, the player is on the ground with a block of Boar's world right under its feet, other than one its box is already in.
     private boolean offGround() {
         if (player.inLoadingScreen) {
-            final Vec3 position = player.stateVector.position;
-            if (player.compensatedWorld.isChunkLoadedAt(position.x, position.z)) {
+            if (player.compensatedWorld.isLoadedAt(player.nativePosition())) {
                 final Box box = player.aabbShape.boundingBox;
                 final Box inside = box.withMinY(box.minY + GROUND_PROBE);
                 for (final Box block : player.compensatedWorld.collectColliders(List.of(), box.withMaxY(box.minY).withMinY(box.minY - GROUND_PROBE))) {
