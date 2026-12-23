@@ -3,6 +3,7 @@ package ac.boar.anticheat.validator.place;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Direction;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import ac.boar.protocol.BoarPacketContext;
@@ -15,7 +16,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 // Boar's own rules for ghost blocks, the blocks the client shows that the server never placed. No client system matches them. GhostBlocks decides whether a block click
 // goes to the server and owns the resync of blocks to the client. For that it tracks the player's block placements against the block updates the server sends:
@@ -31,6 +34,8 @@ public final class GhostBlocks {
 
     private final Map<Vector3i, Integer> unansweredPlacements = new HashMap<>();
     private final Map<Vector3i, Integer> pendingServerUpdates = new HashMap<>();
+    // The columns with a chunk packet that the client has not answered
+    private final Map<Long, PendingChunk> pendingChunks = new HashMap<>();
     // Breaks the server has not answered, and breaks it refused whose block the client has not got back yet
     private final Map<Vector3i, PendingBreak> pendingBreaks = new HashMap<>();
 
@@ -101,6 +106,12 @@ public final class GhostBlocks {
         // - the client just placed a block here and the server hasn't answered yet
         // Sending ours could overwrite either with an older state (e.g. air under a bridging player)
         if (this.hasPendingServerUpdate(position) || this.isUnansweredPlacement(position)) {
+            return;
+        }
+        final PendingChunk chunk = this.pendingChunks.get(MathUtil.chunkPositionToLong(position.getX() >> 4, position.getZ() >> 4));
+        if (chunk != null) {
+            // Boar still has the old blocks here, which would overwrite those of the chunk.
+            chunk.resync.add(key(position));
             return;
         }
         for (int layer = 0; layer <= 1; layer++) {
@@ -211,6 +222,24 @@ public final class GhostBlocks {
         this.pendingServerUpdates.computeIfPresent(key(position), (pos, count) -> count > 1 ? count - 1 : null);
     }
 
+    public void onChunkSent(final int chunkX, final int chunkZ) {
+        this.pendingChunks.computeIfAbsent(MathUtil.chunkPositionToLong(chunkX, chunkZ), ignored -> new PendingChunk()).packets++;
+    }
+
+    // For a chunk packet the client has, or one that Boar dropped.
+    public void onChunkAnswered(final int chunkX, final int chunkZ) {
+        final long column = MathUtil.chunkPositionToLong(chunkX, chunkZ);
+        final PendingChunk chunk = this.pendingChunks.get(column);
+        if (chunk != null && --chunk.packets == 0) {
+            this.pendingChunks.remove(column);
+            chunk.resync.forEach(this::syncBlock);
+        }
+    }
+
+    public boolean awaitsChunk(final int chunkX, final int chunkZ) {
+        return this.pendingChunks.containsKey(MathUtil.chunkPositionToLong(chunkX, chunkZ));
+    }
+
     public boolean hasPendingServerUpdate(Vector3i position) {
         return this.pendingServerUpdates.containsKey(key(position));
     }
@@ -252,6 +281,12 @@ public final class GhostBlocks {
         packet.setMessage(message);
         packet.setXuid("");
         player.getConnection().sendPacket(packet);
+    }
+
+    private static final class PendingChunk {
+        private int packets;
+        // The blocks that Boar sends the client again after its answer
+        private final Set<Vector3i> resync = new LinkedHashSet<>();
     }
 
     private static final class PendingBreak {

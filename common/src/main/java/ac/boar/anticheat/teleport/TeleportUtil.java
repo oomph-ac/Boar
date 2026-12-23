@@ -333,7 +333,7 @@ public class TeleportUtil {
         for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
             for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
                 final BoarChunk chunk = player.compensatedWorld.getChunk(chunkX, chunkZ);
-                if (chunk == null || player.tick - chunk.loadedTick() < MIN_CHUNK_AGE_FOR_BLOCK_SYNC) {
+                if (chunk == null || player.ghostBlocks.awaitsChunk(chunkX, chunkZ) || player.tick - chunk.loadedTick() < MIN_CHUNK_AGE_FOR_BLOCK_SYNC) {
                     Boar.debug(player.getSession().name() + ": [movement-debug] skipped block sync because chunk is new chunk=(" + chunkX + ", " + chunkZ + ")"  + " loadedTick=" + (chunk == null ? "none" : chunk.loadedTick()) + " tick=" + player.tick, Boar.DebugMessage.INFO);
                     return;
                 }

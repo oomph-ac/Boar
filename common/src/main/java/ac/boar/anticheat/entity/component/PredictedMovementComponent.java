@@ -24,7 +24,7 @@ public final class PredictedMovementComponent {
     // The longest the late guard keeps the set untrusted while it still reaches back past the guard's place.
     private static final int GUARD_TICKS = 3 * HISTORY_TICKS;
     // An answer that waits longer than this is taken as held, not as latency: the client may show the actor further ahead than its answers say.
-    private static final long HELD_ANSWER_NS = 1_000_000_000L;
+    public static final long HELD_ANSWER_NS = 1_000_000_000L;
     // Moves answered after the same input but sent further apart than this: the client may have had the first long before that input.
     private static final long BATCH_SPAN_NS = 2 * TICK_NS + 2 * JITTER_CAP_NS;
     // How far the set may still reach back past a guard's place.
