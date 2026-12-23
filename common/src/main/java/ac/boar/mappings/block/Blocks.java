@@ -43,6 +43,7 @@ public final class Blocks {
     public static final Reference<Block> NOTE_BLOCK = create("note_block");
     public static final Reference<Block> PACKED_ICE = create("packed_ice");
     public static final Reference<Block> POINTED_DRIPSTONE = create("pointed_dripstone");
+    public static final Reference<Block> POTENT_SULFUR = create("potent_sulfur");
     public static final Reference<Block> POWDER_SNOW = create("powder_snow");
     public static final Reference<Block> PUMPKIN = create("pumpkin");
     public static final Reference<Block> REDSTONE_ORE = create("redstone_ore");

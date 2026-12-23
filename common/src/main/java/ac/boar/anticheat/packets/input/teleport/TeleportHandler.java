@@ -9,6 +9,7 @@ import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.prediction.BlockClimber;
+import ac.boar.anticheat.prediction.GeyserBoost;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
@@ -272,6 +273,10 @@ public class TeleportHandler {
             lift = Math.max(lift, water || lava || climbable ? levitated : levitated * player.getVerticalDrag());
         }
         maxY = Math.max(maxY, lift);
+        // A geyser pushes a velocity under its limit last.
+        final float pushed = Math.min(maxY, GeyserBoost.maxSpeed(player, startBox, endBox)) + GeyserBoost.PUSH;
+        lift = Math.max(lift, pushed);
+        maxY = Math.max(maxY, pushed);
         // The client moves down by its fall before the gravity and the drag, and a landing only stops it, so it falls at most its drop in the tick plus the gravity, within the float error of both feet heights.
         minY = Math.max(minY, -(Math.max(0, start.y - end.y) + maxGravity + feetError(player, start.y) + feetError(player, end.y)));
         if (bounciness > 0 && (ceilingOver(player, end.x, end.y, end.z) || ceilingOver(player, start.x, end.y, start.z))) {
