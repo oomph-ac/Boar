@@ -301,11 +301,6 @@ final class CustomComponents {
                 this.guess = this.guess == null ? "a minecraft:friction value is not a finite number" : this.guess;
                 return DEFAULT.friction();
             }
-            // The client's speed on the block takes any friction (GroundTravelTypeSystemImpl::_calcGroundFrictionV2), and so does Boar.
-            // Its slowdown takes any friction only for an actor with USES_LEGACY_FRICTION, and else one clamped to 0 to 1 (MobMovementFriction::tickNormalFriction), while Boar always uses it unclamped.
-            if (friction < 0 || friction > 1) {
-                this.guess = this.guess == null ? "a minecraft:friction value is outside 0 to 1, where the client slows a player without USES_LEGACY_FRICTION more than Boar does" : this.guess;
-            }
             return friction;
         }
 

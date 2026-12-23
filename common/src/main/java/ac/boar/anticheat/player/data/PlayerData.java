@@ -29,7 +29,6 @@ import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.EntityContext;
 import ac.boar.anticheat.entity.EntityRegistry;
-import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.util.math.Vec3;
 import lombok.RequiredArgsConstructor;
@@ -275,12 +274,7 @@ public class PlayerData {
             return;
         }
         this.actorDataFlag.set(EntityFlag.SPRINTING, sprinting);
-        final AttributeInstance lv = this.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
-        if (lv == null) {
-            ((BoarPlayer) this).fault("sprint", "no movement attribute");
-            return;
-        }
-
+        final AttributeInstance lv = this.attributes.get(Attribute.MOVEMENT);
         lv.removeModifier(SPRINTING_SPEED_BOOST.getId());
         if (sprinting) {
             lv.addTemporaryModifier(SPRINTING_SPEED_BOOST);
@@ -305,7 +299,7 @@ public class PlayerData {
     }
 
     public float getSpeed() {
-        AttributeInstance movementAttr = this.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
+        AttributeInstance movementAttr = this.attributes.get(Attribute.MOVEMENT);
         return this.clientNeedsMovementSpeedAttributeUpdate ?
                 movementAttr.getBaseValueWithModifiers() :
                 movementAttr.getValue();

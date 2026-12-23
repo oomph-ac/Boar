@@ -344,12 +344,12 @@ class CustomComponentsTest {
         assertEquals("Boar cannot read the permutation condition \"q.block_state('open') && math.random(0, 1) > 0.5\"", components.guess());
     }
 
-    // The client's speed takes friction outside 0 to 1 as it is, so Boar keeps it, and says that the client may slow the player down otherwise.
+    // The client's speed takes friction outside 0 to 1 as it is (GroundTravelTypeSystemImpl::_calcGroundFrictionV2), so Boar keeps it.
     @Test
     void keepsAFrictionOutsideZeroToOne() {
         CustomComponents sticky = block(components("minecraft:friction", value(-0.5F)));
         assertEquals(1.5F, sticky.friction(0));
-        assertEquals("a minecraft:friction value is outside 0 to 1, where the client slows a player without USES_LEGACY_FRICTION more than Boar does", sticky.guess());
+        assertNull(sticky.guess());
         assertNull(block(components("minecraft:friction", value(1))).guess());
         assertEquals(0, block(components("minecraft:friction", value(1))).friction(0));
     }
