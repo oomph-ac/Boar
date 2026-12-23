@@ -369,12 +369,7 @@ public class TeleportUtil {
         if (player.getVehicleData() != null) {
             return;
         }
-        final AttributeInstance movement = player.attributes.attributes.get(Attribute.MOVEMENT.getIdentifier());
-        if (movement == null) {
-            player.fault("movement speed sync", "no movement attribute");
-            return;
-        }
-
+        final AttributeInstance movement = player.attributes.get(Attribute.MOVEMENT);
         final AttributeData last = player.lastMovementAttribute;
         final float min = last == null ? 0.0F : last.getMinimum();
         final float max = last == null ? Float.MAX_VALUE : last.getMaximum();
