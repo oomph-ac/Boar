@@ -46,8 +46,7 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
             }
         }
 
-        // MobMovementDrag::tickApplyGroundVerticalDrag and tickApplyAirVerticalDrag (105b69e88)
-        player.stateVector.velocity.y *= player.getAirDrag(0.98F);
+        player.stateVector.velocity.y *= player.getVerticalDrag();
 
         // MobMovementClimb::tickAutoClimbingMob (105b3bc3c)
         if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.climbs(player.stateVector.position)) {
