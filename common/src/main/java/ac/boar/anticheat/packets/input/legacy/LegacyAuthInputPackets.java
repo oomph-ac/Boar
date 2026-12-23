@@ -395,6 +395,8 @@ public class LegacyAuthInputPackets {
                     if (canStartFlight(player)) {
                         player.abilities.toggleFlight(true);
                         player.abilities.setBase(Ability.FLYING, true);
+                        // FlyTriggerSystem::doActionTick (1051a6934). The travel is a flight only from the next input on.
+                        player.fallDistance.fallDistance = 0;
                     } else if (!player.disableMitigations()) {
                         refused.add(input);
                     }

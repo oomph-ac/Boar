@@ -7,6 +7,7 @@ import ac.boar.anticheat.entity.component.ActorDataFlagComponent;
 import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.BlockMovementSlowdownMultiplierComponent;
 import ac.boar.anticheat.entity.component.DepenetrationComponent;
+import ac.boar.anticheat.entity.component.FallDistanceComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.entity.component.StateVectorComponent;
@@ -35,6 +36,7 @@ public final class MovementSnapshotComponent {
     private final HorizontalCollisionFlagComponent horizontalCollision;
     private final DepenetrationComponent depenetration;
     private final BlockMovementSlowdownMultiplierComponent blockMovementSlowdownMultiplier;
+    private final FallDistanceComponent fallDistance;
     private final ActorDataFlagComponent actorDataFlag;
     private final PlayerFieldSnapshot fields;
 
@@ -47,6 +49,7 @@ public final class MovementSnapshotComponent {
         this.horizontalCollision = horizontalCollision == null ? null : horizontalCollision.copy();
         this.depenetration = player.depenetration.copy();
         this.blockMovementSlowdownMultiplier = player.blockMovementSlowdownMultiplier.copy();
+        this.fallDistance = player.fallDistance.copy();
         this.actorDataFlag = player.actorDataFlag.copy();
         this.fields = new PlayerFieldSnapshot(player);
     }
@@ -67,6 +70,7 @@ public final class MovementSnapshotComponent {
         player.setHorizontalCollision(this.horizontalCollision != null && this.horizontalCollision.x, this.horizontalCollision != null && this.horizontalCollision.z);
         player.depenetration.copyFrom(this.depenetration);
         player.blockMovementSlowdownMultiplier.copyFrom(this.blockMovementSlowdownMultiplier);
+        player.fallDistance.copyFrom(this.fallDistance);
         player.actorDataFlag.copyFrom(this.actorDataFlag);
         this.fields.unpack(player);
     }
