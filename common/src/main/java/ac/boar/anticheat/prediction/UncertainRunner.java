@@ -13,11 +13,7 @@ import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 import lombok.RequiredArgsConstructor;
-import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
-
-import java.util.ArrayList;
-import java.util.List;
 
 // Things that I don't even bother account for...
 @RequiredArgsConstructor
@@ -317,62 +313,6 @@ public class UncertainRunner {
             final Box lifted = sink > 0 ? sweep.offset(0, sink + 1.0E-4F, 0) : sweep;
             return this.player.compensatedWorld.collectColliders(this.player.compensatedWorld.getEntityCollisions(lifted), lifted).isEmpty() && reads.known();
         }
-    }
-
-    // For now this will only be use for pushing player out of block, mojang making my life harder by make it differ from JE ofc.
-    /**
-        Note: for anticheat developers on other platform, this code if when the player have the flag PUSH_TOWARDS_CLOSEST_SPACE
-        if there isn't, the player can be instantly push out by bruteforce direction to push out then getting the direction with the smallest value
-        (<a href="https://github.com/GeyserMC/Geyser/blob/43467f7d19d5a86611c47b2d42b03357b319aac4/core/src/main/java/org/geysermc/geyser/translator/collision/BlockCollision.java#L77">...</a>)
-        I can't remember the max value to be pushed out, maybe around 0.8+? but yep. You can either do uncertainty or calculate it that way.
-        However, without the flag getting into crawling mode is annoying and who knows is mojang going to break it or not.
-    **/
-    public void uncertainPushTowardsTheClosetSpace() {
-        // The push is the player's. While riding, the player does not move on its velocity, and its box is the rider's at the seat.
-        if (player.getVehicleData() != null) {
-            return;
-        }
-
-        // Close enough, no uncertainty here, we're sure.
-        if (player.stateVector.velocity.distanceTo(player.claim.delta()) <= 1.0E-4) {
-            // TODO: Should we enforce this to prevent cheater from not being pushed out of block?
-            return;
-        }
-
-        // Now let's account for pushing out of block uncertainty.
-        // Since block push will only affect X and Z direction so this case no need to account for push, player velocity is wrong.
-        if (Math.abs(player.claim.delta().y - player.stateVector.velocity.y) > 1.0E-4) {
-            return;
-        }
-        // Assuming that we're missing the push out of block velocity, then subtracting velocity will do the job.
-        Vec3 pushTowardsClosetSpaceVel = player.claim.delta().subtract(player.stateVector.velocity);
-
-        // The push towards velocity should ALWAYS be normalized in a way that the squared length will always be smaller than 0.01 or at least equals (unless small floating point errors).
-        // So if the player push towards velocity is any larger than this... They're cheating.
-        if (pushTowardsClosetSpaceVel.horizontalLengthSquared() > 0.01 + 1.0E-3F) {
-            return;
-        }
-
-        // Let's check to see if the player is actually inside a block...
-        final List<Box> collisions = player.compensatedWorld.collectColliders(new ArrayList<>(), player.aabbShape.boundingBox.contract(1.0E-3F));
-        if (collisions.isEmpty()) {
-            return;
-        }
-
-        final int signX = MathUtil.sign(pushTowardsClosetSpaceVel.x), signZ = MathUtil.sign(pushTowardsClosetSpaceVel.z);
-        final int targetX = GenericMath.floor(player.stateVector.position.x) + signX, targetZ = GenericMath.floor(player.stateVector.position.z) + signZ;
-        final Box box = new Box(targetX, player.aabbShape.boundingBox.minY, targetZ, targetX + 1, player.aabbShape.boundingBox.maxY, targetZ + 1).contract(1.0E-3F);
-
-        // The direction player is trying to move to is also not empty, so this is likely wrong.
-        // TODO: Not reliable.... Well let's rely on vanilla to prevent phase then...
-//        if (!player.compensatedWorld.noCollision(box)) {
-//            return;
-//        }
-
-        // TODO: Enforce this further.
-        player.getMovementTrace().log("uncertainty: push out of block, accepted client vel=" + player.claim.delta()
-                + " (push=" + pushTowardsClosetSpaceVel + ")");
-        player.stateVector.velocity = player.claim.delta().clone();
     }
 
     public float extraOffset(float offset) {
