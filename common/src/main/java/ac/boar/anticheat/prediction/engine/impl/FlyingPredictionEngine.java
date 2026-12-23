@@ -10,10 +10,10 @@ import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 // The travel of a flying player, the client's PlayerFlyingTravel.
 public class FlyingPredictionEngine extends PredictionEngine {
-    private final float frictionOverride;
+    private final Float frictionOverride;
     private float friction = 1.0F;
 
-    public FlyingPredictionEngine(final BoarPlayer player, final Vec3 input, final float frictionOverride) {
+    public FlyingPredictionEngine(final BoarPlayer player, final Vec3 input, final Float frictionOverride) {
         super(player, input);
         this.frictionOverride = frictionOverride;
     }
@@ -41,10 +41,10 @@ public class FlyingPredictionEngine extends PredictionEngine {
     public void finalizeMovement() {
         final Vec3 velocity = player.stateVector.velocity;
         // MobMovementDrag::tickApplyPlayerFlyingVerticalDrag (105b6c028)
-        velocity.y *= 1 - 0.39999998F;
+        velocity.y *= player.getAirDrag(0.6F);
 
         // MobMovementFriction::tickNormalFriction<PlayerFlyingTravelComponent> (105b756a4)
-        final float horizontal = this.friction * this.frictionOverride * 0.91F;
+        final float horizontal = player.getHorizontalDrag(this.friction, false, this.frictionOverride);
         velocity.x *= Math.abs(velocity.x) > Math.ulp(1.0F) ? horizontal : 0;
         velocity.z *= Math.abs(velocity.z) > Math.ulp(1.0F) ? horizontal : 0;
     }

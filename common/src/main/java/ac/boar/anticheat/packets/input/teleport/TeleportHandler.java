@@ -143,7 +143,7 @@ public class TeleportHandler {
         return player.boundVelocity.clone();
     }
 
-    // The first input of a run reaches 0.5 above and below the velocity the run starts from, Boar's or the server's, and its horizontal length plus 0.5. A later input reaches the last input's bounded velocity after the gravity, drag and friction of the medium Boar sees the player in, the air's where it sees none (0.08, 0.98, and 0.91 or 0.91 times the friction of the block under the feet), with the push of its own tick, so a lift, a fall or a speed is not held over the run. Each input also reaches the largest lift of its own tick.
+    // The first input of a run reaches 0.5 above and below the velocity the run starts from, Boar's or the server's, and its horizontal length plus 0.5. A later input reaches the last input's bounded velocity after the gravity, drag and friction of the medium Boar sees the player in, the air's where it sees none, with the push of its own tick, so a lift, a fall or a speed is not held over the run. Each input also reaches the largest lift of its own tick.
     private static void bound(final BoarPlayer player, final Vec3 own) {
         final boolean first = player.boundInputs == 1;
         final Vec3 velocity = player.boundVelocity;
@@ -165,16 +165,19 @@ public class TeleportHandler {
             minY = velocity.y - EXEMPT_VELOCITY_MARGIN;
             maxLength = length + EXEMPT_VELOCITY_MARGIN;
         } else {
-            maxY = minY = (velocity.y - 0.08F) * 0.98F;
-            float friction = friction(player, groundAtStart, start);
+            // Water, lava, a glide and a flight with no key held have a drag of their own, so the bound keeps at least what the air keeps with modifiers of 1.
+            final float drag = Math.max(player.getAirDrag(0.98F), 0.98F);
+            maxY = minY = (velocity.y - 0.08F) * drag;
+            final float blockFriction = groundAtStart ? player.compensatedWorld.getBlockState(start.down(0.1F).toVector3i(), 0).getFriction() : 1;
+            float friction = Math.max(player.getHorizontalDrag(blockFriction, groundAtStart, null), blockFriction * 0.91F);
             // The push of the tick: on the ground the walk at the speed attribute (with Speed and the sprint) on the block's friction, and a sprint jump's 0.2 for a jump that rose or met a ceiling, and in the air the sprint's 0.026.
             final boolean jumped = player.input.has(PlayerAuthInputData.START_JUMPING) && player.actorDataFlag.has(EntityFlag.SPRINTING) && (player.claim.nativeOriginY() > player.prevClaim.nativeOriginY() || ceilingOver(player, start.x, start.y, start.z));
-            final float ratio = 0.54600006F / friction;
+            final float ratio = 0.54600006F / (blockFriction * 0.91F);
             final float push = groundAtStart ? ratio * ratio * ratio * player.getSpeed() + (jumped ? 0.2F : 0) : 0.026F;
             final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
             if (levitation != null) {
                 // After the move the levitation moves the velocity a fifth of the way to 0.05 for each level, then the drag.
-                lift = Math.max(lift, (velocity.y + (0.05F * (levitation.getAmplifier() + 1) - velocity.y) * 0.2F) * 0.98F);
+                lift = Math.max(lift, (velocity.y + (0.05F * (levitation.getAmplifier() + 1) - velocity.y) * 0.2F) * drag);
             }
             if (water) {
                 // A swim up adds 0.04, or the swim control at most 0.085 of the way to 1 with no gravity, and the water keeps 0.8 of the velocity, or 0.9 of the horizontal in a sprint.
@@ -225,9 +228,10 @@ public class TeleportHandler {
             lift = Math.max(lift, 0.3F);
         }
         if (player.abilities.abilities.contains(Ability.MAY_FLY) || player.abilities.isFlying()) {
-            // VerticalFlySpeedControlSystem::doFlySpeedControlSystem (105ab9608) adds at most 0.2 times the vertical fly speed a tick up, and 0.37 times it down, and the flight keeps 0.6 of the velocity, so the velocity stays within 0.3 times the vertical fly speed up and 0.56 times it down.
-            lift = Math.max(lift, 0.3F * player.abilities.getVerticalFlySpeed());
-            minY = Math.min(minY, -0.56F * player.abilities.getVerticalFlySpeed());
+            // VerticalFlySpeedControlSystem::doFlySpeedControlSystem (105ab9608) adds at most 0.2 times the vertical fly speed a tick up, and 0.37 times it down, before the flight's drag. With an air drag modifier of 1 the velocity settles at 0.3 times the vertical fly speed up and 0.56 times it down.
+            final float flySpeed = player.abilities.getVerticalFlySpeed(), kept = player.getAirDrag(0.6F);
+            lift = Math.max(lift, Math.max(0.3F * flySpeed, (velocity.y + 0.2F * flySpeed) * kept));
+            minY = Math.min(minY, Math.min(-0.56F * flySpeed, (velocity.y - 0.37F * flySpeed) * kept));
         }
         maxY = Math.max(maxY, lift);
         if (player.startsSpinAttack()) {
@@ -275,11 +279,6 @@ public class TeleportHandler {
         player.boundY = maxY;
         player.boundMinY = minY;
         player.boundLength = maxLength;
-    }
-
-    // The horizontal friction at the end of the tick: 0.91 times the friction of the block under the feet on the ground, and 0.91 in the air.
-    private static float friction(final BoarPlayer player, final boolean onGround, final Vec3 feet) {
-        return onGround ? player.compensatedWorld.getBlockState(feet.down(0.1F).toVector3i(), 0).getFriction() * 0.91F : 0.91F;
     }
 
     // The float error of a feet height taken from the eye height
