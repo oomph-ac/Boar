@@ -4,12 +4,10 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
 import ac.boar.anticheat.content.GameContent;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
-import ac.boar.anticheat.player.accessor.EntityAccessor;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.accessor.WorldAccessor;
 import ac.boar.anticheat.player.data.BlockMappingInfo;
 import ac.boar.api.anticheat.model.NetworkSession;
-import ac.boar.mappings.entity.Entity;
 import ac.boar.protocol.BoarBatchAcknowledger;
 import ac.boar.protocol.BoarConnection;
 import ac.boar.protocol.BoarHandlerAdaptor;
@@ -30,10 +28,8 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
         BoarPlayer player = new BoarPlayer(
                 networkSession,
                 connection,
-                this.getPlayerEntity(session),
                 this.getGameContent(session),
                 this.createWorldAccessor(session),
-                this.createEntityAccessor(session),
                 this.createInventoryAccessor(session),
                 this.createDefaultAttributes(),
                 this.shouldDisableMitigations(session)
@@ -92,8 +88,6 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
 
     protected abstract BoarConnection getConnection(T session);
 
-    protected abstract Entity getPlayerEntity(T session);
-
     // The content of the session's game. A platform with no ContentProvider gives only the block mapping, through getMappingInfo.
     protected GameContent getGameContent(T session) {
         return new GameContent(this.getMappingInfo(session));
@@ -107,8 +101,6 @@ public abstract class BoarPlayerManager<T> extends ConcurrentHashMap<T, BoarPlay
     protected WorldAccessor createWorldAccessor(T session) {
         return position -> false;
     }
-
-    protected abstract EntityAccessor createEntityAccessor(T session);
 
     protected abstract InventoryAccessor createInventoryAccessor(T session);
 

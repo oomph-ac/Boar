@@ -8,4 +8,7 @@ public interface InventoryAccessor {
     void updateSlot(int slot);
 
     int heldItemSlot();
+
+    // Stops the use of an item on the server, for a use the client never started.
+    void releaseItem();
 }

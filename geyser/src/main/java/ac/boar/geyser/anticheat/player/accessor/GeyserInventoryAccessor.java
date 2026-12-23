@@ -14,4 +14,9 @@ public record GeyserInventoryAccessor(GeyserSession session) implements Inventor
     public int heldItemSlot() {
         return this.session.getPlayerInventory().getHeldItemSlot();
     }
+
+    @Override
+    public void releaseItem() {
+        this.session.releaseItem();
+    }
 }

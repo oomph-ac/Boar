@@ -112,6 +112,5 @@ debug-mode: false
 
 # Server-made actors that never move. The seat is placed from the actor origin, and the client's default exit is used.
 # Entries are actor identifiers, as sent when the actor is added, ex: ["namespace:seat"].
-# An actor that has an entity definition on this platform is never treated as a static seat.
 # Do not add other custom actors here. They need their own seat and movement model first.
 static-seat-identifiers: []

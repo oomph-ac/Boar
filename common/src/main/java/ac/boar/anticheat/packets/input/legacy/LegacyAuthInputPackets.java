@@ -472,7 +472,7 @@ public class LegacyAuthInputPackets {
             // Also, there are bugs in bedrock where the player can still use even tho they're not supposed to so what we get will never
             // be reliable (https://bugs.mojang.com/browse/MCPE/issues/MCPE-178647), call me out for being lazy but blame bugrock.
             if (!player.actorDataFlag.has(EntityFlag.USING_ITEM)) {
-                player.getEntity().releaseItem();
+                player.getInventoryAccessor().releaseItem();
             }
 
             player.actorDataFlag.set(EntityFlag.USING_ITEM, false);

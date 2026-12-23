@@ -32,11 +32,9 @@ public enum VehicleType {
         };
     }
 
-    // Bedrock has minecraft:boat and minecraft:chest_boat. Java has one type per wood, like minecraft:oak_boat,
-    // minecraft:birch_chest_boat and minecraft:bamboo_raft. "minecraft:boat" does not end with "_boat", so it is tested on its own.
     public static boolean isBoat(final String identifier) {
         final String id = identifier.toLowerCase(Locale.ROOT);
-        return id.equals("minecraft:boat") || id.endsWith("_boat") || id.endsWith("_raft");
+        return id.equals("minecraft:boat") || id.equals("minecraft:chest_boat");
     }
 
     public static boolean isMinecart(final String identifier) {

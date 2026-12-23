@@ -250,6 +250,9 @@ public class PlayerData {
         }
     }
 
+    // The unique ID of the vehicle the server has put the player on, whether the client has answered for it or not, or null.
+    public Long serverVehicleId;
+
     public final StaticSeatTracker staticSeatTracker = new StaticSeatTracker();
     public StaticSeatData staticSeat;
 

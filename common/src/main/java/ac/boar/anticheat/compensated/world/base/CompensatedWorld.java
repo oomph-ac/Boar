@@ -1,5 +1,6 @@
 package ac.boar.anticheat.compensated.world.base;
 
+import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.compensated.cache.entity.ClientActorOffset;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.EntityDimensions;
@@ -33,6 +34,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.Stream;
 
 @RequiredArgsConstructor
 @Setter
@@ -76,6 +78,9 @@ public class CompensatedWorld {
     // promotes them into the visible map, so checks and prediction stay in sync with the client.
     private final Long2ObjectMap<EntityCache> pendingEntities = new Long2ObjectOpenHashMap<>();
     private final Map<Long, Long> uniqueIdToRuntimeId = new HashMap<>();
+    // The most entities Boar tracks from a server, not counting those the server has removed.
+    private static final int MAX_ENTITIES = 8192;
+    private boolean loggedTooManyEntities;
 
     // The ack removes only the spawn it was made for. A later spawn may reuse the same unique or runtime id before this reply arrives.
     public void removeEntity(final long uniqueId, final EntityCache entity) {
@@ -155,12 +160,28 @@ public class CompensatedWorld {
         }
     }
 
-    public EntityCache addToCache(final BoarPlayer player, final long runtimeId, final long uniqueId) {
-        EntityDefinition definition = player.getEntityAccessor().definitionByRuntimeId(runtimeId);
-        if (definition == null || runtimeId == player.runtimeEntityId) {
+    private boolean isFull() {
+        if (this.entities.size() + this.pendingEntities.size() < MAX_ENTITIES) {
+            return false;
+        }
+        // An entity the server has removed stays here until the client answers for it.
+        return Stream.concat(this.entities.values().stream(), this.pendingEntities.values().stream()).filter(entity -> !entity.isRemovalSent()).count() >= MAX_ENTITIES;
+    }
+
+    // Null for the player itself, an actor of a static seat identifier and an entity over the limit.
+    public EntityCache addToCache(final BoarPlayer player, final String identifier, final long runtimeId, final long uniqueId) {
+        if (runtimeId == player.runtimeEntityId || Boar.getConfig().staticSeatIdentifiers().contains(identifier)) {
+            return null;
+        }
+        if (this.getTrackedEntity(runtimeId) == null && this.isFull()) {
+            if (!this.loggedTooManyEntities) {
+                this.loggedTooManyEntities = true;
+                Boar.getInstance().getPlatform().logger().error("The server of " + player.getSession().name() + " has more than " + MAX_ENTITIES + " entities, so Boar will not see the others");
+            }
             return null;
         }
 
+        final EntityDefinition definition = Boar.getInstance().getPlatform().entityDefinition(identifier);
         final EntityCache cache = new EntityCache(player, definition.type(), definition, runtimeId);
         cache.setUniqueId(uniqueId);
         cache.setYOffset(definition.type().is(EntityTypes.PLAYER) ? definition.offset() : ClientActorOffset.of(definition.runtimeIdentifier(), definition.height()));

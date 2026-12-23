@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":common"))
+    api(project(":bedrock"))
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
 

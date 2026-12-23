@@ -36,6 +36,11 @@ public interface ContentProvider<T> {
 
     EnchantmentProvider enchantmentProvider();
 
+    /**
+     * The type and size of an entity by the identifier the server spawns it with, also for an identifier the platform does not know.
+     */
+    EntityDefinition entityDefinition(String identifier);
+
     void finalizeBlockMappings(ReferencePopulator<Block> populator);
 
     void finalizeEntityMappings(ReferencePopulator<EntityType> typePopulator, ReferencePopulator<EntityDefinition> definitionPopulator);
