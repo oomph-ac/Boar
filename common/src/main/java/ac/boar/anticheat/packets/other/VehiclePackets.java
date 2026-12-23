@@ -58,10 +58,13 @@ public class VehiclePackets {
     }
 
     public static void onLink(final BoarPlayer player, final BoarPacketContext context, final SetEntityLinkPacket packet) {
-        final EntityLinkData link = packet.getEntityLink();
-        if (link == null) {
-            return;
+        if (packet.getEntityLink() != null) {
+            link(player, packet.getEntityLink());
         }
+    }
+
+    // A link from its own packet, or from the spawn of a vehicle or a rider
+    public static void link(final BoarPlayer player, final EntityLinkData link) {
         followServerRide(player, link);
         if (player.staticSeatTracker.link(player, link)) {
             return;
@@ -103,7 +106,7 @@ public class VehiclePackets {
         player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, player.tick, System.nanoTime()));
     }
 
-    public static void followServerRide(final BoarPlayer player, final EntityLinkData link) {
+    private static void followServerRide(final BoarPlayer player, final EntityLinkData link) {
         if (link.getTo() != player.uniqueEntityId) {
             return;
         }
