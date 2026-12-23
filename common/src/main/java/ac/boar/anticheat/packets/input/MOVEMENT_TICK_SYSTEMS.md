@@ -47,6 +47,7 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | `EntityTicker.updateSwimming` | Boar. No client system found by name. | | |
 | `LivingTicker.tick`, the riptide start and end | `SpinAttackSystem` | `registerMovementInputSystems` 1015f4928 | mixed: yes for the start, after-damage and cleanup systems; no for fetching and damaging the nearby mobs |
 | `PlayerTicker.aiStep`, the sink when sneaking in water | `WaterSinkInputSystem` | `registerMovementInputSystems` 1015f4928 | yes |
+| `PlayerTicker.applyInput`, the sneak slowdown | `ClientInputUpdateSystem`, then `SneakingSystem` for the multiplier of the next tick | `registerMovementInputSystems` 1015f4928 | yes |
 | `PlayerTicker.applyInput`, the item use slowdown | `ItemUseSlowdownApplySystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | `LivingTicker.aiStep`, the sneak down through scaffolding and powder snow | `ScaffoldingActionSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | `LivingTicker.aiStep`, the jump | `MobJumpSystem`, `MobJumpFromGroundSystem` | `registerActorAiStepSystems` 1015fc6a4 | yes |
@@ -58,7 +59,7 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | The engines' `finalizeMovement` | Not confirmed by name in the registration functions. | | |
 | `LivingTicker.applyEffectsFromBlocks` | The entity inside systems | `registerEntityInsideSystems` 101610390 | mixed: yes for `EntityInsideSystem` and the block slowdown systems; no for `InsideGenericBlockSystem`, the sweet berry bush, honey and end portal systems |
 
-The other steps of `aiStep` (the clamp of a very small velocity, the sneak slowdown and the stop of a glide on the ground) have no client system that was found by name.
+The other steps of `aiStep` (the clamp of a very small velocity and the stop of a glide on the ground) have no client system that was found by name.
 
 ## Where Boar's order differs from the client's
 
