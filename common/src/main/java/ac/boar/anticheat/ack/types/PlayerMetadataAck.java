@@ -8,7 +8,7 @@ import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 import java.util.Map;
 
-public record PlayerMetadataAck(Float width, Float height, Float scale, Map<EntityFlag, Boolean> flags, Vector3i bedPosition, long sentTick) implements Acknowledgment {
+public record PlayerMetadataAck(Float width, Float height, Float scale, Map<EntityFlag, Boolean> flags, Byte playerFlags, Vector3i bedPosition, long sentTick) implements Acknowledgment {
     @Override
     public void apply(BoarPlayer player) {
         ServerDataPackets.applyPlayerMetadata(player, this);

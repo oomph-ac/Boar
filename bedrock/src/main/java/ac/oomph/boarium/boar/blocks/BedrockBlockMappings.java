@@ -25,6 +25,7 @@ public final class BedrockBlockMappings implements BlockMappings {
     private final Map<Item, Block> itemToBlock;
     private final List<Block> stairs = blocks(name -> name.endsWith("_stairs"));
     private final List<Block> leaves = blocks(name -> name.endsWith("_leaves") || name.equals("azalea_leaves_flowered"));
+    private final List<Block> glass = blocks(name -> name.endsWith("glass"));
     private final List<Block> shulker = blocks(name -> name.endsWith("shulker_box"));
     private final List<Block> fenceGate = blocks(name -> name.equals("fence_gate") || name.endsWith("_fence_gate"));
     private final List<Block> wall = blocks(name -> name.endsWith("_wall"));
@@ -68,6 +69,11 @@ public final class BedrockBlockMappings implements BlockMappings {
     @Override
     public List<Block> getLeavesBlocks() {
         return this.leaves;
+    }
+
+    @Override
+    public List<Block> getGlassBlocks() {
+        return this.glass;
     }
 
     @Override

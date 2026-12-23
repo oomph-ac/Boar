@@ -148,6 +148,10 @@ public class TeleportUtil {
         } else {
             // Actor::teleportTo and Player::resetUserPos clear velocity and interpolation.
             this.clearInterpolation();
+            // Player::teleportTo (109440fc4) gets a sleeping player up, and so does Player::resetUserPos (10944b3e4) at a respawn. After any other move it sleeps on.
+            if (data.getSource() == TeleportData.Source.MOVE_PLAYER_TELEPORT || data.getSource() == TeleportData.Source.RESPAWN) {
+                player.sleep.stop();
+            }
             this.setPacketPosition(data.getPosition());
             player.stateVector.velocity = Vec3.ZERO.clone();
             player.certainVelocity = null;

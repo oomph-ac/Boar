@@ -11,6 +11,8 @@ public interface BlockMappings {
 
     List<Block> getLeavesBlocks();
 
+    List<Block> getGlassBlocks();
+
     List<Block> getShulkerBlocks();
 
     List<Block> getFenceGateBlocks();
