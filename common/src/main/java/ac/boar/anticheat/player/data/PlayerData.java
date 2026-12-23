@@ -17,6 +17,7 @@ import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
+import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.data.Fluid;
@@ -249,6 +250,9 @@ public class PlayerData {
             this.entityRegistry.destroyEntity(previous.entity);
         }
     }
+
+    // The vehicle the server has put the player on, whether the client has answered for it or not. Null for a vehicle Boar does not track.
+    public EntityCache serverVehicle;
 
     public final StaticSeatTracker staticSeatTracker = new StaticSeatTracker();
     public StaticSeatData staticSeat;

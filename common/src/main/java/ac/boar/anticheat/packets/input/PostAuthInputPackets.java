@@ -32,8 +32,8 @@ public class PostAuthInputPackets {
     }
 
     public static void cancelIfVehicleGone(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
-        // While leaving, the platform can drop the vehicle before we get the link removal ack.
-        if (player.getVehicleData() != null && !player.getVehicleData().pendingLeave && player.getEntity().vehicle() == null && !player.disableMitigations()) {
+        // The server ended the ride, and the client moved the vehicle before it knew.
+        if (player.getVehicleData() != null && !player.getVehicleData().pendingLeave && player.serverVehicle == null && !player.disableMitigations()) {
             context.cancel("vehicle gone");
         }
     }

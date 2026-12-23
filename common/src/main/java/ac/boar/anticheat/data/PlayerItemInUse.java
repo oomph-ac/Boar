@@ -13,12 +13,15 @@ import ac.boar.mappings.item.Items;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemVersion;
+import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryTransactionType;
+import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 
 import java.util.List;
 import java.util.Map;
@@ -114,6 +117,20 @@ public class PlayerItemInUse {
         if (this.item != null && this.item.is(Items.TRIDENT)) {
             this.player.sinceTridentUse++;
         }
+    }
+
+    // Stops the use on the server with the transaction a real client sends when it lets go of an item.
+    public void releaseOnServer() {
+        final CompensatedInventory inventory = this.player.compensatedInventory;
+        final InventoryTransactionPacket release = new InventoryTransactionPacket();
+        release.setTransactionType(InventoryTransactionType.ITEM_RELEASE);
+        // Release, not consume
+        release.setActionType(0);
+        release.setHotbarSlot(inventory.heldItemSlot);
+        release.setItemInHand(inventory.inventoryContainer.getHeldItemData());
+        // The head position from the client's input before the one Boar is handling
+        release.setHeadPosition(Vector3f.from(this.player.claim.position().x, this.player.claim.nativeOriginY(), this.player.claim.position().z));
+        this.player.injectClientPacket(release);
     }
 
     public void selected() {

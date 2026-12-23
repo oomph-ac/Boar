@@ -40,6 +40,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 
 import static ac.boar.anticheat.packets.other.VehiclePackets.endRide;
+import static ac.boar.anticheat.packets.other.VehiclePackets.followServerRide;
 import static ac.boar.anticheat.packets.other.VehiclePackets.leaveAtVehicle;
 
 public class ServerEntityPackets {
@@ -59,6 +60,9 @@ public class ServerEntityPackets {
         if (entity != null) {
             entity.setRemovalSent(true);
         }
+        if (player.serverVehicle != null && player.serverVehicle.getUniqueId() == packet.getUniqueEntityId()) {
+            player.serverVehicle = null;
+        }
         // Removing the ridden actor ends the ride, the same as a REMOVE link in VehiclePackets.
         // A dismount teleport, if any, was sent during this ride, before the removal.
         final VehicleData vehicle = player.getVehicleData();
@@ -70,9 +74,11 @@ public class ServerEntityPackets {
 
     public void onAdd(final BoarPlayer player, final BoarPacketContext context, final AddEntityPacket packet) {
         player.staticSeatTracker.spawn(player, packet);
-        warnIfNoDefinition(player, packet.getRuntimeEntityId(), packet.getIdentifier());
-        final EntityCache entity = this.handleEntityAdd(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(),
+        final EntityCache entity = this.handleEntityAdd(player, packet.getIdentifier(), packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(),
                 packet.getMetadata(), packet.getRotation().getX(), packet.getRotation().getY(), packet.getHeadRotation());
+        for (final EntityLinkData link : packet.getEntityLinks()) {
+            followServerRide(player, link);
+        }
         // Only the actor this packet made. An older actor under the same runtime ID must not get this packet's data.
         if (entity != null) {
             entity.setAttributes(packet.getAttributes());
@@ -99,8 +105,7 @@ public class ServerEntityPackets {
 
     public void onAddPlayer(final BoarPlayer player, final BoarPacketContext context, final AddPlayerPacket packet) {
         player.staticSeatTracker.retire(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId());
-        warnIfNoDefinition(player, packet.getRuntimeEntityId(), "minecraft:player");
-        this.handleEntityAdd(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(), packet.getMetadata(),
+        this.handleEntityAdd(player, "minecraft:player", packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(), packet.getMetadata(),
                 packet.getRotation().getX(), packet.getRotation().getY(), packet.getRotation().getZ());
     }
 
@@ -236,27 +241,13 @@ public class ServerEntityPackets {
                 entity.getWirePitch(), entity.getWireYaw(), entity.getWireHeadYaw(), onGround, addedActor, ordinaryActorMove, teleport, false));
     }
 
-    // The platform adapter gives Boar each entity's definition (type, size). Without one, Boar does not track the entity at all:
-    // no collision with it, no reach check for it, and possibly no vehicle simulation if it is a vehicle.
-    private static void warnIfNoDefinition(final BoarPlayer player, final long runtimeId, final String identifier) {
-        if (runtimeId == player.runtimeEntityId || player.getEntityAccessor().definitionByRuntimeId(runtimeId) != null) {
-            return;
-        }
-        if (Boar.getConfig().staticSeatIdentifiers().contains(identifier)) {
-            return;
-        }
-        Boar.getInstance().getPlatform().logger().warn("No entity definition from the platform adapter for " + identifier + " (runtime id " + runtimeId
-                + "). Boar will not track entities of this type: no collision, reach or vehicle simulation for them.");
-    }
-
     // Callers retire static seats with these ids first: StaticSeatTracker.spawn for AddEntity, StaticSeatTracker.retire for AddPlayer.
-    // A static seat is only kept when there is no definition, and then addToCache returns null.
     // Returns the new actor, or null when Boar does not track it.
-    private EntityCache handleEntityAdd(final BoarPlayer player, final long runtimeId, final long uniqueId, final Vector3f rawPosition,
+    private EntityCache handleEntityAdd(final BoarPlayer player, final String identifier, final long runtimeId, final long uniqueId, final Vector3f rawPosition,
                                         final EntityDataMap metadata, final float pitch, final float yaw, final float headYaw) {
         final EntityCache previous = player.compensatedWorld.getTrackedEntity(runtimeId);
         final CompensatedWorld.ReplacedEntity replaced = player.compensatedWorld.replacedByAdd(runtimeId, uniqueId);
-        final EntityCache entity = player.compensatedWorld.addToCache(player, runtimeId, uniqueId);
+        final EntityCache entity = player.compensatedWorld.addToCache(player, identifier, runtimeId, uniqueId);
         if (entity == null) {
             return null;
         }

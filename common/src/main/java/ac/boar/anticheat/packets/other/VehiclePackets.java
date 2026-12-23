@@ -62,6 +62,7 @@ public class VehiclePackets {
         if (link == null) {
             return;
         }
+        followServerRide(player, link);
         if (player.staticSeatTracker.link(player, link)) {
             return;
         }
@@ -100,6 +101,17 @@ public class VehiclePackets {
         }
 
         player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, player.tick, System.nanoTime()));
+    }
+
+    public static void followServerRide(final BoarPlayer player, final EntityLinkData link) {
+        if (link.getTo() != player.uniqueEntityId) {
+            return;
+        }
+        if (link.getType() != EntityLinkData.Type.REMOVE) {
+            player.serverVehicle = player.compensatedWorld.getTrackedEntityByUniqueId(link.getFrom());
+        } else if (player.serverVehicle != null && player.serverVehicle.getUniqueId() == link.getFrom()) {
+            player.serverVehicle = null;
+        }
     }
 
     // Ends the ride and applies its dismount teleport, if there is one. Without it, the rider stays at its last seat.
