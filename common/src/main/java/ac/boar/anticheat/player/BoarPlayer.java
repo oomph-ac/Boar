@@ -706,6 +706,12 @@ public final class BoarPlayer extends PlayerData {
         return (1 - Math.max(0, Math.min(lost, 1))) * this.getAirDrag(1 - 0.91F);
     }
 
+    // The part of its vertical velocity the player keeps at the end of a tick on the ground or in the air
+    // MobMovementDrag::tickApplyGroundVerticalDrag and tickApplyAirVerticalDrag (105b69e88)
+    public float getVerticalDrag() {
+        return this.actorDataFlag.has(EntityFlag.HAS_GRAVITY) ? this.getAirDrag(1 - 0.98F) : 1;
+    }
+
     // The part of a velocity the player keeps when the air takes this part of it with an air drag modifier of 1
     public float getAirDrag(final float lost) {
         return 1 - Math.max(0, Math.min(lost * this.attributes.get(Attribute.AIR_DRAG_MODIFIER).getValue(), 1));

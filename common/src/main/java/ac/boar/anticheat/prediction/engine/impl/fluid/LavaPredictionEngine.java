@@ -22,12 +22,8 @@ public class LavaPredictionEngine extends PredictionEngine {
 
     @Override
     public void finalizeMovement(final BounceGravityCorrection correction) {
-        float gravity = player.getEffectiveGravity();
         player.stateVector.velocity = player.stateVector.velocity.multiply(0.5F);
-
-        if (gravity != 0.0) {
-            // MobMovementGravity::tickLavaGravity
-            player.stateVector.velocity.y = BounceGravityCorrection.applyGravity(player.stateVector.velocity.y, -0.02F, correction);
-        }
+        // MobMovementGravity::tickLavaGravity (105b40100), which also pulls a player without gravity down
+        player.stateVector.velocity.y = BounceGravityCorrection.applyGravity(player.stateVector.velocity.y, -0.02F, correction);
     }
 }
