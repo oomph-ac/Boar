@@ -7,12 +7,12 @@ import ac.boar.anticheat.ack.types.EntityInterpolateAck;
 import ac.boar.anticheat.ack.types.EntityRemoveAck;
 import ac.boar.anticheat.ack.types.FollowerMotionAck;
 import ac.boar.anticheat.ack.types.FollowerMoveAck;
-import ac.boar.anticheat.ack.types.PassengerLinkAck;
 import ac.boar.anticheat.ack.types.VehicleMotionAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.entity.component.PredictedMovementComponent;
+import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -36,11 +36,11 @@ import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.*;
 
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 
 import static ac.boar.anticheat.packets.other.VehiclePackets.endRide;
-import static ac.boar.anticheat.packets.other.VehiclePackets.followServerRide;
 import static ac.boar.anticheat.packets.other.VehiclePackets.leaveAtVehicle;
 
 public class ServerEntityPackets {
@@ -76,21 +76,11 @@ public class ServerEntityPackets {
         player.staticSeatTracker.spawn(player, packet);
         final EntityCache entity = this.handleEntityAdd(player, packet.getIdentifier(), packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(),
                 packet.getMetadata(), packet.getRotation().getX(), packet.getRotation().getY(), packet.getHeadRotation());
-        for (final EntityLinkData link : packet.getEntityLinks()) {
-            followServerRide(player, link);
-        }
         // Only the actor this packet made. An older actor under the same runtime ID must not get this packet's data.
         if (entity != null) {
             entity.setAttributes(packet.getAttributes());
             if (packet.getMotion() != null) {
                 player.queueAcknowledgment(new VehicleMotionAck(entity, new Vec3(packet.getMotion())));
-            }
-            // Riders can come with the spawn of the vehicle instead of separate links.
-            for (final EntityLinkData link : packet.getEntityLinks()) {
-                if (link.getFrom() == packet.getUniqueEntityId() && link.getType() != EntityLinkData.Type.REMOVE) {
-                    player.queueAcknowledgment(new PassengerLinkAck(entity.getRuntimeId(), link.getTo(), player.isPlayerEntity(link.getTo()), false,
-                            link.getVehicleAngularVelocity()));
-                }
             }
 
             // AddActor puts one move and its motion into the movement history.
@@ -101,12 +91,21 @@ public class ServerEntityPackets {
                 player.queueAcknowledgment(new FollowerMotionAck(System.nanoTime(), false, entity));
             }
         }
+        this.linkRiders(player, packet.getEntityLinks());
     }
 
     public void onAddPlayer(final BoarPlayer player, final BoarPacketContext context, final AddPlayerPacket packet) {
         player.staticSeatTracker.retire(player, packet.getRuntimeEntityId(), packet.getUniqueEntityId());
         this.handleEntityAdd(player, "minecraft:player", packet.getRuntimeEntityId(), packet.getUniqueEntityId(), packet.getPosition(), packet.getMetadata(),
                 packet.getRotation().getX(), packet.getRotation().getY(), packet.getRotation().getZ());
+        this.linkRiders(player, packet.getEntityLinks());
+    }
+
+    // The client gives each link of a spawn to its handler of SetActorLinkPacket (AddActorPacket at 1030d2af4, AddPlayerPacket in 1030d2fa0).
+    private void linkRiders(final BoarPlayer player, final List<EntityLinkData> links) {
+        for (final EntityLinkData link : links) {
+            VehiclePackets.link(player, link);
+        }
     }
 
     public void onMotionHints(final BoarPlayer player, final BoarPacketContext context, final MotionPredictionHintsPacket packet) {
