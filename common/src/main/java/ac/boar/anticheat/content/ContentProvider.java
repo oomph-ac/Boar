@@ -3,7 +3,6 @@ package ac.boar.anticheat.content;
 import ac.boar.anticheat.data.block.BlockStateFactory;
 import ac.boar.anticheat.data.effect.EffectProvider;
 import ac.boar.anticheat.data.enchantment.EnchantmentProvider;
-import ac.boar.anticheat.data.inventory.ItemStackProvider;
 import ac.boar.anticheat.util.ReferencePopulator;
 import ac.boar.mappings.block.Block;
 import ac.boar.mappings.block.BlockMappings;
@@ -29,8 +28,6 @@ public interface ContentProvider<T> {
     PropertyProvider propertyProvider();
 
     ItemMappings loadItemMappings();
-
-    ItemStackProvider itemStackProvider();
 
     EffectProvider effectProvider();
 
