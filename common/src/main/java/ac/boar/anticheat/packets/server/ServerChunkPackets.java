@@ -4,7 +4,6 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.types.BlockEntityUpdateAck;
 import ac.boar.anticheat.ack.types.BlockUpdateAck;
 import ac.boar.anticheat.ack.types.ChunkLoadAck;
-import ac.boar.anticheat.ack.types.ChunkRestoreAck;
 import ac.boar.anticheat.ack.types.ChunkRadiusUpdateAck;
 import ac.boar.anticheat.ack.types.RequestedChunkLoadAck;
 import ac.boar.anticheat.ack.types.SubChunkLoadAck;
@@ -106,13 +105,7 @@ public class ServerChunkPackets {
             }
         }
 
-        final ChunkLoadAck ack = new ChunkLoadAck(packet.getChunkX(), packet.getChunkZ(), dimension, sections, knownSections);
-        if (player.pendingDimensionSwitches > 0) {
-            player.queueAcknowledgment(ack);
-        } else {
-            player.undoIfDropped(() -> new ChunkRestoreAck(player.compensatedWorld.saveChunk(packet.getChunkX(), packet.getChunkZ())));
-            player.dispatchAcknowledgment(ack);
-        }
+        player.queueAcknowledgment(new ChunkLoadAck(packet.getChunkX(), packet.getChunkZ(), dimension, sections, knownSections));
     }
 
     public static void onSubChunk(final BoarPlayer player, final BoarPacketContext context, final SubChunkPacket packet) {
@@ -166,13 +159,7 @@ public class ServerChunkPackets {
                 section = Boar.getInstance().getChunkCache().allAirSection(airId);
             }
 
-            final SubChunkLoadAck ack = new SubChunkLoadAck(chunkX, chunkZ, sectionY, dimension, section, known);
-            if (player.pendingDimensionSwitches > 0) {
-                player.queueAcknowledgment(ack);
-            } else {
-                player.undoIfDropped(() -> new ChunkRestoreAck(player.compensatedWorld.saveChunk(chunkX, chunkZ)));
-                player.dispatchAcknowledgment(ack);
-            }
+            player.queueAcknowledgment(new SubChunkLoadAck(chunkX, chunkZ, sectionY, dimension, section, known));
         }
     }
 
@@ -212,13 +199,7 @@ public class ServerChunkPackets {
         // The client asks for the sections below the limit, all of them with a limit of -1, and fills the others of a new column with air (LevelChunk::setClientNeedsToRequestSubchunks 0x10a09daac).
         final int firstAirSection = packet.getSubChunkLimit() < 0 ? dimension.height() >> 4 : packet.getSubChunkLimit();
         final BoarChunkSection air = Boar.getInstance().getChunkCache().allAirSection(player.gameContent.blocks().airId());
-        final RequestedChunkLoadAck ack = new RequestedChunkLoadAck(packet.getChunkX(), packet.getChunkZ(), dimension, firstAirSection, air);
-        if (player.pendingDimensionSwitches > 0) {
-            player.queueAcknowledgment(ack);
-        } else {
-            player.undoIfDropped(() -> new ChunkRestoreAck(player.compensatedWorld.saveChunk(packet.getChunkX(), packet.getChunkZ())));
-            player.dispatchAcknowledgment(ack);
-        }
+        player.queueAcknowledgment(new RequestedChunkLoadAck(packet.getChunkX(), packet.getChunkZ(), dimension, firstAirSection, air));
     }
 
     public static void onLoadingScreen(final BoarPlayer player, final BoarPacketContext context, final ServerboundLoadingScreenPacket packet) {
