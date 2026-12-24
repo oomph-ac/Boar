@@ -9,14 +9,12 @@ import ac.boar.mappings.block.BlockMappings;
 import org.cloudburstmc.math.vector.Vector3i;
 
 /**
- * Collects one-way collision shapes (doors, trapdoors, fence gates) from the blocks an actor's box is inside, after its move.
- * Called for the player in the block-inside pass (EntityTicker.applyEffectsFromBlocks) and for the boat box (BoatTicker.simulate).
+ * Collects one-way collision shapes (doors, trapdoors, fence gates) from the blocks an actor's box is inside.
  */
 public final class OneWayCollision {
     private OneWayCollision() {}
 
-    private static void collectInsideBlock(final BoarPlayer player, final DepenetrationComponent depenetration, final Box actorBox, final BoarBlockState state,
-                                           final Vector3i position) {
+    public static void collectInsideBlock(final BoarPlayer player, final DepenetrationComponent depenetration, final Box actorBox, final BoarBlockState state, final Vector3i position) {
         final Block block = state.block();
         final BlockMappings mappings = BlockMappings.get();
         if (!mappings.getDoorBlocks().contains(block) && !mappings.getTrapDoorBlocks().contains(block) && !mappings.getFenceGateBlocks().contains(block)) {
