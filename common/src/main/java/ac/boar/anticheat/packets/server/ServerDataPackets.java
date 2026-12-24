@@ -232,6 +232,10 @@ public class ServerDataPackets {
                     }
                 }
             }
+            // The client takes Boar's own packet with a correction only when its speed at that tick was another one (History::AttributeReplay::getAdvanceFrameResult 1029db58c), and then it has Boar's.
+            if (context.sender() == BoarPacketContext.Sender.BOAR) {
+                return;
+            }
             // sometimes the attribute list can be immutable
             List<AttributeData> attributes = new ArrayList<>(packet.getAttributes());
             attributes.replaceAll(ServerDataPackets::stripModifiers);
