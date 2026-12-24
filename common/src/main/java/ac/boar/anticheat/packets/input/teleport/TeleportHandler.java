@@ -328,22 +328,23 @@ public class TeleportHandler {
             maxLength = Math.max(maxLength, 0.5F * maxLength + 0.85F);
             liftFrom = Float.MAX_VALUE;
         }
-        // A bounce off a floor turns back up the fall the input starts with, at most all of it off a bouncing block and at most the player's bounciness times it off any floor. On the run's first input that fall is at most 0.5 under the velocity the run starts from, and after it the last input's.
-        final float margin = first ? EXEMPT_VELOCITY_MARGIN : 0, bounciness = player.attributes.get(Attribute.BOUNCINESS).getValue();
+        // A bounce off a floor turns back up the fall the input starts with, at most all of it off a bouncing block and at most the player's bounciness times it off any floor. On the run's first input that fall is at most 0.5 under the velocity the run starts from, and after it the last input's. A glide pulls the player down before it moves.
+        final boolean glides = gliding && !water && !lava;
+        final float fall = (first ? EXEMPT_VELOCITY_MARGIN : 0) - velocity.y + (glides ? player.getGlideGravity() : 0), bounciness = player.attributes.get(Attribute.BOUNCINESS).getValue();
         // The client moves up or down before it moves sideways, so it can bounce off a block that it leaves in the same tick.
         final Vec3 beforeSideways = new Vec3(start.x, end.y, start.z);
         final boolean freeBeforeSideways = freeOverGround(player, start.x, end.y, start.z);
         if (bounceUnder(player, end) || freeBeforeSideways && bounceUnder(player, beforeSideways)) {
-            lift = Math.max(lift, margin - velocity.y);
+            lift = Math.max(lift, fall);
         }
         if (bounciness > 0 && (groundUnder(player, end.x, end.y, end.z) || freeBeforeSideways && groundUnder(player, start.x, end.y, start.z))) {
-            lift = Math.max(lift, (margin - velocity.y) * bounciness);
+            lift = Math.max(lift, fall * bounciness);
         }
         final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
         if (levitation != null) {
-            // After the move the levitation keeps 0.8 of the velocity, also of a jump, a climb or a bounce, and adds 0.01 for each level, before the drag of the air.
-            final float levitated = Math.max(velocity.y, Math.max(maxY, lift)) * 0.8F + (levitation.getAmplifier() + 1) * 0.01F;
-            lift = Math.max(lift, water || lava || collided && climber ? levitated : levitated * player.getVerticalDrag());
+            // After the move, and before the drag of the air (a glide's drag comes before the move), the levitation keeps 0.8 of the velocity, also of a jump, a climb or a bounce, and adds 0.01 for each level.
+            final float levitated = Math.max(glides ? maxY : Math.max(velocity.y, maxY), lift) * 0.8F + (levitation.getAmplifier() + 1) * 0.01F;
+            lift = Math.max(lift, water || lava || glides || collided && climber ? levitated : levitated * player.getVerticalDrag());
         }
         maxY = Math.max(maxY, lift);
         GeyserBoost.startEffect(player, startBox);
