@@ -344,9 +344,9 @@ public class CompensatedWorldImpl extends CompensatedWorld {
     }
 
     public boolean hasChunksAt(int i, int j, int k, int l) {
-        for (int q = i; q <= k; ++q) {
-            for (int r = j; r <= l; ++r) {
-                if (this.isChunkLoaded(q, r)) continue;
+        for (int q = i >> 4; q <= k >> 4; ++q) {
+            for (int r = j >> 4; r <= l >> 4; ++r) {
+                if (this.isChunkLoaded(q << 4, r << 4)) continue;
                 return false;
             }
         }

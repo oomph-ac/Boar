@@ -88,9 +88,8 @@ public final class GeyserBoost {
     }
 
     private static boolean isObstructed(final BoarPlayer player, final int x, final int y, final int z) {
-        final BoarBlockState state = player.compensatedWorld.getBlockState(x, y, z, 0);
-        // The client asks for the shape without an entity (isEmissionObstructed 109d2d870), and scaffolding and powder snow have none then.
-        return !state.is(Blocks.SCAFFOLDING) && !state.is(Blocks.POWDER_SNOW) && !state.findCollision(player, Vector3i.from(x, y, z), Box.EMPTY, false).isEmpty();
+        // isEmissionObstructed 109d2d870
+        return !player.compensatedWorld.getBlockState(x, y, z, 0).findCollisionWithoutEntity(player, Vector3i.from(x, y, z)).isEmpty();
     }
 
     // Potent sulfur that erupts, with this many water sources over it

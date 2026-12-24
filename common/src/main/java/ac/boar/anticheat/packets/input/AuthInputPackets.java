@@ -19,6 +19,7 @@ import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.BlockClimberSystem;
+import ac.boar.anticheat.prediction.BlockPosNotificationSystem;
 import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
 import ac.boar.anticheat.prediction.DolphinBoost;
@@ -54,6 +55,7 @@ import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public class AuthInputPackets extends TeleportHandler {
 
@@ -166,6 +168,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("EntityInsideSystem", this::entityInside, TickSystems.Category.RERUN_BY_RETRY)
             .register("MoveTowardsClosestSpaceSystem", this::moveTowardsClosestSpace, TickSystems.Category.RERUN_BY_RETRY)
             .register("BlockClimberSystem", this::blockClimber, TickSystems.Category.RERUN_BY_RETRY)
+            .register("BlockPosNotificationSystem", this::blockPosNotification, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: SpinHitRetry", this::spinHitRetry)
             .register("Boar: DolphinBoost.retry", this::dolphinBoostRetry)
@@ -317,6 +320,7 @@ public class AuthInputPackets extends TeleportHandler {
                         this.processTeleport(player);
                         this.entityInside(tick);
                         this.blockClimber(tick);
+                        this.blockPosNotification(tick);
                         player.getMovementTrace().log("path: the client handled the dismount teleport on the held input; ran that tick, now moving normally");
                     }
                 }
@@ -419,18 +423,28 @@ public class AuthInputPackets extends TeleportHandler {
     }
 
     private boolean entityInside(final InputTick tick) {
+        applyBlocks(tick, EntityInsideSystem::tick);
+        return true;
+    }
+
+    private boolean blockPosNotification(final InputTick tick) {
+        applyBlocks(tick, BlockPosNotificationSystem::tick);
+        return true;
+    }
+
+    // Lets the blocks in or under the player change its velocity.
+    private static void applyBlocks(final InputTick tick, final Consumer<BoarPlayer> system) {
         final BoarPlayer player = tick.player;
         // The client has no movement tick in a column it lacks or on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280). Boar does not model these blocks for a rider.
         if (player.insideUnloadedChunk || player.inLoadingScreen || player.staticSeat != null || player.getVehicleData() != null) {
-            return true;
+            return;
         }
         final Vec3 velocity = player.stateVector.velocity.clone();
-        EntityInsideSystem.tick(player);
+        system.accept(player);
         if (tick.claimedVelocity) {
-            // The claim already has the pushes of these blocks.
+            // The claim already has what these blocks do to the velocity.
             player.stateVector.velocity = velocity;
         }
-        return true;
     }
 
     private boolean moveTowardsClosestSpace(final InputTick tick) {

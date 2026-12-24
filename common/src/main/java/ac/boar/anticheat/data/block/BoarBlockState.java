@@ -70,8 +70,6 @@ public interface BoarBlockState {
         return false;
     }
 
-    void onSteppedOn(BoarPlayer player, Vector3i vector3i);
-
     boolean blocksMotion(BoarPlayer player);
 
     void entityInside(BoarPlayer player, Mutable pos);
@@ -93,6 +91,11 @@ public interface BoarBlockState {
     void updateEntityMovementAfterFallOn(BoarPlayer player, boolean living);
 
     List<Box> findCollision(BoarPlayer player, Vector3i pos, Box playerAABB, boolean checkAAB);
+
+    // The shape for a client system that names no entity, for which scaffolding (ScaffoldingBlock::getCollisionShape 109d46560) and powder snow (PowderSnowBlock::getCollisionShape 109d2e484) have none
+    default List<Box> findCollisionWithoutEntity(BoarPlayer player, Vector3i pos) {
+        return this.is(Blocks.SCAFFOLDING) || this.is(Blocks.POWDER_SNOW) ? List.of() : this.findCollision(player, pos, Box.EMPTY, false);
+    }
 
     List<Box> getCollisionBoxes();
 
