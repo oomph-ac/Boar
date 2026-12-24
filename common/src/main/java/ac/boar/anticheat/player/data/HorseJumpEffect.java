@@ -17,9 +17,14 @@ public final class HorseJumpEffect {
     }
 
     public void update(final int amplifier, final int rawDuration, final long sentInput, final long ackInput) {
+        final int duration = rawDuration < 0 || rawDuration == Integer.MAX_VALUE ? Integer.MAX_VALUE : rawDuration + 1;
+        // The client keeps a stronger effect, and one as strong that lasts as long (Actor::addEffect 108cefa5c).
+        if (this.known() && this.duration > 0 && (amplifier < this.amplifier || amplifier == this.amplifier && duration <= this.duration)) {
+            return;
+        }
         this.amplifier = amplifier;
         this.expiredThisTick = false;
-        this.duration = rawDuration < 0 || rawDuration == Integer.MAX_VALUE ? Integer.MAX_VALUE : rawDuration + 1;
+        this.duration = duration;
         this.uncertainty = sentInput < 0 || ackInput < sentInput ? Long.MAX_VALUE : ackInput - sentInput + 1;
     }
 
