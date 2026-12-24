@@ -100,8 +100,8 @@ public final class CachedEntityState {
         this.locallySimulatedPose = true;
     }
 
-    // Only a finished boat simulation step sets this. Keep its moved box edges. They may not survive a trip through the center point.
-    public void setSimulatedBoatState(Vec3 previous, Vec3 position, Box box) {
+    // Only a finished simulation step sets this. Keep its moved box edges. They may not survive a trip through the center point.
+    public void setSimulatedState(Vec3 previous, Vec3 position, Box box) {
         if (box == null || !MathUtil.finite(previous) || !MathUtil.finite(position)
                 || !Float.isFinite(box.minX) || !Float.isFinite(box.minY) || !Float.isFinite(box.minZ)
                 || !Float.isFinite(box.maxX) || !Float.isFinite(box.maxY) || !Float.isFinite(box.maxZ)) {
