@@ -2,6 +2,8 @@ package ac.boar.anticheat.packets.input;
 
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.block.BoarBlockState;
+import ac.boar.anticheat.data.vanilla.Attribute;
+import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import ac.boar.anticheat.ack.types.DimensionSwitchAck;
@@ -351,11 +353,6 @@ public class AuthInputPackets extends TeleportHandler {
             player.getMovementTrace().log("path: teleport, skipped ordinary travel");
         } else if (player.staticSeat != null && player.staticSeat.prepare(player, packet)) {
             // Static seat does not move.
-        } else if (player.dead && player.certainVelocity == null) {
-            // From vanilla client - Player::isImmobile is true at 0 health unless the knocked-back-on-death flag is set, and the
-            // client reports a fixed position with a zero delta
-            player.getMovementTrace().log("path: dead, no movement expected");
-            processImmobile(player);
         } else if (player.inLoadingScreen) {
             // Prevent abuse with clients that decide to never send the end loading screen for whatever reason (???)
             // The client itself is immobile on a dimension change (LocalPlayer::changeDimension adds ActorIsImmobileFlagComponent)
@@ -375,7 +372,7 @@ public class AuthInputPackets extends TeleportHandler {
                     + " sinceLoadingScreen=" + player.sinceLoadingScreen + ")");
             processExempted(player);
         } else if (player.isImmobile()) {
-            // In a sleep, and from the first input after the NO_AI flag, the client's MobTravelImmobileFilterSystem removes the player's travel and ImmobileSystem::doImmobileSystem (104a529ec) zeroes its velocity, a knockback included.
+            // In a sleep, at 0 health, and from the first input after the NO_AI flag, the client's MobTravelImmobileFilterSystem removes the player's travel and ImmobileSystem::doImmobileSystem (104a529ec) zeroes its velocity, a knockback included.
             player.getMovementTrace().log("path: immobile, no movement expected");
             // SetPreviousPositionSystem still runs.
             player.stateVector.prevPosition = player.stateVector.position.clone();
@@ -800,7 +797,7 @@ public class AuthInputPackets extends TeleportHandler {
         }
         Boar.debug(player.getSession().name() + ": [movement-debug] queued server teleport source=MovePlayerPacket mode="
                 + packet.getMode() + " cause=" + packet.getTeleportationCause() + " pos=" + packet.getPosition()
-                + " tick=" + player.tick + " dead=" + player.dead, Boar.DebugMessage.WARNING);
+                + " tick=" + player.tick + " dead=" + player.isDead(), Boar.DebugMessage.WARNING);
         final TeleportData.Source source = switch (packet.getMode()) {
             case NORMAL -> TeleportData.Source.MOVE_PLAYER_NORMAL;
             case RESPAWN -> TeleportData.Source.MOVE_PLAYER_RESPAWN;
@@ -862,7 +859,15 @@ public class AuthInputPackets extends TeleportHandler {
             player.getVehicleData().invalidateMatchedClaim(player.tick + 1);
             player.getVehicleData().boatTakeover = null;
         }
-        // SERVER_SEARCHING is sent on death. SERVER_READY is sent once the client asked to respawn.
-        player.dead = ack.state() == RespawnPacket.State.SERVER_SEARCHING;
+        // The client puts a dead player back into the world at SERVER_READY (Player::respawn 1094606b8), and resets it (Player::resetUserPos 10944b3e4).
+        if (ack.state() == RespawnPacket.State.SERVER_READY && player.isDead()) {
+            final AttributeInstance health = player.attributes.get(Attribute.HEALTH);
+            health.setValue(health.getMaximum());
+            player.hunger = 20;
+            player.mobEffects.activeEffects.clear();
+            player.actorDataFlag.set(EntityFlag.GLIDING, false);
+            player.actorDataFlag.set(EntityFlag.SWIMMING, false);
+            player.fallDistance.fallDistance = 0;
+        }
     }
 }

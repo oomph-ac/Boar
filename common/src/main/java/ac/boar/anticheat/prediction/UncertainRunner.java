@@ -83,7 +83,7 @@ public class UncertainRunner {
         if (this.player.disableMitigations()) {
             return "mitigations-disabled";
         }
-        if (this.player.dead) {
+        if (this.player.isDead()) {
             return "dead";
         }
         if (this.player.inLoadingScreen) {
