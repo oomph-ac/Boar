@@ -16,6 +16,7 @@ public record PlayerMetadataAck(Float width, Float height, Float scale, Map<Enti
 
     @Override
     public void discard(BoarPlayer player) {
-        player.unansweredServerFlags.remove(this.flags);
+        // An equal one of the same tick can wait before it.
+        player.unansweredServerMetadata.removeIf(metadata -> metadata == this);
     }
 }

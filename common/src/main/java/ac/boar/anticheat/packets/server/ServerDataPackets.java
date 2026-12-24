@@ -192,7 +192,6 @@ public class ServerDataPackets {
             // Only the flags the server sent, since the client's version may not know the others of a word.
             player.lastServerFlags.keySet().removeIf(words::containsKey);
             player.lastServerFlags.putAll(flags);
-            player.unansweredServerFlags.add(words);
             if (words.containsKey(EntityFlag.USING_ITEM)) {
                 player.getItemInUse().onServerFlagsSent(words.get(EntityFlag.USING_ITEM));
             }
@@ -209,6 +208,7 @@ public class ServerDataPackets {
                     + " flags=" + words
                     + " width=" + width + " height=" + height + " scale=" + scale);
         }
+        player.unansweredServerMetadata.add(acknowledgment);
         player.queueAcknowledgment(acknowledgment);
     }
 
@@ -388,8 +388,8 @@ public class ServerDataPackets {
                     + " flags=" + ack.flags()
                     + " current=" + player.actorDataFlag.cloneFlags());
         }
+        player.unansweredServerMetadata.remove(ack);
         if (ack.flags() != null) {
-            player.unansweredServerFlags.remove(ack.flags());
             final Boolean using = ack.flags().get(EntityFlag.USING_ITEM);
             if (using != null) {
                 if (using) {
