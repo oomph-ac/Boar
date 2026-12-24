@@ -9,11 +9,15 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
+import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.teleport.data.TeleportData;
+import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.InteractPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
@@ -84,7 +88,7 @@ public class VehiclePackets {
         if (link.getType() == EntityLinkData.Type.REMOVE) {
             // A dismount teleport, if any, was sent during this ride, before the link was removed.
             final VehicleData vehicle = player.getVehicleData();
-            player.queueAcknowledgment(new VehicleClearAck(vehicleUniqueId, vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick), link.isImmediate() || link.isRiderInitiated()));
+            player.queueAcknowledgment(new VehicleClearAck(vehicleUniqueId, vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick), link.isImmediate(), link.isRiderInitiated()));
             return;
         }
 
@@ -119,11 +123,37 @@ public class VehiclePackets {
         return false;
     }
 
-    // For a rider with an exit flag, and when the vehicle is removed, the client looks for the exit from the vehicle. Where Boar cannot tell where that search ends, it puts the rider at the vehicle's feet while it simulates the vehicle's body.
-    public static void leaveAtVehicle(final BoarPlayer player, final VehicleData vehicle) {
-        if (vehicle.boarSimulatesRide) {
-            player.setPos(vehicle.body.position().clone());
+    // Where the client puts a rider that the server takes off its vehicle with the rider-initiated bit, or else with the immediate bit or by removing the vehicle.
+    // Null when the rider stays at its last seat.
+    public static ExitVehicleSystem.Exit takenOff(final BoarPlayer player, final VehicleData vehicle, final boolean riderInitiated) {
+        final EntityCache mount = vehicle.mountedEntity;
+        // The client looks for no place for a rider of a vehicle that only the server dismounts (DoesServerAuthOnlyDismountFlagComponent).
+        if (vehicle.riderSeat == null || mount == null || mount.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT)) {
+            return null;
         }
+        // The place that the client searches from, and the vehicle's move in its last tick
+        final Vec3 actor, move;
+        final float yaw;
+        final FollowerHistory history = mount.getFollowerHistory();
+        if (vehicle.boarSimulatesRide) {
+            final Vec3 position = vehicle.body.position();
+            actor = position.up(mount.getYOffset());
+            move = position.subtract(vehicle.ticks < 2 ? vehicle.position : vehicle.prevPosition);
+            yaw = vehicle.actorRotation.yaw;
+        } else if (history != null && history.tickedAt(player.tick)) {
+            // The client shows the vehicle on its way to this place, but searches from the place itself. For the vehicle's last move it takes the way that is left.
+            actor = history.target();
+            move = actor.subtract(new Vec3(history.renderX(), history.renderY(), history.renderZ()));
+            yaw = history.targetYaw();
+        } else if (mount.getCurrent() != null) {
+            actor = mount.getCurrent().getPos().up(mount.getYOffset());
+            move = mount.getCurrent().getPos().subtract(mount.getCurrent().getPrevPos());
+            yaw = mount.getYaw();
+        } else {
+            return null;
+        }
+        final Vec3 seat = MathUtil.seatPosition(actor, yaw, player.seatOffset);
+        return riderInitiated ? ExitVehicleSystem.beside(player, actor, seat, move) : ExitVehicleSystem.over(player, actor, seat);
     }
 
     public static void applyPassengerLink(final BoarPlayer player, final PassengerLinkAck ack) {
@@ -160,8 +190,10 @@ public class VehiclePackets {
         }
 
         cache.getHorseGround().controlTransition();
-        // A back seat rider moves to the front when the rider in front leaves, without a new link.
-        updateDriver(player, cache);
+        // A back seat rider moves to the front when the rider in front leaves, without a new link. Not for the player's own removal: a driver change restarts the tick count, and the exit needs the vehicle's last move.
+        if (!ack.remove() || ack.riderUniqueId() != player.uniqueEntityId) {
+            updateDriver(player, cache);
+        }
     }
 
     public static void updateDriver(BoarPlayer player, EntityCache cache) {
@@ -209,10 +241,11 @@ public class VehiclePackets {
             return;
         }
         vehicle.invalidateJumpInputUnlessLeaving(player);
-        // Without the rider-initiated or the immediate bit, Actor::stopRiding (0x108cd32c4) gives the rider no exit flag, as with Geyser's link removal.
-        // ExitVehicleSystemImpl::_tickExitVehicle (0x10519c508) then leaves the rider where its last tick seated it, also when it drove the vehicle.
-        if (!endRide(player, vehicle, ack.lastTeleport()) && ack.exitBit()) {
-            leaveAtVehicle(player, vehicle);
+        // Decide the exit before endRide. It reads the ride and the seat.
+        // Without the rider-initiated or the immediate bit, Actor::stopRiding (0x108cd32c4) gives the rider no exit flag, as with Geyser's link removal, and the rider stays where its last tick seated it, also when it drove the vehicle.
+        final ExitVehicleSystem.Exit exit = ack.immediate() || ack.riderInitiated() ? takenOff(player, vehicle, ack.riderInitiated()) : null;
+        if (!endRide(player, vehicle, ack.lastTeleport()) && exit != null) {
+            exit.place(player);
         }
     }
 
