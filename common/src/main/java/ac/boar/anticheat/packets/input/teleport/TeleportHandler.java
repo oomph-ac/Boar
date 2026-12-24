@@ -93,17 +93,22 @@ public class TeleportHandler {
 
     // The client does not move the player in a column it lacks, and keeps its velocity for the tick after the column arrives: InitialTickFilterSystem::validChunkFilterTickEntity
     // (0x104a540bc) only removes the movement tick and copies the position into the previous one, so posDelta stays. A knockback the client took meanwhile is that velocity.
-    // With mitigations off Boar takes the claimed position, as on every other input, so a claim that leaves the column is predicted from where it is.
     protected void processUnloaded(BoarPlayer player) {
+        this.processSkipped(player);
+        // With mitigations off Boar takes the claimed position, as on every other input, so a claim that leaves the column is predicted from where it is.
+        if (player.disableMitigations()) {
+            player.setPos(player.claim.position().clone());
+            player.nativeOriginY = player.claim.nativeOriginY();
+        }
+    }
+
+    // An input without a movement tick in the client: the player stays where it is, and keeps its velocity.
+    protected void processSkipped(BoarPlayer player) {
         if (player.certainVelocity != null) {
             player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
             player.certainVelocity = null;
         }
         player.bestPossibility = Vector.NONE;
-        if (player.disableMitigations()) {
-            player.setPos(player.claim.position().clone());
-            player.nativeOriginY = player.claim.nativeOriginY();
-        }
     }
 
     // An exempt input writes the claimed position into the player's state, and the claimed velocity, which Boar never checked, only within what the client can reach this tick.
