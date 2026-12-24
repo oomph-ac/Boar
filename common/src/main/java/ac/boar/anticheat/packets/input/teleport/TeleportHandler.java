@@ -60,8 +60,13 @@ public class TeleportHandler {
             teleports.tickInterpolation();
             player.getMovementTrace().log("teleport: interpolation remaining=" + teleports.getInterpolationTicks() + " origin=" + next);
         }
-        final boolean skipTravel = teleports.takeSkipTravel();
-        final boolean applyInput = teleports.takeApplyTeleportInput();
+        // The client keeps the tick of a teleport until it has the chunk there (RemoveFromAllEntitiesInViewSystem 101675a80 takes HasTeleportedFlagComponent only from an actor with a movement tick), but loses it on a loading screen.
+        final boolean waitsForChunk = player.insideUnloadedChunk && !player.inLoadingScreen;
+        if (!waitsForChunk && player.standingInputs > 0 && makesAWholeTick(player)) {
+            teleports.dropTeleportTick();
+        }
+        final boolean skipTravel = !waitsForChunk && teleports.takeSkipTravel();
+        final boolean applyInput = skipTravel && teleports.takeApplyTeleportInput();
         if (skipTravel) {
             if (player.certainVelocity != null) {
                 player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
@@ -78,6 +83,13 @@ public class TeleportHandler {
             teleports.updateLastKnownValid(player.nativePosition());
         }
         return skipTravel;
+    }
+
+    // Only the client knows how long its loading screen lasts, so its first input that changes tells whether the screen took the tick of a teleport: the player neither moves nor falls in that tick.
+    private static boolean makesAWholeTick(final BoarPlayer player) {
+        final Vec3 velocity = player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.stateVector.velocity;
+        final float limit = player.getPosAcceptanceLimit();
+        return player.claim.position().distanceTo(player.stateVector.position) >= limit || player.claim.delta().y <= velocity.y - limit;
     }
 
     // The client has no movement tick on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280), and names the same place and velocity in each input from the end of the screen to its first movement tick.
