@@ -78,9 +78,6 @@ public final class HorseJumpInput {
                 this.bar = old < 9 ? (float) this.counter * 0.1F : (2.0F / (float) (old - 8)) * 0.1F + 0.8F;
                 this.barKnown = this.counterKnown;
             } else {
-                if (vehicle.ticks == 0 || vehicle.horseMountWindow != VehicleData.HorseMountWindow.NONE) {
-                    vehicle.horseMountWindow = VehicleData.HorseMountWindow.RELEASED;
-                }
                 // VehicleData.matchesMountedEntity(null) is false.
                 if (vehicle.matchesMountedEntity(vehicle.mountedEntity)) {
                     vehicle.mountedEntity.getHorseImmobility().markSlidingPossible();
