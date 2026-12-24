@@ -169,7 +169,8 @@ public class AuthInputPackets extends TeleportHandler {
             .register("LocalPlayer::aiStep, the stop of a flight that landed", this::flightLanding)
             .register("Boar: Prediction.onPredictedInput", this::predictedInput)
             .register("Boar: chunks after the move", this::chunksAfterMove)
-            .register("TickMovementEffectsSystem, then Boar: the judge", this::postPrediction)
+            .register("TickMovementEffectsSystem", this::tickMovementEffects)
+            .register("Boar: MovementJudge.judge", this::judge)
             .register("TickMobEffectsSystem", this::tickMobEffects);
 
     private boolean itemInUsePreTick(final InputTick tick) {
@@ -499,8 +500,13 @@ public class AuthInputPackets extends TeleportHandler {
         return true;
     }
 
-    private boolean postPrediction(final InputTick tick) {
-        LegacyAuthInputPackets.doPostPrediction(tick.player, tick.packet);
+    private boolean tickMovementEffects(final InputTick tick) {
+        tick.player.postTick();
+        return true;
+    }
+
+    private boolean judge(final InputTick tick) {
+        MovementJudge.judge(tick.player, tick.packet);
         return true;
     }
 
