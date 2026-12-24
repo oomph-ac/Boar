@@ -45,15 +45,14 @@ public class EntityTicker {
     public void baseTick() {
         player.inBlockState = null;
 
-        this.updateWaterState();
-        this.updateHeadInWater();
+        this.updateHeadInWater(this.updateWaterState());
         this.updateSwimming();
     }
 
-    protected void updateHeadInWater() {
+    protected void updateHeadInWater(final boolean waterFound) {
         player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, false);
         // ref from LiquidPhysicsSystem::_liquidBlockFetch and UnderWaterSensingSystem::doUnderWaterSensing
-        if (!player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE)) {
+        if (!waterFound) {
             player.getMovementTrace().log("head water: body contact=false, headInWater=false");
             return;
         }
@@ -102,29 +101,31 @@ public class EntityTicker {
     private record FluidContact(boolean found, float height) {
     }
 
-    private void updateWaterState() {
+    // Returns whether water was found, with lava or not. With lava in the box too the player is only in lava (InWaterSensingSystem::doInWaterSensing 104a53828), but its eyes can still be in the water.
+    private boolean updateWaterState() {
         player.fluidHeight.clear();
         player.selectedFluid = Fluid.EMPTY;
         player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, false);
         if (player.isRegionUnloaded()) {
-            return;
+            return false;
         }
 
         // LiquidPhysicsSystem::_liquidBlockFetch
         final List<FluidFlowEntry> entries = new ArrayList<>();
         final FluidContact lava = this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.LAVA, entries, true);
         final FluidContact water = this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.WATER, lava.found() ? null : entries, true);
-        player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, water.found());
         player.fluidHeight.put(Fluid.LAVA, lava.height());
         player.fluidHeight.put(Fluid.WATER, water.height());
         player.selectedFluid = lava.found() ? Fluid.LAVA : water.found() ? Fluid.WATER : Fluid.EMPTY;
-        if (water.found()) {
+        player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, player.selectedFluid == Fluid.WATER);
+        if (player.selectedFluid == Fluid.WATER) {
             player.fallDistance.fallDistance = 0;
-        } else if (lava.found()) {
+        } else if (player.selectedFluid == Fluid.LAVA) {
             // LavaResetFallDistanceSystem (104acb4e4)
             player.fallDistance.fallDistance *= 0.5F;
         }
         this.applyFluidPush(entries);
+        return water.found();
     }
 
     // Returns false when the push is skipped since the fluid state is not updated in that case
