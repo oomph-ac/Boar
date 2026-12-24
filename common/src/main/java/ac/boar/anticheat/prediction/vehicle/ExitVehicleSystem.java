@@ -203,12 +203,6 @@ public final class ExitVehicleSystem {
             return null;
         }
         final String identifier = definition.getIdentifier();
-        // The server's custom block definitions have no block_archetype or traits.
-        // The client registers them as plain BlockType (flags 0x200000, climbable bit 47 clear).
-        // Other custom definition formats stay unknown until we know their client flags.
-        if (!identifier.startsWith("minecraft:") && !identifier.startsWith("cubecraft:")) {
-            return null;
-        }
         final var block = state.block();
         if (block == null) {
             return null;

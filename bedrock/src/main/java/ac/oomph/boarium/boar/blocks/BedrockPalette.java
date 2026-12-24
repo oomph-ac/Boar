@@ -262,7 +262,7 @@ public final class BedrockPalette {
         }
     }
 
-    // A new block mapping of this palette, which holds it until it is released. Boar only guesses the shape of a block that is not a vanilla state, so rawIdDefined is false for it.
+    // A new block mapping of this palette, which holds it until it is released.
     BlockMappingInfo mappingInfo() {
         return this.mappingInfo((Key) null);
     }
@@ -293,7 +293,7 @@ public final class BedrockPalette {
                     int entry = this.entry(runtimeId);
                     return this.isVanilla(entry) ? this.vanilla.jumps[entry] : HorseJumpMaterial.NONE;
                 },
-                runtimeId -> this.isVanilla(this.entry(runtimeId)));
+                runtimeId -> this.isKnown(this.entry(runtimeId)));
         this.hold();
         return info;
     }
@@ -679,6 +679,12 @@ public final class BedrockPalette {
 
     private boolean isVanilla(int id) {
         return id >= 0 && id < this.vanilla.table.paletteSize();
+    }
+
+    // Whether Boar has the shape and the other values of this entry, and guesses none of them
+    private boolean isKnown(int entry) {
+        int block = entry >= FIRST_CUSTOM_ID ? this.customBlock(entry) : -1;
+        return this.isVanilla(entry) || block >= 0 && this.customBlocks[block].collision().guess() == null && this.customBlocks[block].components().guess() == null;
     }
 
     private boolean isItemFrame(int runtimeId) {
