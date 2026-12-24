@@ -14,7 +14,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | --- | --- | --- | --- | --- | --- |
 | 1 | `Boar: ItemInUse.preTick` | `PlayerItemInUse.preTick` | Boar | | |
 | 2 | `Player::normalTick, the sleep` | `PlayerSleep.tick` | The sleep part of `Player::normalTick` 1094454cc, which runs before the movement systems of the tick | | |
-| 3 | `MovementInputSystems` | `LegacyAuthInputPackets.processAuthInput` | `CurrentSwimAmountSystem`; `ClientInputUpdateSystem` and `SneakingSystem` for the sneak slowdown; the trigger systems (`IntentSprintTriggerSystem`, `ActionSprintTriggerSystem`, `SwimTriggerSystem`, `FlyTriggerActionSystem`, `StartGlidingActionServerSystem`, `StopGlidingActionServerSystem`, `SneakTriggerActionSystem`); `UpdateHorizontalPoseSystem`; `VanillaOffsetSystem` | `registerActorMovementTickSystems` 101612d14 (`CurrentSwimAmountSystem`); `registerMovementInputSystems` 1015f4928 (the others) | yes |
+| 3 | `MovementInputSystems` | `LegacyAuthInputPackets.processAuthInput` | `CurrentSwimAmountSystem`; `ClientInputUpdateSystem` and `SneakingSystem` for the sneak slowdown; the trigger systems (`IntentSprintTriggerSystem`, `ActionSprintTriggerSystem`, `SwimTriggerSystem`, `FlyTriggerActionSystem`, `StartGlidingActionServerSystem`, `StopGlidingActionServerSystem`, `StopGlidingIntentSystem`, `SneakTriggerActionSystem`); `UpdateHorizontalPoseSystem`; `VanillaOffsetSystem` | `registerActorMovementTickSystems` 101612d14 (`CurrentSwimAmountSystem`); `registerMovementInputSystems` 1015f4928 (the others) | yes |
 | 4 | `Boar: ack debug` | debug log | Boar | | |
 | 5 | `InitialTickFilterSystem::ValidChunkFilter` | `insideUnloadedChunk` | `InitialTickFilterSystem::ValidChunkFilter` (the name string at 10d6a2912; the entity tick `validChunkFilterTickEntity` 104a540bc) | `registerActorMovementTickSystems` 101612d14 | yes |
 | 6 | `Boar: MovementTrace.begin` | `MovementTrace.begin` | Boar | | |
@@ -67,7 +67,7 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | The engines' `finalizeMovement` | In this order: `MobMovementClimb`, the liquid drag of `MobMovementDrag`, `MobMovementLevitate`, `MobMovementGravity`, the other drags of `MobMovementDrag`, `MobMovementFriction`, `MobMovementClimbOutOfLiquid` | `registerActorTravelSystems` 1015ef09c | yes |
 | `GeyserBoost.push` | `LevelChunkTickingSystem` for the effect, `GeyserBoostSystem` | `registerVanillaClientTickingSystems` 10161835c, `registerActorTravelSystems` 1015ef09c | mixed: no for the effect, yes for the push |
 
-The other steps of `aiStep` (the clamp of a very small velocity and the stop of a glide on the ground) have no client system that was found by name.
+The clamp of a very small velocity in `aiStep` has no client system that was found by name.
 
 ## Where Boar's order differs from the client's
 
