@@ -29,7 +29,7 @@ public abstract class PredictionEngine {
         return delta.add(MathUtil.getInputVector(this.input, f, player.actorRotation.yaw));
     }
 
-    // Levitation, which takes the place of the gravity. Returns whether the player has the effect. MobMovementLevitate::tickApplyLevitate (105b867b8)
+    // The step of Levitation, which on the ground, in the air and in a liquid takes the place of the gravity. Returns whether the player has the effect. MobMovementLevitate::tickApplyLevitate (105b867b8)
     protected final boolean levitate() {
         final StatusEffect effect = player.getEffect(Effect.LEVITATION);
         if (effect == null) {
