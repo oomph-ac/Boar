@@ -124,7 +124,7 @@ public final class MovementTrace {
         private final int glideBoostTicks, geyserBoostTicks, dolphinBoostTicks;
         private final boolean dolphinBoost;
         private final float swimAmount, sneakMultiplier;
-        private final int spinAttackTicks, sinceLoadingScreen;
+        private final int spinAttackTicks;
         private final boolean teleporting, pendingCorrection, correctionCooldown, insideUnloadedChunk, inLoadingScreen, dead, riding;
 
         private TickStart(final BoarPlayer player) {
@@ -157,7 +157,6 @@ public final class MovementTrace {
             this.swimAmount = player.swimAmount.swimAmount;
             this.sneakMultiplier = player.sneaking.multiplier;
             this.spinAttackTicks = player.spinAttackTicks;
-            this.sinceLoadingScreen = player.sinceLoadingScreen;
             this.teleporting = player.getTeleportUtil().isTeleporting();
             this.pendingCorrection = player.getTeleportUtil().hasPendingCorrection();
             this.correctionCooldown = player.getTeleportUtil().isCorrectionCooldown();
@@ -191,7 +190,7 @@ public final class MovementTrace {
                     "effects: " + (this.effects.isEmpty() ? "none" : this.effects.stream().map(EffectCopy::toString).collect(Collectors.joining(", ")))
                             + " speedAttr=" + this.speed,
                     "counters: glideBoost=" + this.glideBoostTicks + " geyserBoost=" + this.geyserBoostTicks + " dolphinBoost=" + this.dolphinBoost + " for " + this.dolphinBoostTicks + " swimAmount=" + this.swimAmount + " sneakMultiplier=" + this.sneakMultiplier
-                            + " spinAttack=" + this.spinAttackTicks + " sinceLoadingScreen=" + this.sinceLoadingScreen,
+                            + " spinAttack=" + this.spinAttackTicks,
                     "world: teleporting=" + this.teleporting + " pendingCorrection=" + this.pendingCorrection + " correctionCooldown=" + this.correctionCooldown
                             + " unloadedChunk=" + this.insideUnloadedChunk + " inLoadingScreen=" + this.inLoadingScreen + " dead=" + this.dead
                             + " vehicle=" + this.riding + " box=[" + box.minX + "," + box.minY + "," + box.minZ + " -> " + box.maxX + "," + box.maxY + "," + box.maxZ + "]");

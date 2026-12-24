@@ -9,6 +9,7 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import ac.boar.anticheat.ack.types.DimensionSwitchAck;
 import ac.boar.anticheat.ack.types.RespawnStateAck;
+import ac.boar.anticheat.ack.types.VelocityAck;
 import ac.boar.anticheat.check.impl.prediction.Prediction;
 import ac.boar.anticheat.check.impl.reach.Reach;
 import ac.boar.anticheat.check.impl.badpackets.BadPacketA;
@@ -67,7 +68,6 @@ public class AuthInputPackets extends TeleportHandler {
     }
 
     public void onInput(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
-        player.sinceLoadingScreen++;
         player.inputArrivalNs = System.nanoTime();
         player.getLatencyUtil().observeInputArrival(player.inputArrivalNs);
 
@@ -366,6 +366,7 @@ public class AuthInputPackets extends TeleportHandler {
             player.fallDistance.fallDistance = 0;
         }
         if (player.getVehicleData() != null) {
+            player.standingInputs = 0;
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
         } else if (this.processTeleport(player)) {
@@ -374,21 +375,22 @@ public class AuthInputPackets extends TeleportHandler {
             // Static seat does not move.
         } else if (player.inLoadingScreen) {
             // Prevent abuse with clients that decide to never send the end loading screen for whatever reason (???)
-            // The client itself is immobile on a dimension change (LocalPlayer::changeDimension adds ActorIsImmobileFlagComponent)
+            // The client has no movement tick on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280), so it keeps a velocity that the server sends then.
             player.getMovementTrace().log("path: loading screen, no movement expected");
-            processImmobile(player);
+            processSkipped(player);
         } else if (player.insideUnloadedChunk) {
             player.getMovementTrace().log("path: unloaded chunk, no movement expected");
             if (tick.prediction != null) {
                 tick.prediction.onUnloadedChunkInput();
             }
             processUnloaded(player);
-        } else if (player.isMovementExempted() || player.sinceLoadingScreen < 2 || player.lostStateInput) {
+        } else if (standsAfterLoadingScreen(player)) {
+            player.getMovementTrace().log("path: no movement tick yet after the loading screen, no movement expected");
+            processSkipped(player);
+        } else if (player.isMovementExempted() || player.lostStateInput) {
             // The client moves with the change of a packet whose step threw from the input after its answer, and Boar may have missed part of that change.
             player.getMovementTrace().log("path: exempted (movementExempt=" + player.isMovementExempted()
-                    + " lostStateInput=" + player.lostStateInput
-                    + " inLoadingScreen=" + player.inLoadingScreen
-                    + " sinceLoadingScreen=" + player.sinceLoadingScreen + ")");
+                    + " lostStateInput=" + player.lostStateInput + ")");
             processExempted(player);
             tick.claimedVelocity = true;
         } else if (player.isImmobile()) {
@@ -404,6 +406,20 @@ public class AuthInputPackets extends TeleportHandler {
             tick.rerun = () -> this.systems.tick(tick, TickSystems.Category.RERUN_BY_RETRY);
         }
         return true;
+    }
+
+    // The client names the same place and velocity in each input from the end of its loading screen to its first movement tick.
+    private static boolean standsAfterLoadingScreen(final BoarPlayer player) {
+        if (player.standingInputs == 0) {
+            return false;
+        }
+        final Vec3 velocity = player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.stateVector.velocity;
+        final VelocityAck early = player.getLatencyUtil().unansweredVelocity();
+        final float limit = player.getPosAcceptanceLimit();
+        final boolean stands = player.claim.position().distanceTo(player.stateVector.position) < limit
+                && (player.claim.delta().distanceTo(velocity) < limit || early != null && player.claim.delta().distanceTo(early.motion()) < limit);
+        player.standingInputs = stands ? player.standingInputs - 1 : 0;
+        return stands;
     }
 
     private boolean startVelocity(final InputTick tick) {
@@ -435,8 +451,8 @@ public class AuthInputPackets extends TeleportHandler {
     // Lets the blocks in or under the player change its velocity.
     private static void applyBlocks(final InputTick tick, final Consumer<BoarPlayer> system) {
         final BoarPlayer player = tick.player;
-        // The client has no movement tick in a column it lacks or on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280).
-        if (player.insideUnloadedChunk || player.inLoadingScreen) {
+        // The client has no movement tick in a column it lacks, or from the start of a loading screen to a few inputs after its end (SkipMovementTickOnEntitiesWithComponentSystem 101670280).
+        if (player.insideUnloadedChunk || player.inLoadingScreen || player.standingInputs > 0) {
             return;
         }
         final Vec3 velocity = player.stateVector.velocity.clone();
@@ -870,9 +886,8 @@ public class AuthInputPackets extends TeleportHandler {
         int dimensionId = packet.getDimension();
         final Dimension dimension = DimensionUtil.dimensionFromId(dimensionId);
 
-        // The client moves to this position (LocalPlayer::changeDimension). Without this, holding still in the
-        // loading screen would keep the old position.
-        player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), false, TeleportData.Source.OTHER));
+        // The client puts its feet at this position (Actor::moveTo 108cd05b8), not its eyes as for a MovePlayerPacket.
+        player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()).up(player.getPlayerYOffset()), false, TeleportData.Source.CHANGE_DIMENSION));
         player.pendingDimensionSwitches++;
         player.queueAcknowledgment(new DimensionSwitchAck(dimension, packet.getLoadingScreenId()));
     }
