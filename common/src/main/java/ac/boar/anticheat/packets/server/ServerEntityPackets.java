@@ -10,12 +10,12 @@ import ac.boar.anticheat.ack.types.FollowerMoveAck;
 import ac.boar.anticheat.ack.types.VehicleMotionAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld;
-import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.entity.component.PredictedMovementComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -27,20 +27,17 @@ import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.entity.EntityTypes;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.math.vector.Vector3f;
-import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityEventType;
-import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.*;
 
 import java.util.List;
-import java.util.OptionalInt;
 import java.util.Set;
 
 import static ac.boar.anticheat.packets.other.VehiclePackets.endRide;
-import static ac.boar.anticheat.packets.other.VehiclePackets.leaveAtVehicle;
+import static ac.boar.anticheat.packets.other.VehiclePackets.takenOff;
 import static ac.boar.anticheat.packets.other.VehiclePackets.link;
 
 public class ServerEntityPackets {
@@ -418,16 +415,11 @@ public class ServerEntityPackets {
                 && player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId) == ack.entity()) {
             player.horseJumpInput.invalidate();
             // Decide the exit before endRide. It reads the ride and the seat.
-            final RemovedVehicleExit exit = removedVehicleExit(player, vehicle, ack.entity());
+            final ExitVehicleSystem.Exit exit = takenOff(player, vehicle, false);
             // A removal ends the ride like a link removal, so apply the dismount teleport the same way as in applyVehicleClear.
-            final boolean teleported = endRide(player, vehicle, ack.lastTeleport());
-            if (exit != null && !teleported) {
-                player.setPos(exit.feet());
-                // Store the client's float, like AuthInputPackets.leaveRide.
-                player.nativeOriginY = exit.actorY();
-                player.getMovementTrace().log("ride: vehicle removed, exit at the rider's body point feet=" + exit.feet() + " actorY=" + exit.actorY());
-            } else if (!teleported) {
-                leaveAtVehicle(player, vehicle);
+            if (!endRide(player, vehicle, ack.lastTeleport()) && exit != null) {
+                exit.place(player);
+                player.getMovementTrace().log("ride: vehicle removed, " + exit);
             }
         }
         if (ack.entity() != null) {
@@ -440,46 +432,6 @@ public class ServerEntityPackets {
             }
         }
         player.compensatedWorld.removeEntity(ack.uniqueEntityId(), ack.entity());
-    }
-
-    // The rider's exit pose after the server removed the ridden vehicle: feet position and the actor (eye) Y the client stores.
-    private record RemovedVehicleExit(Vec3 feet, float actorY) {}
-
-    /**
-     * Where the client puts the rider when the server removes the vehicle under it, or null when we cannot tell.
-     * Client: ExitVehicleSystemImpl::_tickExitVehicle, for a vehicle with ActorIsBeingDestroyedFlagComponent. Without
-     * ExitFromPassengerFlagComponent it uses VehicleUtils::testPosFollowingLegacyActorPattern: it tries the vehicle's cell
-     * plus (0,0,0), (0,1,0), (0,2,0). A try fails when VehicleUtils::calculateBlockFloorHeight finds no floor.
-     * When all tries fail, the rider goes to its Body attach point (GetAttachPositionUtility::getAttachPosition),
-     * plus its height offset, plus 0.001 on Y.
-     */
-    private static RemovedVehicleExit removedVehicleExit(final BoarPlayer player, final VehicleData vehicle, final EntityCache entity) {
-        final var current = entity.getCurrent();
-        if (current == null || vehicle.ticks == 0 || VehicleTicker.clientSimulates(player, vehicle)
-                || entity.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT) || current.getPos().distanceTo(current.getPrevPos()) != 0) {
-            return null;
-        }
-        final float y = current.getPos().y + entity.getYOffset();
-        final int cellX = (int) ((float) (int) current.getPos().x + 0.5F), cellY = (int) y, cellZ = (int) ((float) (int) current.getPos().z + 0.5F);
-        for (int dy = -1; dy <= 2; dy++) {
-            if (!knownAir(player, cellX, cellY + dy, cellZ)) {
-                return null;
-            }
-        }
-        final float riderOffset = player.getPlayerYOffset();
-        final float bodyY = player.nativeOriginY - riderOffset + player.dimensions.height() * 0.5F;
-        final float actorY = riderOffset + bodyY + 0.001F;
-        return new RemovedVehicleExit(new Vec3(player.stateVector.position.x, actorY - riderOffset, player.stateVector.position.z), actorY);
-    }
-
-    private static boolean knownAir(final BoarPlayer player, final int x, final int y, final int z) {
-        for (int layer = 0; layer <= 1; layer++) {
-            final OptionalInt raw = player.compensatedWorld.getKnownMappedRawBlockAt(x, y, z, layer);
-            if (raw.isEmpty() || !BoarBlockState.create(player.fromRawBlockId(raw.getAsInt()), Vector3i.from(x, y, z), layer).isAir()) {
-                return false;
-            }
-        }
-        return true;
     }
 
     // An ordinary move (not a teleport or forced move) of this boat while the player is its first passenger.
