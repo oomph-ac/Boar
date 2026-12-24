@@ -68,8 +68,6 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | The engines' `finalizeMovement` | In this order: `MobMovementClimb`, the liquid drag of `MobMovementDrag`, `MobMovementLevitate`, `MobMovementGravity`, the other drags of `MobMovementDrag`, `MobMovementFriction`, `MobMovementClimbOutOfLiquid` | `registerActorTravelSystems` 1015ef09c | yes |
 | `GeyserBoost.push` | `LevelChunkTickingSystem` for the effect, `GeyserBoostSystem` | `registerVanillaClientTickingSystems` 10161835c, `registerActorTravelSystems` 1015ef09c | mixed: no for the effect, yes for the push |
 
-The clamp of a very small velocity in `aiStep` has no client system that was found by name.
-
 ## Where Boar's order differs from the client's
 
 Boar keeps its own order in these places:
