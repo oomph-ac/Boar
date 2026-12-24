@@ -170,13 +170,6 @@ public class LivingTicker extends EntityTicker {
 
         final Vec3 input = this.applyInput(player.input.moveVector());
 
-        // Stop invalid grounded gliding before the jump and travel calculations use it.
-        final boolean stoppedGroundedGlide = player.actorDataFlag.has(EntityFlag.GLIDING) && player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
-        if (stoppedGroundedGlide) {
-            player.getMovementTrace().log("glide: stopped, player is on ground");
-            player.actorDataFlag.set(EntityFlag.GLIDING, false);
-        }
-
         descend(player);
 
         // The jump reads the movement's flight (JumpInputSystemImpl::doJumpInputSystem 104a9f658), so a flying player gets no jump, and no climb either.
@@ -191,8 +184,8 @@ public class LivingTicker extends EntityTicker {
             }
         }
 
-        if (player.actorDataFlag.has(EntityFlag.GLIDING) && (player.getVehicleData() != null || player.hasEffect(Effect.LEVITATION))) {
-            player.getMovementTrace().log("glide: stopped, player has a vehicle or levitation");
+        if (player.actorDataFlag.has(EntityFlag.GLIDING) && player.hasEffect(Effect.LEVITATION)) {
+            player.getMovementTrace().log("glide: stopped, player has levitation");
             player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }
 

@@ -714,13 +714,13 @@ public class PlayerInventoryPackets {
                     cache.pushSlotPrediction(response.getRequestId(), slot, ItemCache.AIR);
                     continue;
                 }
-                // For a slot the request emptied, the client takes the item the slot held before. It takes the response's name too, also under a later request's prediction.
+                // For a slot the request emptied, the client takes the item the slot held before. It takes the response's name and damage too, also under a later request's prediction.
                 final ItemCache predicted = prediction.item().isEmpty() ? prediction.before() : prediction.item();
                 if (predicted.isEmpty()) {
                     continue;
                 }
                 final ItemCache named = predicted.clone();
-                named.setData(withCustomName(predicted.getData(), slotInfo.getCustomName(), slotInfo.getFilteredCustomName()));
+                named.setData(withDamage(withCustomName(predicted.getData(), slotInfo.getCustomName(), slotInfo.getFilteredCustomName()), slotInfo.getDurabilityCorrection()));
                 cache.pushSlotPrediction(response.getRequestId(), slot, withStack(named, slotInfo));
             }
         }
@@ -731,6 +731,12 @@ public class PlayerInventoryPackets {
         final ItemCache cache = item.clone();
         cache.setData(item.getData().toBuilder().count(slotInfo.getCount()).usingNetId(true).netId(slotInfo.getStackNetworkId()).build());
         return cache;
+    }
+
+    // The item with the response's damage (SparseContainerClient::tryPushSlotPrediction 1093c1c64)
+    private static ItemData withDamage(final ItemData item, final int damage) {
+        final NbtMap tag = item.getTag() == null ? NbtMap.EMPTY : item.getTag();
+        return tag.getInt("Damage", 0) == damage ? item : item.toBuilder().tag(tag.toBuilder().putInt("Damage", damage).build()).build();
     }
 
     // The item with the response's custom name, which may differ from the requested one (SparseContainerClient::tryPushSlotPrediction 0x1093c1c64): for a name that is
