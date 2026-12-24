@@ -19,7 +19,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | 5 | `InitialTickFilterSystem::ValidChunkFilter` | `insideUnloadedChunk` | `InitialTickFilterSystem::ValidChunkFilter` (the name string at 10d6a2912; the entity tick `validChunkFilterTickEntity` 104a540bc) | `registerActorMovementTickSystems` 101612d14 | yes |
 | 6 | `Boar: MovementTrace.begin` | `MovementTrace.begin` | Boar | | |
 | 7 | `Boar: Reach.validatePending` | `Reach.validatePending` | Boar | | |
-| 8 | `Boar: BoarPlayer.tick, with TickMobEffectsSystem` | `BoarPlayer.tick` | `TickMobEffectsSystem` for the effects; `DolphinBoostSystem` for the search of a dolphin; Boar for the remote actors | `TickMobEffectsSystem::registerSystems` 1051dc17c, `DolphinBoostSystem::registerSystems` 105147e6c | yes |
+| 8 | `Boar: BoarPlayer.tick, with DolphinBoostSystem` | `BoarPlayer.tick` | `DolphinBoostSystem` for the search of a dolphin; Boar for the remote actors | `DolphinBoostSystem::registerSystems` 105147e6c | yes |
 | 9 | `VehicleManagementSystems` | the ride and dismount code of `AuthInputPackets` | `TryExitVehicleSystem` and `ExitVehicleCleanupSystem`; `ExitVehicleSystem` and the other StopRiding systems | `registerActorNormalTickSystems` 101603b70 (the first two); `registerVehicleManagementSystems` 10160c62c (the others) | yes for the first two; no for `ExitVehicleSystem` and most StopRiding systems |
 | 10 | `Boar: follower histories` | `BoarPlayer.tickFollowerHistories` | Boar; `BoatMoveFrictionSystem` for the ticks under water of the boats this player does not steer | `BoatMove::registerMoveIntentSystems` 105b37620 | yes (`BoatMoveFrictionSystem`) |
 | 11 | `Boar: path of the input` | vehicle, teleport, seat, loading screen, unloaded chunk, exempt, immobile (dead, NO_AI or a sleep), or prediction | Boar. The dead, loading screen and immobile paths copy `MobTravelImmobileFilterSystem` and `ImmobileSystem`. | `registerActorAiStepSystems` 1015fc6a4 (`MobTravelImmobileFilterSystem`, `ImmobileSystem`) | yes (`ImmobileSystem`) |
@@ -37,8 +37,9 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | 23 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
 | 24 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
 | 25 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide, geyser and dolphin boosts (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
+| 26 | `TickMobEffectsSystem` | `BoarPlayer.tickEffects` | `TickMobEffectsSystem` | `TickMobEffectsSystem::registerSystems` 1051dc17c | yes |
 
-Steps 12 to 21 and step 23 run only on the prediction path, but step 15 runs on every path with the player's column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it.
+Steps 12 to 21 and step 23 run only on the prediction path, but step 15 runs on every path with the player's column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it, but counts the effects itself.
 
 ## Inside step 13: PlayerTicker.tick
 
@@ -72,6 +73,5 @@ The other steps of `aiStep` (the clamp of a very small velocity and the stop of 
 Boar keeps its own order in these places:
 
 - **The input systems run before the water sensing.** The client runs `LiquidBlocksFetch`, `InWaterSensingSystem` and `UnderWaterSensingSystem` in the normal tick before the AI step, and the AI step runs `registerMovementInputSystems`. Boar runs step 3 before step 13, which senses the water.
-- **The effects tick before the move.** The client registers `TickMobEffectsSystem` after `registerActorNormalTickSystems`. Boar counts the effect times down in step 8, before the move.
 - **The chunk filter runs after the input.** The client registers `InitialTickFilterSystem::ValidChunkFilter` first. Boar runs it as step 5, after step 3.
 - **The entity inside systems run inside the AI step.** The client registers `registerEntityInsideSystems` after the normal tick. Boar runs `applyEffectsFromBlocks` after the travel in the same `aiStep`.
