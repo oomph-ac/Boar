@@ -10,6 +10,7 @@ import ac.boar.anticheat.player.data.HorseImmobility;
 import ac.boar.anticheat.player.data.HorseJumpEffect;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
+import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.prediction.vehicle.PositionSet;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.MoveHull;
@@ -143,6 +144,13 @@ public final class EntityCache {
         return this.getVehicleType() == VehicleType.BOAT && vehicle != null && vehicle.isMountedEntity(this) && this.isControlledBy(this.player.uniqueEntityId);
     }
 
+    // The client drove this horse in its last tick and drives it on in this one.
+    public boolean isDrivenHorse() {
+        final var vehicle = this.player.getVehicleData();
+        return vehicle != null && vehicle.type == VehicleType.HORSE && vehicle.isMountedEntity(this) && vehicle.ticks > 0 && !vehicle.needsVehicleRestart
+                && vehicle.clientSimulatesRide && VehicleTicker.clientSimulates(this.player, vehicle);
+    }
+
     public ControlledBoatStep takeControlledBoatStep() {
         final ControlledBoatStep step = this.controlledBoatStep;
         this.controlledBoatStep = null;
@@ -233,8 +241,8 @@ public final class EntityCache {
                 actor.onGround(), before);
     }
 
-    // Hands the boat from follower history to local control: the history restarts at the actor pose,
-    // and the interpolation and the pending server angles are cleared. Call it after captureBoatControlStartPose.
+    // Hands the vehicle from follower history to local control: the history restarts at the actor pose,
+    // and the interpolation and the pending server angles are cleared. For a boat, call it after captureBoatControlStartPose.
     public void resetToLocalControl(final FollowerHistory history) {
         if (history != null) {
             final FollowerHistory.ActorPose actor = this.actorPose(this.current.getPos());
