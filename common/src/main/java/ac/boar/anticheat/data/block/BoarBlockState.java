@@ -70,8 +70,6 @@ public interface BoarBlockState {
         return false;
     }
 
-    void onSteppedOn(BoarPlayer player, Vector3i vector3i);
-
     boolean blocksMotion(BoarPlayer player);
 
     void entityInside(BoarPlayer player, Mutable pos);
