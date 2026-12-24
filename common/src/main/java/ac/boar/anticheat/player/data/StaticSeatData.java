@@ -46,7 +46,8 @@ public final class StaticSeatData {
         final boolean atSeatPosition = atSeatPosition(player, packet.getPosition());
         hold(player);
         if (this.serverCleared || this.leaveRequested && !atSeatPosition) {
-            final ExitVehicleSystem.Exit exit = ExitVehicleSystem.beside(player, new Vec3(this.actor.origin), new Vec3(this.rotatedSeat(player)), Vec3.ZERO);
+            final Vec3 seat = new Vec3(this.rotatedSeat(player));
+            final ExitVehicleSystem.Exit exit = ExitVehicleSystem.beside(player, new Vec3(this.actor.origin), seat, ExitVehicleSystem.exit(player, seat.x, seat.y, seat.z, Vec3.ZERO), Vec3.ZERO);
             if (exit != null) {
                 player.staticSeat = null;
                 exit.place(player);
