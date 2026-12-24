@@ -203,7 +203,7 @@ public class LivingTicker extends EntityTicker {
         this.player.depenetration.removeSeparatedOneWayBoxes(oldBox);
         this.travelRidden(input);
         GeyserBoost.push(player, oldBox);
-        this.applyEffectsFromBlocks();
+        this.stepOnBlock();
     }
 
     protected void travelRidden(final Vec3 input) {
