@@ -149,7 +149,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("InitialTickFilterSystem::ValidChunkFilter", this::validChunkFilter)
             .register("Boar: MovementTrace.begin", this::traceBegin)
             .register("Boar: Reach.validatePending", this::reachValidatePending)
-            .register("Boar: BoarPlayer.tick, with TickMobEffectsSystem", this::playerTick)
+            .register("Boar: BoarPlayer.tick, with DolphinBoostSystem", this::playerTick)
             .register("VehicleManagementSystems", this::vehicleManagementSystems)
             .register("Boar: follower histories", this::tickFollowerHistories)
             .register("Boar: path of the input", this::path)
@@ -165,7 +165,8 @@ public class AuthInputPackets extends TeleportHandler {
             .register("LocalPlayer::aiStep, the stop of a flight that landed", this::flightLanding)
             .register("Boar: Prediction.onPredictedInput", this::predictedInput)
             .register("Boar: chunks after the move", this::chunksAfterMove)
-            .register("TickMovementEffectsSystem, then Boar: the judge", this::postPrediction);
+            .register("TickMovementEffectsSystem, then Boar: the judge", this::postPrediction)
+            .register("TickMobEffectsSystem", this::tickMobEffects);
 
     private boolean itemInUsePreTick(final InputTick tick) {
         // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
@@ -285,6 +286,7 @@ public class AuthInputPackets extends TeleportHandler {
                     player.tickFollowerHistories(true);
                     player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
                     player.compensatedWorld.cleanChunksAtPlayerPosition();
+                    player.tickEffects();
                     return false;
                 }
                 case LEFT -> {
@@ -480,6 +482,11 @@ public class AuthInputPackets extends TeleportHandler {
 
     private boolean postPrediction(final InputTick tick) {
         LegacyAuthInputPackets.doPostPrediction(tick.player, tick.packet);
+        return true;
+    }
+
+    private boolean tickMobEffects(final InputTick tick) {
+        tick.player.tickEffects();
         return true;
     }
 
