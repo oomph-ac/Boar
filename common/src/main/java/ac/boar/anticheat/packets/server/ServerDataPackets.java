@@ -422,6 +422,10 @@ public class ServerDataPackets {
             if (ack.scale() != null) {
                 player.synchedScale = ack.scale();
             }
+            // The tick stands still while the player is dead.
+            if (!player.isDead()) {
+                player.sizeTick = player.tick;
+            }
             player.updateBox(eyeHeight);
         }
 
@@ -429,6 +433,7 @@ public class ServerDataPackets {
     }
 
     public static void applyUpdateAttributes(final BoarPlayer player, final UpdateAttributesAck ack) {
+        final boolean wasDead = player.isDead();
         for (final AttributeData data : ack.attributes()) {
             if (data.getName().equals("minecraft:player.hunger")) {
                 player.hunger = data.getValue();
@@ -455,7 +460,9 @@ public class ServerDataPackets {
                         + " boarSprinting=" + player.actorDataFlag.has(EntityFlag.SPRINTING), Boar.DebugMessage.INFO);
             }
         }
-        player.sleep.stopIfDead();
+        if (!wasDead && player.isDead()) {
+            player.die();
+        }
     }
 
     // Applies the server's actor flags to the player. It also writes the player's sprint and item-use state.
