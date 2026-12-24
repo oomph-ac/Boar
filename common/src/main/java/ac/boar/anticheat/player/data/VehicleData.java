@@ -203,10 +203,6 @@ public class VehicleData {
         this.horseStand = this.horseStandFlag ? Math.min(1.0F, stand + ((1.0F - stand) * 0.4F + 0.05F)) : Math.max(0.0F, stand + ((stand * (stand * (stand * 0.8F)) - stand) * 0.6F - 0.05F));
     }
 
-    // The mount window ends at the first simulated travel. A rider release rules out both starts.
-    public enum HorseMountWindow { NONE, PENDING, RELEASED }
-    public HorseMountWindow horseMountWindow = HorseMountWindow.NONE;
-    public Vec3 horseMountStart;
     // The support probe alone does not mean the horse travelled on the ground.
     public boolean horseGroundFromTravel;
     // A proposal for this input only. The client's Sliding is cleared after the position is accepted.

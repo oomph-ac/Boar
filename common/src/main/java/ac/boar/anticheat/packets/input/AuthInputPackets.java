@@ -341,6 +341,7 @@ public class AuthInputPackets extends TeleportHandler {
             player.getTeleportUtil().dropTeleportTick();
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
+            player.getVehicleData().seatedAtLink = false;
         } else if (this.processTeleport(player)) {
             player.getMovementTrace().log("path: teleport, skipped ordinary travel");
         } else if (player.staticSeat != null && player.staticSeat.prepare(player, packet)) {
