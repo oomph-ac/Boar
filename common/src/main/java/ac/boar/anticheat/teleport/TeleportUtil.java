@@ -137,8 +137,8 @@ public class TeleportUtil {
         // No ride here, so no matched claim to clear. accept calls this only when there is no ride.
         // The other callers end the ride (setVehicleData(null)) first: the LEFT path in AuthInputPackets and VehiclePackets.endRide.
         this.acceptedTeleport = data;
-        // A RespawnPacket does not say whether the player is on the ground, and the client leaves it as it was.
-        if (data.getSource() != TeleportData.Source.RESPAWN) {
+        // A RespawnPacket and a ChangeDimensionPacket do not say whether the player is on the ground, and the client leaves it as it was.
+        if (data.getSource() != TeleportData.Source.RESPAWN && data.getSource() != TeleportData.Source.CHANGE_DIMENSION) {
             player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, data.isOnGround());
         }
         if (data.getSource() == TeleportData.Source.MOVE_PLAYER_NORMAL) {
