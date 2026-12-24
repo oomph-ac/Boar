@@ -239,6 +239,8 @@ public class PlayerData {
     public EntityDimensions dimensions = EntityDimensions.changing(0.6F, 1.8F).withEyeHeight(1.62F);
     // The server's WIDTH, HEIGHT and SCALE of the player, which the client keeps apart.
     public float synchedWidth = 0.6F, synchedHeight = 1.8F, synchedScale = 1;
+    // The tick in which the client got one of these from the server
+    public long sizeTick = -1;
     public final AABBShapeComponent aabbShape = this.entityContext.addComponent(AABBShapeComponent.TYPE, new AABBShapeComponent());
 
     public Vec3 lastTickFinalVelocity = Vec3.ZERO;

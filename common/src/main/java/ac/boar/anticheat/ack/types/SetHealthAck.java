@@ -7,7 +7,10 @@ import ac.boar.anticheat.player.BoarPlayer;
 public record SetHealthAck(int health) implements Acknowledgment {
     @Override
     public void apply(BoarPlayer player) {
+        final boolean wasDead = player.isDead();
         player.attributes.get(Attribute.HEALTH).setValue(this.health);
-        player.sleep.stopIfDead();
+        if (!wasDead && player.isDead()) {
+            player.die();
+        }
     }
 }
