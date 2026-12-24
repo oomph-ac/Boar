@@ -81,6 +81,8 @@ public class PlayerData {
     public Vec3 drawnMove = Vec3.ZERO;
     // How many more inputs the client may stand after its last loading screen
     public int standingInputs;
+    // The client changes its dimension and has not said yet that it is done.
+    public boolean changesDimension;
     // How many loading screens the client has started.
     public int loadingScreens;
 
