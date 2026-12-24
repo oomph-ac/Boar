@@ -295,7 +295,7 @@ public final class LatencyUtil {
             this.acknowledgments = null;
             if (snapshot != null) {
                 final VehicleData rideAtListStart = player.getVehicleData();
-                final EntityCache boatAtListStart = boatWithPlayerFirstPassenger(player, rideAtListStart);
+                final EntityCache drivenAtListStart = drivenVehicle(player, rideAtListStart);
                 boolean rideClearedInList = false;
                 final LatencyUtil latency = player.getLatencyUtil();
                 final Long previousHandleNs = latency.dispatchHandleNs;
@@ -329,11 +329,11 @@ public final class LatencyUtil {
                         Acknowledgment dispatched = ack;
                         // Act as if the client handled these acks back to back, but only inside this list. Never carry that over to another list.
                         if (rideClearedInList && ack instanceof EntityInterpolateAck movement
-                                && movesBoatAtListStart(player, boatAtListStart, movement.ordinaryActorMove(), movement.boat())) {
+                                && movesDrivenAtListStart(player, drivenAtListStart, movement.ordinaryActorMove(), movement.entity())) {
                             dispatched = movement.withRideClearedInList();
                         }
                         if (rideClearedInList && ack instanceof FollowerMoveAck movement
-                                && movesBoatAtListStart(player, boatAtListStart, movement.ordinaryActorMove(), movement.boat())) {
+                                && movesDrivenAtListStart(player, drivenAtListStart, movement.ordinaryActorMove(), movement.entity())) {
                             dispatched = movement.withRideClearedInList();
                         }
                         // A handler that throws must not skip the rest of the list. Each ack is independent; later teleport or velocity updates must still run.
@@ -342,7 +342,7 @@ public final class LatencyUtil {
                         } catch (Throwable t) {
                             player.fault("acknowledgment " + ack.getClass().getSimpleName(), null, t, Fault.Action.STATE_LOST, true);
                         }
-                        if (boatAtListStart != null && ack instanceof VehicleClearAck && rideBeforeAck == rideAtListStart
+                        if (drivenAtListStart != null && ack instanceof VehicleClearAck && rideBeforeAck == rideAtListStart
                                 && player.getVehicleData() != rideAtListStart) {
                             rideClearedInList = true;
                         }
@@ -356,16 +356,15 @@ public final class LatencyUtil {
             }
         }
 
-        // An ordinary move of the boat the player rode at the list start, while that boat is still the actor for its runtime ID.
-        // Comparing the boat object is enough: an actor's runtime ID is final and its unique ID is set once (CompensatedWorld.addToCache).
-        private static boolean movesBoatAtListStart(final BoarPlayer player, final EntityCache boatAtListStart, final boolean ordinaryActorMove,
-                final EntityCache boatEntity) {
-            return ordinaryActorMove && boatEntity == boatAtListStart && player.compensatedWorld.getEntity(boatAtListStart.getRuntimeId()) == boatAtListStart;
+        // An ordinary move of the vehicle the client drove at the list start, while that vehicle is still the actor for its runtime ID.
+        // Comparing the object is enough: an actor's runtime ID is final and its unique ID is set once (CompensatedWorld.addToCache).
+        private static boolean movesDrivenAtListStart(final BoarPlayer player, final EntityCache drivenAtListStart, final boolean ordinaryActorMove, final EntityCache moved) {
+            return ordinaryActorMove && moved == drivenAtListStart && player.compensatedWorld.getEntity(drivenAtListStart.getRuntimeId()) == drivenAtListStart;
         }
 
-        private static EntityCache boatWithPlayerFirstPassenger(BoarPlayer player, VehicleData ride) {
-            final EntityCache boat = ride == null ? null : player.compensatedWorld.getEntity(ride.vehicleRuntimeId);
-            return boat != null && VehicleData.isFirstPassengerOfBoat(player, ride, boat) ? boat : null;
+        private static EntityCache drivenVehicle(final BoarPlayer player, final VehicleData ride) {
+            final EntityCache vehicle = ride == null ? null : player.compensatedWorld.getEntity(ride.vehicleRuntimeId);
+            return vehicle != null && VehicleData.ignoresServerMoves(player, ride, vehicle) ? vehicle : null;
         }
     }
 }
