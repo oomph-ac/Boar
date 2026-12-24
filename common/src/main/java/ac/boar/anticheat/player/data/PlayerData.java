@@ -131,7 +131,6 @@ public class PlayerData {
 
     public boolean doingInventoryAction;
 
-    public boolean clientNeedsMovementSpeedAttributeUpdate = false;
     public AttributeData lastMovementAttribute;
     public final EnumMap<EntityFlag, Boolean> lastServerFlags = new EnumMap<>(EntityFlag.class);
     // The server's flags for this player that wait for the client's answer
@@ -150,6 +149,31 @@ public class PlayerData {
     }
     public StatusEffect getEffect(final Effect effect) {
         return this.mobEffects.activeEffects.get(effect);
+    }
+
+    // Actor::addEffect (108cefa5c)
+    public void addEffect(final Effect effect, final int amplifier, final int duration) {
+        final AttributeInstance speed = this.attributes.get(Attribute.MOVEMENT);
+        final StatusEffect running = this.getEffect(effect);
+        if (running != null && !running.hasEndedInTheClient()) {
+            running.update(amplifier, duration);
+            if (effect.changesSpeed()) {
+                speed.updateModifier(effect.speedModifier(running.getAmplifier()));
+            }
+        } else {
+            this.removeEffect(effect);
+            this.mobEffects.activeEffects.put(effect, new StatusEffect(amplifier, duration));
+            if (effect.changesSpeed()) {
+                speed.addModifier(effect.speedModifier(amplifier));
+            }
+        }
+    }
+
+    public void removeEffect(final Effect effect) {
+        final StatusEffect removed = this.mobEffects.activeEffects.remove(effect);
+        if (removed != null && effect.changesSpeed()) {
+            this.attributes.get(Attribute.MOVEMENT).removeModifier(effect.speedModifier(removed.getAmplifier()));
+        }
     }
 
     // What the client sent for this tick, and the result it reports for this tick and the one before.
@@ -282,10 +306,12 @@ public class PlayerData {
             return;
         }
         this.actorDataFlag.set(EntityFlag.SPRINTING, sprinting);
-        final AttributeInstance lv = this.attributes.get(Attribute.MOVEMENT);
-        lv.removeModifier(SPRINTING_SPEED_BOOST.getId());
+        final AttributeInstance speed = this.attributes.get(Attribute.MOVEMENT);
         if (sprinting) {
-            lv.addTemporaryModifier(SPRINTING_SPEED_BOOST);
+            speed.addModifier(SPRINTING_SPEED_BOOST);
+        } else if (speed.hasModifier(SPRINTING_SPEED_BOOST)) {
+            // Without the modifier the client does not even ask for its removal (1051ebf98), and keeps a speed that the server set.
+            speed.removeModifier(SPRINTING_SPEED_BOOST);
         }
     }
 
@@ -307,10 +333,7 @@ public class PlayerData {
     }
 
     public float getSpeed() {
-        AttributeInstance movementAttr = this.attributes.get(Attribute.MOVEMENT);
-        return this.clientNeedsMovementSpeedAttributeUpdate ?
-                movementAttr.getBaseValueWithModifiers() :
-                movementAttr.getValue();
+        return this.attributes.get(Attribute.MOVEMENT).getValue();
     }
 
     // Others (methods)
