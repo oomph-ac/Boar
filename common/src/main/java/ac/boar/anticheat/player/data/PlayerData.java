@@ -89,8 +89,6 @@ public class PlayerData {
     // The StartGame lets the client build chunk columns the server never sent.
     public boolean clientSideGeneration;
 
-    public boolean dead;
-
     public final ActorGameTypeComponent actorGameType = this.entityContext.addComponent(ActorGameTypeComponent.TYPE, new ActorGameTypeComponent());
     public InputMode inputMode = InputMode.UNDEFINED;
 
