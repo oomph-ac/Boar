@@ -27,6 +27,9 @@ import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
 public class LivingTicker extends EntityTicker {
+    // The client scales the move keys of a mob on foot by this (104af7760).
+    public static final float WALKING_INPUT = 0.98F;
+
     // The FrictionModifierOverrideComponent of this tick, from the vertical control, or null
     private Float frictionOverride;
 
@@ -198,7 +201,7 @@ public class LivingTicker extends EntityTicker {
     }
 
     public Vec3 applyInput(final Vec3 moveVector) {
-        return moveVector.multiply(0.98F);
+        return moveVector.multiply(WALKING_INPUT);
     }
 
     // The travel type, in the order of doTravelTypeSensingSystem (105201618): flight, water, lava, gliding, then ground or air.
