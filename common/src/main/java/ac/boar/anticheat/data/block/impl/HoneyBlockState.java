@@ -1,5 +1,6 @@
 package ac.boar.anticheat.data.block.impl;
 
+import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.AbstractBoarBlockState;
 import ac.boar.anticheat.data.block.BoarBlockStateDelegate;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -23,6 +24,10 @@ public class HoneyBlockState extends AbstractBoarBlockState {
 
     @Override
     public void entityInside(BoarPlayer player, Mutable pos) {
+        // The client leaves honey out in water (EntityInsideSystemImpl::EntityInside 1051884b8).
+        if (player.selectedFluid == Fluid.WATER) {
+            return;
+        }
         player.stateVector.velocity = player.stateVector.velocity.multiply(0.40000001F, 1, 0.40000001F);
         player.stateVector.velocity.y = Math.max(-0.12F, player.stateVector.velocity.y);
     }
