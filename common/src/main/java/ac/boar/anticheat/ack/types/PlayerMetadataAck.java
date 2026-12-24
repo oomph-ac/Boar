@@ -16,6 +16,6 @@ public record PlayerMetadataAck(Float width, Float height, Float scale, Map<Enti
 
     @Override
     public void discard(BoarPlayer player) {
-        player.unansweredServerFlags.remove(this.flags);
+        player.unansweredServerMetadata.remove(this);
     }
 }
