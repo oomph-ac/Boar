@@ -89,10 +89,12 @@ public class VehicleData {
         return isMountedEntity(entity) && player.compensatedWorld.getEntity(this.vehicleRuntimeId) == entity;
     }
 
-    // The player rides this boat (ride is not null, boat is the ride's own actor: isMountedEntity) and is its first passenger.
-    // The client's movement ack checks use the first passenger, not the steering seat (EntityCache.hasFirstPlayerPassenger).
-    public static boolean isFirstPassengerOfBoat(final BoarPlayer player, final VehicleData ride, final EntityCache boat) {
-        return ride != null && ride.type == VehicleType.BOAT && ride.isMountedEntity(boat) && boat.hasFirstPlayerPassenger(player.uniqueEntityId);
+    // Whether the client ignores the server's ordinary moves of this vehicle, because it drives it (SpatialActorNetworkData::handleServerData 1052a27d8): a boat with the player as its first passenger, or a horse that it drove in its last tick.
+    public static boolean ignoresServerMoves(final BoarPlayer player, final VehicleData ride, final EntityCache entity) {
+        if (ride == null || !ride.isMountedEntity(entity)) {
+            return false;
+        }
+        return ride.type == VehicleType.BOAT ? entity.hasFirstPlayerPassenger(player.uniqueEntityId) : ride.type == VehicleType.HORSE && ride.clientSimulatesRide;
     }
 
     public VehicleType type = VehicleType.OTHER;
