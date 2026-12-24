@@ -51,8 +51,6 @@ import org.cloudburstmc.protocol.bedrock.packet.UpdatePlayerGameTypePacket;
 import java.util.*;
 
 import static ac.boar.anticheat.packets.other.VehiclePackets.updateDriver;
-import static ac.boar.anticheat.packets.server.ServerEntityPackets.authorizeFollowerDeath;
-import static ac.boar.anticheat.packets.server.ServerEntityPackets.authorizeHorseDeath;
 
 public class ServerDataPackets {
     public static void onStartGame(final BoarPlayer player, final BoarPacketContext context, final StartGamePacket start) {
@@ -343,27 +341,12 @@ public class ServerDataPackets {
         }
         cache.setAttributes(ack.attributes());
         for (final AttributeData attribute : ack.attributes()) {
-            if (!"minecraft:health".equals(attribute.getName())) {
-                continue;
-            }
-            final VehicleData vehicle = player.getVehicleData();
-            if (attribute.getValue() <= 0) {
-                authorizeHorseDeath(player, cache, "health");
-                authorizeFollowerDeath(player, cache, "health");
-                continue;
-            }
-            if (attribute.getValue() > 0 && vehicle != null && vehicle.isHorseDeathExitMount(player, cache) && vehicle.horseDeathAuthorized) {
-                vehicle.horseDeathAuthorized = false;
-                vehicle.logHorseDeath(player, "decline reason=revived decided=" + vehicle.horseDeathDecided);
-            }
-            // Match by actor only, like the authorization we cancel. The saddle state at this ack must not keep an old authorization alive.
-            if (attribute.getValue() > 0 && vehicle != null && vehicle.followerDeathAuthorized && cache == vehicle.mountedEntity) {
-                vehicle.followerDeathAuthorized = false;
-                vehicle.followerDeathDeadline = Long.MIN_VALUE;
-                vehicle.followerDeathPosition = null;
-                vehicle.followerDeathPositionChanged = false;
-                vehicle.invalidateMatchedClaim(player.tick);
-                vehicle.logFollowerDeath(player, "decline reason=revived");
+            if ("minecraft:health".equals(attribute.getName())) {
+                if (attribute.getValue() <= 0) {
+                    cache.die();
+                } else {
+                    cache.revive();
+                }
             }
         }
     }
