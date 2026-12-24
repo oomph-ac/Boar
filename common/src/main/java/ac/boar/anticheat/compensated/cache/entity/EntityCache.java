@@ -138,6 +138,24 @@ public final class EntityCache {
         return !this.canPlaceInto() && !this.isBoatOrMinecart() && !OBJECT_ENTITIES.contains(this.definition.identifier());
     }
 
+    // The input after which the client learned that this mob is dead
+    private long deathTick = Long.MAX_VALUE;
+
+    public void die() {
+        if (this.deathTick == Long.MAX_VALUE && this.isMob()) {
+            this.deathTick = this.player.tick;
+        }
+    }
+
+    public void revive() {
+        this.deathTick = Long.MAX_VALUE;
+    }
+
+    // The client takes the riders off a dead mob in the second tick of its death (MobDeathUtility::clientMobTickDeath 105be3f58).
+    public boolean dropsRiders() {
+        return this.player.tick == this.deathTick + 2;
+    }
+
     // Boat physics uses the rider in the steering seat. Packet checks use the first passenger instead.
     public boolean isLocallySimulatedBoat() {
         final var vehicle = this.player.getVehicleData();
