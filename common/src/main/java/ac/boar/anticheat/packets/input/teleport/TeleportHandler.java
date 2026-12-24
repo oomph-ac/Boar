@@ -114,6 +114,8 @@ public class TeleportHandler {
         // A frozen (NO_AI) client takes this path before the immobile one, but it does not move.
         if (!player.isImmobile()) {
             player.boxFromPosition = false;
+            // The client's move used up the slowdown (BlockMovementSlowdownMultiplierSystemImpl::applySlowdownOnMove 1050cb89c).
+            player.blockMovementSlowdownMultiplier.stuckSpeedMultiplier = Vec3.ZERO;
         }
         // The next input's travel reads the ground state after this move, and Boar does not know the move the client asked for: on the ground when the move neither started a jump nor rose more than a step, and a block is right under the box at the claimed height, at the claimed X and Z, or at the last input's as the client moves Y before X and Z. The last input's place counts only for a move within the input's bound, with the box there free of blocks.
         final Vec3 from = player.prevClaim.position(), to = player.claim.position();
