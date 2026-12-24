@@ -137,7 +137,7 @@ public final class ExitVehicleSystem {
             return null;
         }
         final Box shape = current.collisionShape(player, Vector3i.from(x, y, z));
-        if (shape != null && volume(shape)) {
+        if (shape != null) {
             final float top = shape.maxY - (float) y;
             // The client takes a partial floor in the current block before it checks if the block is passable.
             if (top < 1F) {
@@ -156,7 +156,7 @@ public final class ExitVehicleSystem {
             return null;
         }
         final Box support = below.collisionShape(player, Vector3i.from(x, y - 1, z));
-        if (support == null || !volume(support)) {
+        if (support == null) {
             return Float.NaN;
         }
         final float top = support.maxY - (float) y;
@@ -202,13 +202,6 @@ public final class ExitVehicleSystem {
         if (!(state.definition(player) instanceof SimpleBlockDefinition definition)) {
             return null;
         }
-        final String identifier = definition.getIdentifier();
-        // The server's custom block definitions have no block_archetype or traits.
-        // The client registers them as plain BlockType (flags 0x200000, climbable bit 47 clear).
-        // Other custom definition formats stay unknown until we know their client flags.
-        if (!identifier.startsWith("minecraft:") && !identifier.startsWith("cubecraft:")) {
-            return null;
-        }
         final var block = state.block();
         if (block == null) {
             return null;
@@ -229,9 +222,5 @@ public final class ExitVehicleSystem {
             }
         }
         return false;
-    }
-
-    private static boolean volume(Box box) {
-        return box.minX < box.maxX && box.minY < box.maxY && box.minZ < box.maxZ;
     }
 }

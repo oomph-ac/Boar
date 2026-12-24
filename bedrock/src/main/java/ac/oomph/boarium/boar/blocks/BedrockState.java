@@ -307,8 +307,25 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
             if (offset == null) {
                 return super.findCollision(player, pos, playerAABB, checkAAB);
             }
-            boolean wideSeed = player == null || player.getSession().wideRandomOffsetSeed();
-            return super.findCollision(player, pos.add(offset.blocks(pos.getX(), pos.getZ(), wideSeed)), playerAABB, checkAAB);
+            return super.findCollision(player, pos.add(offset.blocks(pos.getX(), pos.getZ(), wideSeed(player))), playerAABB, checkAAB);
+        }
+
+        // BlockType::getCollisionShape (0x109e5a164) adds the offset itself, and not the whole blocks.
+        @Override
+        public Box collisionShape(BoarPlayer player, Vector3i pos) {
+            Box around = BedrockPalette.customBoxAround(this.intermediaryId());
+            if (around == null) {
+                return null;
+            }
+            CustomComponents.RandomOffset offset = BedrockPalette.customOffset(this.intermediaryId());
+            float[] moved = offset == null ? new float[3] : offset.at(pos.getX(), pos.getZ(), wideSeed(player));
+            Box shape = around.offset(pos.getX() + moved[0], pos.getY() + moved[1], pos.getZ() + moved[2]);
+            // The client skips a box without volume (VehicleUtils::calculateBlockFloorHeight 1089fbe1c).
+            return shape.minX < shape.maxX && shape.minY < shape.maxY && shape.minZ < shape.maxZ ? shape : null;
+        }
+
+        private static boolean wideSeed(BoarPlayer player) {
+            return player == null || player.getSession().wideRandomOffsetSeed();
         }
 
         // Boar's isSolid asks findCollision for the boxes at position 0, where a random offset would move them, so this asks for them in place.
