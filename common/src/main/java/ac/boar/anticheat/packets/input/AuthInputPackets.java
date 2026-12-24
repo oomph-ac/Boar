@@ -52,6 +52,8 @@ import org.cloudburstmc.protocol.bedrock.packet.MovePlayerPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 
+import java.util.List;
+
 public class AuthInputPackets extends TeleportHandler {
 
     public static void resetMatchedClaim(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
@@ -885,7 +887,7 @@ public class AuthInputPackets extends TeleportHandler {
             final AttributeInstance health = player.attributes.get(Attribute.HEALTH);
             health.setValue(health.getMaximum());
             player.hunger = 20;
-            player.mobEffects.activeEffects.clear();
+            List.copyOf(player.mobEffects.activeEffects.keySet()).forEach(player::removeEffect);
             player.actorDataFlag.set(EntityFlag.GLIDING, false);
             player.actorDataFlag.set(EntityFlag.SWIMMING, false);
         }
