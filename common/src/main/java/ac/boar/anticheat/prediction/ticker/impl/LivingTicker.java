@@ -196,14 +196,11 @@ public class LivingTicker extends EntityTicker {
             player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }
 
-        player.cachedOnPos = null;
-
         Box oldBox = player.aabbShape.boundingBox.clone();
 
         this.player.depenetration.removeSeparatedOneWayBoxes(oldBox);
         this.travelRidden(input);
         GeyserBoost.push(player, oldBox);
-        this.stepOnBlock();
     }
 
     protected void travelRidden(final Vec3 input) {

@@ -5,7 +5,6 @@ import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.util.math.Vec3;
-import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 import java.util.EnumMap;
@@ -26,7 +25,6 @@ public final class PlayerFieldSnapshot {
     private final Map<Fluid, Float> fluidHeight;
 
     private final BoarBlockState inBlockState;
-    private final Vector3i cachedOnPos;
 
     private final boolean prevUsingItemFlag;
     private final long lastItemUseStateChangeTick;
@@ -51,7 +49,6 @@ public final class PlayerFieldSnapshot {
         this.fluidHeight = new HashMap<>(player.fluidHeight);
 
         this.inBlockState = player.inBlockState;
-        this.cachedOnPos = player.cachedOnPos;
 
         this.prevUsingItemFlag = player.prevUsingItemFlag;
         this.lastItemUseStateChangeTick = player.lastItemUseStateChangeTick;
@@ -80,7 +77,6 @@ public final class PlayerFieldSnapshot {
         player.fluidHeight.putAll(this.fluidHeight);
 
         player.inBlockState = this.inBlockState;
-        player.cachedOnPos = this.cachedOnPos;
 
         player.prevUsingItemFlag = this.prevUsingItemFlag;
         player.lastItemUseStateChangeTick = this.lastItemUseStateChangeTick;
