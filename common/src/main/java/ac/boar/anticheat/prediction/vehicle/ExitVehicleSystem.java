@@ -8,6 +8,7 @@ import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.block.BlockMappings;
+import ac.boar.mappings.block.Blocks;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleBlockDefinition;
@@ -138,12 +139,9 @@ public final class ExitVehicleSystem {
         if (current == null) {
             return null;
         }
-        final var shapes = coarseShapes(current, player, x, y, z);
-        if (shapes.size() > 1) {
-            return null;
-        }
-        if (!shapes.isEmpty() && volume(shapes.getFirst())) {
-            final float top = shapes.getFirst().maxY - (float) y;
+        final Box shape = shape(current, player, x, y, z);
+        if (shape != null && volume(shape)) {
+            final float top = shape.maxY - (float) y;
             // The client takes a partial floor in the current block before it checks if the block is passable.
             if (top < 1F) {
                 return top;
@@ -160,14 +158,11 @@ public final class ExitVehicleSystem {
         if (below == null) {
             return null;
         }
-        final var supports = coarseShapes(below, player, x, y - 1, z);
-        if (supports.size() > 1) {
-            return null;
-        }
-        if (supports.isEmpty() || !volume(supports.getFirst())) {
+        final Box support = shape(below, player, x, y - 1, z);
+        if (support == null || !volume(support)) {
             return Float.NaN;
         }
-        final float top = supports.getFirst().maxY - (float) y;
+        final float top = support.maxY - (float) y;
         if (top < 0F) {
             return Float.NaN;
         }
@@ -184,28 +179,15 @@ public final class ExitVehicleSystem {
                     if (state == null) {
                         return null;
                     }
-                    final var shapes = coarseShapes(state, player, x, y, z);
-                    // The client asks for one AABB (box). Do not guess how a multipart mapping fills the gaps.
-                    if (shapes.size() > 1) {
-                        Box bounds = shapes.getFirst();
-                        for (int i = 1; i < shapes.size(); i++) {
-                            bounds = bounds.union(shapes.get(i));
-                        }
-                        if (bounds.intersects(box)) {
+                    final Box shape = shape(state, player, x, y, z);
+                    // In the client check, passability matters only if the shapes really overlap.
+                    if (shape != null && shape.intersects(box)) {
+                        final Boolean passable = passable(state, player);
+                        if (passable == null) {
                             return null;
                         }
-                        continue;
-                    }
-                    for (Box shape : shapes) {
-                        // In the client check, passability matters only if the shapes really overlap.
-                        if (shape.intersects(box)) {
-                            final Boolean passable = passable(state, player);
-                            if (passable == null) {
-                                return null;
-                            }
-                            if (!passable) {
-                                return false;
-                            }
+                        if (!passable) {
+                            return false;
                         }
                     }
                 }
@@ -214,15 +196,24 @@ public final class ExitVehicleSystem {
         return true;
     }
 
-    // The shapes are not filtered by any box (findCollision with checkAAB false).
-    private static List<Box> coarseShapes(BoarBlockState state, BoarPlayer player, int x, int y, int z) {
-        if (state.definition(player) instanceof SimpleBlockDefinition definition && definition.getIdentifier().startsWith("minecraft:")
-                && state.block() != null && BlockMappings.get().getStairsBlocks().contains(state.block())) {
-            // StairBlock inherits BlockType::getCollisionShape -> getVisualShape. Its constructor keeps AABB::BLOCK_SHAPE [0,0,0 -> 1,1,1].
-            // This rough exit query does not use the separate stair pieces or the neighbor corner state that normal movement uses.
-            return List.of(new Box(x, y, z, x + 1F, y + 1F, z + 1F));
+    // The one box that the client takes for a block, or null (BlockType::getCollisionShape 109e5a164). For a custom block of several boxes that is the box around them, and for a vanilla one its visual shape: the whole block for stairs, a hopper, a cauldron, a composter and a piston's arm.
+    private static Box shape(BoarBlockState state, BoarPlayer player, int x, int y, int z) {
+        final List<Box> boxes = state.findCollisionWithoutEntity(player, Vector3i.from(x, y, z));
+        if (boxes.size() < 2) {
+            return boxes.isEmpty() ? null : boxes.getFirst();
         }
-        return state.findCollisionWithoutEntity(player, Vector3i.from(x, y, z));
+        if (state.is(Blocks.BREWING_STAND)) {
+            // BrewingStandBlock::getCollisionShape 109e62a20
+            return new Box(x + 0.125F, y, z + 0.125F, x + 0.875F, y + 0.875F, z + 0.875F);
+        }
+        if (state.isVanilla()) {
+            return new Box(x, y, z, x + 1F, y + 1F, z + 1F);
+        }
+        Box around = boxes.getFirst();
+        for (Box box : boxes) {
+            around = around.union(box);
+        }
+        return around;
     }
 
     private static BoarBlockState knownState(BoarPlayer player, int x, int y, int z) {
