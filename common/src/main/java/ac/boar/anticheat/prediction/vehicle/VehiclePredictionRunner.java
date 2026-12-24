@@ -43,7 +43,6 @@ public class VehiclePredictionRunner {
             if (vehicle.needsVehicleRestart) {
                 vehicle.needsVehicleRestart = false;
                 vehicle.ticks = 0;
-                vehicle.stillTicks = 0;
                 vehicle.setBox(null);
                 vehicle.yawVelocity = 0;
                 vehicle.setOnGround(false);
@@ -71,7 +70,6 @@ public class VehiclePredictionRunner {
         // A horse saddled during the ride becomes the client's to steer: start it like a mount, from the horse, since Boar is not simulating its body.
         if (vehicle.type == VehicleType.HORSE && !vehicle.clientSimulatesRide && vehicle.ticks > 0 && VehicleTicker.clientSimulates(this.player, vehicle)) {
             vehicle.ticks = 0;
-            vehicle.stillTicks = 0;
             vehicle.setMobJumping(false);
         }
         final Vec3 actorStart = vehicle.ticks > 0 ? this.player.mover().position().clone() : null;
