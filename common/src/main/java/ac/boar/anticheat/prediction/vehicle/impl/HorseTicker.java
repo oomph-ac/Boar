@@ -712,7 +712,7 @@ public class HorseTicker extends VehicleTicker {
      *   slowdown for the next move (vehicle.slowdown). A second block keeps the smaller value per axis.
      *   In-game testing showed a horse in a cobweb moves the fresh ground acceleration times 0.25 each tick, with the velocity zeroed each move.
      * - Bubble column: we use the player rule (AbstractBoarBlockState.entityInside). The client's bubble column code was not read for a horse.
-     * We run this after friction and gravity, the same order as the player's applyEffectsFromBlocks. Not checked: that the client uses this order for a horse.
+     * We run this after friction and gravity, the same order as the player. Not checked: that the client uses this order for a horse.
      * Not done: the Weaving effect on the horse, lily pads (boats only), the sweet berry gate.
      */
     private Vec3 insideBlocks(float vx, float vy, float vz) {
