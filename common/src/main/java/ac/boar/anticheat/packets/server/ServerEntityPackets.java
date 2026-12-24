@@ -509,7 +509,7 @@ public class ServerEntityPackets {
             cache.setPendingServerAngles(new EntityCache.ServerAngles(ack.pitch(), ack.yaw(), ack.headYaw()));
             return;
         }
-        cache.getFollowerHistory().addMove(now, latency.estimatedEarlyHandleNs(), latency.acknowledgmentGroup(), ack.sentNs(), latency.acknowledgmentReplyNs(),
+        cache.getFollowerHistory().addMove(now, ack.sentNs(), latency.acknowledgmentReplyNs(),
                 ack.x(), ack.y(), ack.z(), ack.pitch(), ack.yaw(), ack.onGround(), ack.addedActor());
     }
 
@@ -525,7 +525,7 @@ public class ServerEntityPackets {
 
         final LatencyUtil latency = player.getLatencyUtil();
         final long now = latency.estimatedHandleNs();
-        cache.getFollowerHistory().addMotion(now, latency.estimatedEarlyHandleNs(), latency.acknowledgmentGroup(), ack.sentNs(), latency.acknowledgmentReplyNs(),
+        cache.getFollowerHistory().addMotion(now, ack.sentNs(), latency.acknowledgmentReplyNs(),
                 ack.onGround());
     }
 
