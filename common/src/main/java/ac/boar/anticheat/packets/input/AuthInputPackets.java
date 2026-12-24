@@ -52,6 +52,7 @@ import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class AuthInputPackets extends TeleportHandler {
 
@@ -251,6 +252,15 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean vehicleManagementSystems(final InputTick tick) {
         final BoarPlayer player = tick.player;
         final PlayerAuthInputPacket packet = tick.packet;
+        if (player.exitSearch != null) {
+            // The client looks for the place in its next tick, with the blocks it has then (ExitVehicleSystemImpl::_tickExitVehicle 10519c508), unless it is on a new vehicle.
+            final ExitVehicleSystem.Exit exit = player.isPassenger() ? null : player.exitSearch.get();
+            player.exitSearch = null;
+            if (exit != null) {
+                exit.place(player);
+                player.getMovementTrace().log("ride: the client left it, " + exit);
+            }
+        }
         if (player.getVehicleData() != null) {
             player.getVehicleData().updateFromInput(packet);
         }
@@ -518,7 +528,8 @@ public class AuthInputPackets extends TeleportHandler {
         if (!vehicle.pendingLeave || vehicle.inputClaimsClientPrediction || vehicle.parkedTeleport != null) {
             return null;
         }
-        final ExitVehicleSystem.Exit exit = VehiclePackets.takenOff(player, vehicle, true);
+        final Supplier<ExitVehicleSystem.Exit> search = VehiclePackets.takenOff(player, vehicle, true);
+        final ExitVehicleSystem.Exit exit = search == null ? null : search.get();
         if (exit == null) {
             player.getMovementTrace().log("ride: the rider asked to get off, and Boar has no place for it");
         }

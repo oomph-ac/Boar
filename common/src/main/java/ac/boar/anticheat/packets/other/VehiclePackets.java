@@ -23,6 +23,8 @@ import org.cloudburstmc.protocol.bedrock.packet.InteractPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityLinkPacket;
 
+import java.util.function.Supplier;
+
 public class VehiclePackets {
     public static void onInteract(final BoarPlayer player, final BoarPacketContext context, final InteractPacket packet) {
         if (packet.getAction() == InteractPacket.Action.LEAVE_VEHICLE) {
@@ -100,9 +102,9 @@ public class VehiclePackets {
         }
     }
 
-    // Ends the ride and applies its dismount teleport, if there is one. Without it, the rider goes to its exit, or stays on its seat when it has none.
+    // Ends the ride and applies its dismount teleport, if there is one. Without it, the rider stays on its seat until the client looks for its exit.
     // Callers reset the jump input first. Each caller has its own rule for that.
-    public static void endRide(final BoarPlayer player, final VehicleData vehicle, final TeleportData lastTeleport, final ExitVehicleSystem.Exit exit) {
+    public static void endRide(final BoarPlayer player, final VehicleData vehicle, final TeleportData lastTeleport, final Supplier<ExitVehicleSystem.Exit> exitSearch) {
         final ExitVehicleSystem.Exit onSeat = ExitVehicleSystem.onSeat(player, vehicle);
         player.setVehicleData(null);
         player.boxFromPosition = true;
@@ -112,18 +114,16 @@ public class VehiclePackets {
         final TeleportData candidate = accepted != null ? accepted : vehicle.parkedTeleport;
         if (candidate != null && candidate == lastTeleport) {
             player.getTeleportUtil().apply(candidate);
-        } else if (exit != null) {
-            exit.place(player);
-            player.getMovementTrace().log("ride: the server ended it, " + exit);
         } else if (onSeat != null) {
             player.drawnMove = onSeat.drawnMove();
+            player.exitSearch = exitSearch;
             player.getMovementTrace().log("ride: the server ended it with the rider on its seat, " + onSeat);
         }
     }
 
-    // Where the client puts a rider that gets off or that the server takes off with the rider-initiated bit, or else one that loses its vehicle: by the immediate bit, a removal or a death.
-    // Null when the client looks for no place, or when Boar does not know a block that it looks at.
-    public static ExitVehicleSystem.Exit takenOff(final BoarPlayer player, final VehicleData vehicle, final boolean riderInitiated) {
+    // The client's search for the place of a rider that gets off or that the server takes off with the rider-initiated bit, or else of one that loses its vehicle: by the immediate bit, a removal or a death.
+    // Null when the client looks for none.
+    public static Supplier<ExitVehicleSystem.Exit> takenOff(final BoarPlayer player, final VehicleData vehicle, final boolean riderInitiated) {
         final EntityCache mount = vehicle.mountedEntity;
         // The client looks for no place for a rider of a vehicle that only the server dismounts (DoesServerAuthOnlyDismountFlagComponent).
         if (vehicle.riderSeat == null || mount == null || mount.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT)) {
@@ -153,7 +153,7 @@ public class VehiclePackets {
         }
         final Vec3 seat = MathUtil.seatPosition(actor, yaw, player.seatOffset);
         final ExitVehicleSystem.Exit onSeat = ExitVehicleSystem.onSeat(player, vehicle);
-        return riderInitiated ? ExitVehicleSystem.beside(player, actor, seat, onSeat, move) : ExitVehicleSystem.over(player, actor, seat, onSeat);
+        return riderInitiated ? () -> ExitVehicleSystem.beside(player, actor, seat, onSeat, move) : () -> ExitVehicleSystem.over(player, actor, seat, onSeat);
     }
 
     public static void applyPassengerLink(final BoarPlayer player, final PassengerLinkAck ack) {
@@ -241,8 +241,7 @@ public class VehiclePackets {
         }
         vehicle.invalidateJumpInputUnlessLeaving(player);
         // Without the rider-initiated or the immediate bit, Actor::stopRiding (0x108cd32c4) gives the rider no exit flag, as with Geyser's link removal, and the rider stays where its last tick seated it, also when it drove the vehicle.
-        final ExitVehicleSystem.Exit exit = ack.immediate() || ack.riderInitiated() ? takenOff(player, vehicle, ack.riderInitiated()) : null;
-        endRide(player, vehicle, ack.lastTeleport(), exit);
+        endRide(player, vehicle, ack.lastTeleport(), ack.immediate() || ack.riderInitiated() ? takenOff(player, vehicle, ack.riderInitiated()) : null);
     }
 
     public static void applyVehicleSet(final BoarPlayer player, final VehicleSetAck ack) {
