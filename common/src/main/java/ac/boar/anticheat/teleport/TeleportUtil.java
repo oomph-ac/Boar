@@ -125,7 +125,6 @@ public class TeleportUtil {
 
         // While riding, the vehicle holds the rider, so only save the teleport. It is applied later if it is the dismount teleport.
         if (this.player.getVehicleData() != null) {
-            this.player.getVehicleData().invalidateMatchedClaim(this.player.tick + 1);
             this.acceptedTeleport = data;
             return;
         }
