@@ -391,9 +391,13 @@ final class CustomComponents {
             return new RandomOffset(null, null, null, why);
         }
 
+        float[] at(int x, int z, boolean wideSeed) {
+            return BlockRandomOffset.get(x, z, wideSeed, this.x, this.y, this.z);
+        }
+
         // BlockType::addCollisionShapes (0x109e5a450) rounds the offset down to a BlockPos, and adds that to the block's position, so a collision_box moves by whole blocks.
         Vector3i blocks(int x, int z, boolean wideSeed) {
-            float[] offset = BlockRandomOffset.get(x, z, wideSeed, this.x, this.y, this.z);
+            float[] offset = this.at(x, z, wideSeed);
             return Vector3i.from((int) Math.floor(offset[0]), (int) Math.floor(offset[1]), (int) Math.floor(offset[2]));
         }
     }

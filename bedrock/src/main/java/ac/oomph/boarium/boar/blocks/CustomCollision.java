@@ -38,7 +38,7 @@ final class CustomCollision {
     private static final String COLLISION = "minecraft:collision_box";
     private static final String TRANSFORMATION = "minecraft:transformation";
     private static final float[] CUBE_CORNERS = {0, 0, 0, 1, 1, 1};
-    private static final Shape CUBE = new Shape(FULL_CUBE, null);
+    private static final Shape CUBE = new Shape(FULL_CUBE, Box.FULL_BLOCK, null);
     // The client drops a box without volume only after it adds the block's world position as a float (BlockCollisionBoxComponent::addComponentCollisionShapes). A quarter turn leaves slivers about 6e-8 thick, which it keeps only within 2 blocks of 0 on the thin axis, so Boar drops every box thinner than this.
     private static final float MIN_EXTENT = 1e-6F;
     // The quarter turns of BlockMatrixHelpers::bakeRotationMatrix, as 3x3 matrices by columns
@@ -145,6 +145,7 @@ final class CustomCollision {
             // Without the component, a custom block is a full cube.
             Shape shape = collision == null ? CUBE : finished.computeIfAbsent(transformation, t -> new IdentityHashMap<>()).computeIfAbsent(collision, c -> shape(c, transformation, budget));
             List<Box> boxes = shape.boxes();
+            Box around = shape.around();
             String why = shape.guess();
             RandomOffset offset = components.offset(s);
             if (offset != null && offset.unread() != null) {
@@ -157,10 +158,11 @@ final class CustomCollision {
             }
             if (boxes == null) {
                 boxes = FULL_CUBE;
+                around = Box.FULL_BLOCK;
                 offset = null;
                 guess = guess == null ? why : guess;
             }
-            stateShapes[s] = (char) (int) indices.computeIfAbsent(new StateCollision(boxes, boxes.isEmpty() ? null : offset), added -> {
+            stateShapes[s] = (char) (int) indices.computeIfAbsent(new StateCollision(boxes, around, around == null ? null : offset), added -> {
                 shapes.add(added);
                 return shapes.size() - 1;
             });
@@ -170,11 +172,16 @@ final class CustomCollision {
 
     // Every state a full cube, for this reason
     static CustomCollision guessed(String why) {
-        return new CustomCollision(List.of(new StateCollision(FULL_CUBE, null)), null, why);
+        return new CustomCollision(List.of(new StateCollision(FULL_CUBE, Box.FULL_BLOCK, null)), null, why);
     }
 
     List<Box> boxes(int state) {
         return this.collision(state).boxes();
+    }
+
+    // The one box around all the state's boxes, or null when it has none
+    Box around(int state) {
+        return this.collision(state).around();
     }
 
     // The random offset that moves the state's boxes, or null when they stay where they are
@@ -266,7 +273,11 @@ final class CustomCollision {
     private static Shape intern(float[] corners, Budget budget) {
         float[] solid = new float[corners.length];
         int length = 0;
+        // Around the thin ones too (BlockType::getCollisionShape 109e5a164)
+        Box around = null;
         for (int i = 0; i < corners.length; i += 6) {
+            Box box = new Box(corners[i], corners[i + 1], corners[i + 2], corners[i + 3], corners[i + 4], corners[i + 5]);
+            around = around == null ? box : around.union(box);
             if (corners[i + 3] - corners[i] > MIN_EXTENT && corners[i + 4] - corners[i + 1] > MIN_EXTENT && corners[i + 5] - corners[i + 2] > MIN_EXTENT) {
                 // Adding 0 turns -0 into 0, so equal boxes have equal keys.
                 for (int j = 0; j < 6; j++) {
@@ -282,20 +293,20 @@ final class CustomCollision {
         SharedShape shared = SHAPES.get(key);
         List<Box> shape = shared == null ? null : shared.get();
         if (shape != null) {
-            return new Shape(shape, null);
+            return new Shape(shape, around, null);
         }
         if (heldShapes() >= MAX_SHAPES) {
-            return new Shape(null, "Boar keeps no more than " + MAX_SHAPES + " custom block shapes");
+            return new Shape(null, null, "Boar keeps no more than " + MAX_SHAPES + " custom block shapes");
         }
         if (budget.newShapes == MAX_NEW_SHAPES) {
-            return new Shape(null, "Boar keeps no more than " + MAX_NEW_SHAPES + " new custom block shapes from one StartGame");
+            return new Shape(null, null, "Boar keeps no more than " + MAX_NEW_SHAPES + " new custom block shapes from one StartGame");
         }
         budget.newShapes++;
         List<Box> boxes = new ArrayList<>(length / 6);
         for (int i = 0; i < length; i += 6) {
             boxes.add(new Box(solid[i], solid[i + 1], solid[i + 2], solid[i + 3], solid[i + 4], solid[i + 5]));
         }
-        return new Shape(share(key, List.copyOf(boxes)), null);
+        return new Shape(share(key, List.copyOf(boxes)), around, null);
     }
 
     // The shared list of these boxes, which is this one unless another thread shared them first
@@ -460,17 +471,17 @@ final class CustomCollision {
     // A state's boxes: those of its collision_box, moved by its transformation when it has one
     private static Shape shape(Component collision, Transformation transformation, Budget budget) {
         if (collision.corners() == null) {
-            return new Shape(null, collision.guess());
+            return new Shape(null, null, collision.guess());
         }
         if (transformation == null) {
             return intern(collision.corners(), budget);
         }
         if (transformation.matrix() == null) {
-            return new Shape(null, transformation.guess());
+            return new Shape(null, null, transformation.guess());
         }
         float[] from = collision.corners();
         if (!budget.take(1 + from.length / 6)) {
-            return new Shape(null, SPENT);
+            return new Shape(null, null, SPENT);
         }
         // As AABB::cloneAndTransformByMatrix moves each box: its centre by the matrix, and its half size by the matrix's absolute values. The client does not clamp the moved boxes.
         float[] m = transformation.matrix();
@@ -491,7 +502,7 @@ final class CustomCollision {
         }
         for (float corner : to) {
             if (!Float.isFinite(corner)) {
-                return new Shape(null, "a minecraft:transformation moves its boxes past the float range");
+                return new Shape(null, null, "a minecraft:transformation moves its boxes past the float range");
             }
         }
         return intern(to, budget);
@@ -537,15 +548,16 @@ final class CustomCollision {
     private record Component(float[] corners, String guess) {
     }
 
-    // A state's boxes, shared, or null and why Boar cannot tell them
-    private record Shape(List<Box> boxes, String guess) {
+    // A state's boxes, shared, and the one box around them, or null and why Boar cannot tell them
+    private record Shape(List<Box> boxes, Box around, String guess) {
     }
 
-    // A state's shared boxes and its random offset, or null. Shapes are shared, so the same lists mean the same boxes.
-    private record StateCollision(List<Box> boxes, RandomOffset offset) {
+    // A state's shared boxes, the one box around them or null, and its random offset or null. Shapes are shared, so the same lists mean the same boxes.
+    private record StateCollision(List<Box> boxes, Box around, RandomOffset offset) {
         @Override
         public boolean equals(Object other) {
-            return other instanceof StateCollision collision && collision.boxes == this.boxes && Objects.equals(collision.offset, this.offset);
+            return other instanceof StateCollision collision && collision.boxes == this.boxes && Objects.equals(collision.offset, this.offset)
+                    && (collision.around == null || this.around == null ? collision.around == this.around : collision.around.equals(this.around));
         }
 
         @Override
