@@ -12,7 +12,6 @@ import ac.boar.anticheat.check.impl.prediction.Prediction;
 import ac.boar.anticheat.check.impl.reach.Reach;
 import ac.boar.anticheat.check.impl.badpackets.BadPacketA;
 import ac.boar.anticheat.check.impl.timer.Timer;
-import ac.boar.anticheat.packets.input.legacy.LegacyAuthInputPackets;
 import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
 import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.packets.player.PlayerInventoryPackets;
@@ -128,31 +127,26 @@ public class AuthInputPackets extends TeleportHandler {
         }
     }
 
-    // What one input's tick works on, for the systems below.
-    private static final class InputTick {
-        private final BoarPlayer player;
-        private final PlayerAuthInputPacket packet;
-        private final Prediction prediction;
-        private final Reach reach;
-        // Set when the input takes the path of the ordinary prediction, with the state it starts from.
-        private MovementSnapshotComponent start;
-        private PredictionRunner runner;
-        private Runnable rerun;
-        private boolean claimedVelocity;
-
-        private InputTick(final BoarPlayer player, final PlayerAuthInputPacket packet, final Prediction prediction, final Reach reach) {
-            this.player = player;
-            this.packet = packet;
-            this.prediction = prediction;
-            this.reach = reach;
-        }
-    }
-
     // The tick of one input, in the order it runs.
     private final TickSystems<InputTick> systems = new TickSystems<InputTick>()
             .register("Boar: ItemInUse.preTick", this::itemInUsePreTick)
             .register("Player::normalTick, the sleep", this::sleep)
-            .register("MovementInputSystems", this::movementInputSystems)
+            .register("Boar: the input of the packet", MovementInputSystems::readInput)
+            .register("CurrentSwimAmountSystem", MovementInputSystems::currentSwimAmount)
+            .register("ClientInputUpdateSystem", MovementInputSystems::sneaking)
+            .register("SpinAttackSystem", MovementInputSystems::spinAttack)
+            .register("Boar: START_USING_ITEM", MovementInputSystems::itemUse)
+            .register("SprintTriggerSystem", MovementInputSystems::sprintTrigger)
+            .register("Boar: the sprint after the server stopped it", MovementInputSystems::sprintAfterServerStop)
+            .register("SwimTriggerSystem", MovementInputSystems::swimTrigger)
+            .register("SprintTriggerSystem, the stop", MovementInputSystems::stopSprintWithoutForward)
+            .register("FlyTriggerSystem", MovementInputSystems::flyTrigger)
+            .register("GlideTriggerSystem", MovementInputSystems::glideTrigger)
+            .register("StopGlidingIntentSystem", MovementInputSystems::stopGliding)
+            .register("SneakTriggerSystem", MovementInputSystems::sneakTrigger)
+            .register("Boar: crawl", MovementInputSystems::crawl)
+            .register("UpdateHorizontalPoseSystem, VanillaOffsetSystem", MovementInputSystems::vanillaOffset)
+            .register("Boar: the claim of the packet", MovementInputSystems::takeClaim)
             .register("Boar: ack debug", this::ackDebug)
             .register("InitialTickFilterSystem::ValidChunkFilter", this::validChunkFilter)
             .register("Boar: MovementTrace.begin", this::traceBegin)
@@ -188,11 +182,6 @@ public class AuthInputPackets extends TeleportHandler {
 
     private boolean sleep(final InputTick tick) {
         tick.player.sleep.tick(tick.packet);
-        return true;
-    }
-
-    private boolean movementInputSystems(final InputTick tick) {
-        LegacyAuthInputPackets.processAuthInput(tick.player, tick.packet, true);
         return true;
     }
 
