@@ -8,7 +8,6 @@ import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
-import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
@@ -59,9 +58,7 @@ public class WaterPredictionEngine extends PredictionEngine {
         // see if player is actually water sprinting or not, since there is no actual way to tell.
         // MobMovementDrag::tickApplyWaterDrag reads the SPRINTING data flag so a sprint-swimming client keeps that flag set
         // for the whole swim, in every stick direction
-        boolean fastTickEnd = sprinting || player.input.has(PlayerAuthInputData.STOP_SWIMMING);
-
-        float f = fastTickEnd ? 0.9F : 0.8F;
+        float f = sprinting ? 0.9F : 0.8F;
         if (!this.dolphinBoost) {
             f += (0.54600006f - f) * (this.effectiveStrideLevel() / 3.0F);
         }
