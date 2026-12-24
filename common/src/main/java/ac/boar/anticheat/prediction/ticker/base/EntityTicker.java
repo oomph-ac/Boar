@@ -9,7 +9,6 @@ import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.Collider;
 import ac.boar.anticheat.collision.MovementCollision;
-import ac.boar.anticheat.collision.OneWayCollision;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.FluidState;
@@ -18,7 +17,6 @@ import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Direction;
-import ac.boar.anticheat.util.math.Mutable;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.mappings.block.Properties;
@@ -281,22 +279,11 @@ public class EntityTicker {
         return new Box(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    protected void applyEffectsFromBlocks() {
+    protected void stepOnBlock() {
         if (player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
             final Vector3i lv = player.getOnPos(0.2F);
             player.compensatedWorld.getBlockState(lv, 0).onSteppedOn(player, lv);
         }
-
-        Vector3i min = Vector3i.from(player.aabbShape.boundingBox.minX + 0.001D, player.aabbShape.boundingBox.minY + 0.001D, player.aabbShape.boundingBox.minZ + 0.001D);
-        Vector3i max = Vector3i.from(player.aabbShape.boundingBox.maxX - 0.001D, player.aabbShape.boundingBox.maxY - 0.001D, player.aabbShape.boundingBox.maxZ - 0.001D);
-
-        final Mutable mutable = new Mutable();
-        for (int i = min.getX(); i <= max.getX(); ++i) {for (int j = min.getY(); j <= max.getY(); ++j) {for (int k = min.getZ(); k <= max.getZ(); ++k) {
-            mutable.set(i, j, k);
-
-            player.compensatedWorld.getBlockState(i, j, k, 0).entityInside(player, mutable);
-        }}}
-        OneWayCollision.collectInsideActor(this.player, this.player.depenetration, this.player.aabbShape.boundingBox);
     }
 
     public final BounceGravityCorrection doSelfMove(Vec3 vec3) {
