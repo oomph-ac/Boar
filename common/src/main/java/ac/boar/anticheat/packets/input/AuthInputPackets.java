@@ -327,6 +327,10 @@ public class AuthInputPackets extends TeleportHandler {
         }
         if (player.getVehicleData() != null) {
             player.standingInputs = 0;
+            // A rider with its chunk has a movement tick, which uses up the tick of a teleport.
+            if (!player.insideUnloadedChunk) {
+                player.getTeleportUtil().dropTeleportTick();
+            }
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
         } else if (this.processTeleport(player)) {
@@ -598,9 +602,7 @@ public class AuthInputPackets extends TeleportHandler {
     public static void applyDimensionSwitch(final BoarPlayer player, final DimensionSwitchAck ack) {
         player.pendingDimensionSwitches = Math.max(0, player.pendingDimensionSwitches - 1);
         if (player.compensatedWorld.getDimension() != ack.dimension()) {
-            player.currentLoadingScreen = ack.loadingScreenId();
-            player.inLoadingScreen = true;
-            player.loadingScreens++;
+            player.startLoadingScreen(ack.loadingScreenId());
         }
         player.compensatedWorld.clearChunks();
         player.compensatedWorld.setDimension(ack.dimension());

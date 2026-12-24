@@ -60,8 +60,10 @@ public class TeleportHandler {
             teleports.tickInterpolation();
             player.getMovementTrace().log("teleport: interpolation remaining=" + teleports.getInterpolationTicks() + " origin=" + next);
         }
-        final boolean skipTravel = teleports.takeSkipTravel();
-        final boolean applyInput = teleports.takeApplyTeleportInput();
+        // The client loses the tick of a teleport while it stands for a loading screen (measured on 1.26.51). Else it keeps that tick until it has the chunk there: RemoveFromAllEntitiesInViewSystem 101675a80 takes HasTeleportedFlagComponent only from an actor with a movement tick.
+        final boolean standsForScreen = player.inLoadingScreen || player.standingInputs > 0 && !player.dimensionChangeDone;
+        final boolean skipTravel = (standsForScreen || !player.insideUnloadedChunk) && teleports.takeSkipTravel();
+        final boolean applyInput = skipTravel && teleports.takeApplyTeleportInput();
         if (skipTravel) {
             if (player.certainVelocity != null) {
                 player.stateVector.velocity = player.certainVelocity.getVelocity().clone();

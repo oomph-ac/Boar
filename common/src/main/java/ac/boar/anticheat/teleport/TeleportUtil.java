@@ -186,6 +186,11 @@ public class TeleportUtil {
         return apply;
     }
 
+    public void dropTeleportTick() {
+        this.skipTravel = false;
+        this.applyTeleportInput = false;
+    }
+
     public void setPacketPosition(Vec3 position) {
         this.player.setPos(position.down(this.player.getPlayerYOffset()));
         player.nativeOriginY = position.y;
@@ -214,8 +219,7 @@ public class TeleportUtil {
         // Ignore acknowledgments that arrive after a reset.
         this.generation++;
         this.acceptedTeleport = null;
-        this.skipTravel = false;
-        this.applyTeleportInput = false;
+        this.dropTeleportTick();
         this.pendingTeleports = 0;
         this.pendingTeleportPosition = null;
         this.clearInterpolation();

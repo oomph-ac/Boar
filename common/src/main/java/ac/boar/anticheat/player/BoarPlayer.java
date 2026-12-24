@@ -435,6 +435,13 @@ public final class BoarPlayer extends PlayerData {
         this.session.disconnectFromServer(Boar.getInstance().getAlertManager().getPrefix() + " Something went wrong. Please join again.");
     }
 
+    public void startLoadingScreen(final Integer id) {
+        this.currentLoadingScreen = id;
+        this.inLoadingScreen = true;
+        this.dimensionChangeDone = false;
+        this.loadingScreens++;
+    }
+
     public void endLoadingScreen() {
         this.currentLoadingScreen = null;
         this.inLoadingScreen = false;
