@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  * @param fromIntermediary the intermediary mapper
  * @param fallingFlowMaterial the ordinary-layer runtime ID to falling-flow material lookup
  * @param horseJumpMaterial the runtime ID to horse jump material lookup (honey, carpet); UNKNOWN for every ID when the adapter has none
- * @param rawIdDefined whether the player's block palette defines a runtime ID; true for every ID when the adapter cannot tell (see isKnownRawId)
+ * @param knownRawId whether the player's block palette defines a runtime ID, and Boar has read what the block is; true for every ID when the adapter cannot tell (see isKnownRawId)
  */
 public record BlockMappingInfo(
         BlockDefinition airDefinition,
@@ -38,7 +38,7 @@ public record BlockMappingInfo(
         IntUnaryOperator fromIntermediary,
         IntFunction<FallingFlowMaterial> fallingFlowMaterial,
         IntFunction<HorseJumpMaterial> horseJumpMaterial,
-        IntPredicate rawIdDefined
+        IntPredicate knownRawId
 ) {
 
     // Adapters with a horse jump material lookup: an ID it knows is an ID the palette defines.
@@ -104,7 +104,7 @@ public record BlockMappingInfo(
 
     /** Whether Boar can trust this runtime ID for collision: not when the palette does not define it, or when the collision mapping turns a non-air ID into air because it could not resolve it. */
     public boolean isKnownRawId(final int runtimeId) {
-        if (!this.rawIdDefined.test(runtimeId)) {
+        if (!this.knownRawId.test(runtimeId)) {
             return false;
         }
         return this.airIds.contains(runtimeId) || !this.airIds.contains(this.fromIntermediary.applyAsInt(this.toIntermediary.applyAsInt(runtimeId)));
