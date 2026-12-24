@@ -190,6 +190,8 @@ public class TeleportUtil {
         this.player.setPos(position.down(this.player.getPlayerYOffset()));
         player.nativeOriginY = position.y;
         player.boxFromPosition = true;
+        // The client leaves a rider that it took off at the place that the server names.
+        player.exitSearch = null;
         player.insideUnloadedChunk = !player.compensatedWorld.isLoadedAt(player.nativePosition());
     }
 
