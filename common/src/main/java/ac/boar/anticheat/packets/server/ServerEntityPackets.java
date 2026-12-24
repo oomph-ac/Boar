@@ -15,6 +15,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -36,7 +37,6 @@ import java.util.List;
 import java.util.Set;
 
 import static ac.boar.anticheat.packets.other.VehiclePackets.endRide;
-import static ac.boar.anticheat.packets.other.VehiclePackets.takenOff;
 import static ac.boar.anticheat.packets.other.VehiclePackets.link;
 
 public class ServerEntityPackets {
@@ -380,9 +380,10 @@ public class ServerEntityPackets {
         if (ack.entity() != null && vehicle != null && vehicle.vehicleUniqueId == ack.uniqueEntityId()
                 && player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId) == ack.entity()) {
             player.horseJumpInput.invalidate();
-            endRide(player, vehicle, ack.lastTeleport(), takenOff(player, vehicle, false));
+            endRide(player, vehicle, ack.lastTeleport(), true, false);
         }
         if (ack.entity() != null) {
+            ExitVehicleSystem.loseVehicle(player, ack.entity());
             // The riders of a removed vehicle are on foot, also without a link that says so.
             for (final EntityCache.Passenger passenger : ack.entity().getPassengers()) {
                 final EntityCache rider = player.compensatedWorld.getTrackedEntityByUniqueId(passenger.riderUniqueId());

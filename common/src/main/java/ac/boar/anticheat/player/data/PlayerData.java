@@ -33,6 +33,7 @@ import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.EntityContext;
 import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.prediction.engine.data.Vector;
+import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.util.math.Vec3;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.math.vector.Vector2f;
@@ -79,6 +80,8 @@ public class PlayerData {
     public boolean inLoadingScreen;
     // The seat's move in the last tick of a ride that ended since the last input with the rider on its seat, else zero
     public Vec3 drawnMove = Vec3.ZERO;
+    // A ride that the server ended since the last input, when the client has still to look for the rider's place. Else null
+    public ExitVehicleSystem.PendingExit pendingExit;
     // How many more inputs the client may stand after its last loading screen
     public int standingInputs;
     // The client changes its dimension and has not said yet that it is done.

@@ -8,6 +8,7 @@ import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.block.BlockMappings;
+import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.protocol.bedrock.data.definitions.SimpleBlockDefinition;
@@ -24,6 +25,48 @@ public final class ExitVehicleSystem {
             // The client holds both floats, and one cannot always be had from the other.
             player.nativeOriginY = this.originY;
             player.drawnMove = this.drawnMove;
+        }
+    }
+
+    // vehicle: the vehicle's place with its own Y offset, and seat: the rider's origin on it there. onSeat: the rider when no place has a floor and room.
+    public record Search(Vec3 vehicle, Vec3 seat, Exit onSeat, Vec3 lastMove) {
+    }
+
+    // A ride that the server ended, with the bits of the link's removal
+    public record PendingExit(EntityCache vehicle, Search search, boolean immediate, boolean riderInitiated) {
+    }
+
+    // The client runs a link's removal in its next tick, so it looks for the place with the blocks it has then. Without a bit it leaves the rider on its seat.
+    public static void endPendingExit(final BoarPlayer player) {
+        final PendingExit pending = player.pendingExit;
+        if (pending != null) {
+            place(player, pending.riderInitiated ? beside(player, pending.search) : pending.immediate ? over(player, pending.search) : null);
+        }
+    }
+
+    // The rider of a vehicle that goes away is off at once, also when a link in front of it in the same batch took the player off in another way (measured on a real client).
+    public static void loseVehicle(final BoarPlayer player, final EntityCache vehicle) {
+        final PendingExit pending = player.pendingExit;
+        if (pending != null && pending.vehicle == vehicle) {
+            place(player, over(player, pending.search));
+        }
+    }
+
+    // The player can get off by itself in the tick that runs the link's removal, and that comes first. Its request to leave then names the place where it goes.
+    // After a removal without a bit the client also sends a request when the player stays on its seat, and that one names the seat (measured on a real client).
+    public static void leave(final BoarPlayer player, final Vector3f named) {
+        final PendingExit pending = player.pendingExit;
+        final Exit exit = pending == null || named == null ? null : beside(player, pending.search);
+        if (exit != null && new Vec3(exit.feet.x, exit.originY, exit.feet.z).squaredDistanceTo(new Vec3(named)) < pending.search.seat.squaredDistanceTo(new Vec3(named))) {
+            place(player, exit);
+        }
+    }
+
+    private static void place(final BoarPlayer player, final Exit exit) {
+        player.pendingExit = null;
+        if (exit != null && !player.isPassenger()) {
+            exit.place(player);
+            player.getMovementTrace().log("ride: the client left it, " + exit);
         }
     }
 
@@ -61,19 +104,22 @@ public final class ExitVehicleSystem {
     }
 
     // For a rider that leaves: the 8 places around the vehicle, then the same ones a block higher, then a block lower (VehicleUtils::testPosFollowingEjectPattern 1089fc160). The first is to the right of the vehicle's last move, or north of a vehicle that stood still.
-    // vehicle: the vehicle's place with its own Y offset, and seat: the rider's origin on it there. onSeat: the rider when no place has a floor and room. Null when Boar does not know a block that the client looks at.
-    public static Exit beside(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat, final Exit onSeat, final Vec3 lastMove) {
+    // Null when Boar does not know a block that the client looks at.
+    public static Exit beside(final BoarPlayer player, final Search search) {
+        final Vec3 lastMove = search.lastMove;
         final boolean still = lastMove.x * lastMove.x + lastMove.z * lastMove.z <= 9.801E-5F, alongX = Math.abs(lastMove.x) > Math.abs(lastMove.z);
         final int x = still ? -1 : alongX ? (int) Math.signum(lastMove.x) : 0, z = still || alongX ? 0 : (int) Math.signum(lastMove.z);
-        return find(player, vehicle, seat, onSeat, new int[]{0, 1, -1}, new int[][]{{-z, x}, {z, -x}, {-z - x, x - z}, {z - x, -x - z}, {x - z, x + z}, {x + z, z - x}, {-x, -z}, {x, z}});
+        return find(player, search, new int[]{0, 1, -1}, new int[][]{{-z, x}, {z, -x}, {-z - x, x - z}, {z - x, -x - z}, {x - z, x + z}, {x + z, z - x}, {-x, -z}, {x, z}});
     }
 
     // For a rider whose vehicle goes away: the vehicle's place, then one and two blocks higher (VehicleUtils::testPosFollowingLegacyActorPattern 1089fc7ac).
-    public static Exit over(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat, final Exit onSeat) {
-        return find(player, vehicle, seat, onSeat, new int[]{0, 1, 2}, new int[][]{{0, 0}});
+    public static Exit over(final BoarPlayer player, final Search search) {
+        return find(player, search, new int[]{0, 1, 2}, new int[][]{{0, 0}});
     }
 
-    private static Exit find(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat, final Exit onSeat, final int[] heights, final int[][] directions) {
+    private static Exit find(final BoarPlayer player, final Search search, final int[] heights, final int[][] directions) {
+        final Vec3 vehicle = search.vehicle, seat = search.seat;
+        final Exit onSeat = search.onSeat;
         final Box box = player.dimensions.getBoxAt(seat.up(-player.getPlayerYOffset()));
         final float width = Math.min(box.maxX - box.minX, 1F), height = box.maxY - box.minY;
         if (!MathUtil.finite(vehicle) || !MathUtil.finite(seat) || !Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0 || height > 8) {
