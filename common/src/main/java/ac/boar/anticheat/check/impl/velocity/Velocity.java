@@ -32,7 +32,6 @@ public final class Velocity extends BaseCheck implements OffsetHandlerCheck {
                 && !player.isImmobile()
                 && player.getVehicleData() == null
                 && !player.inLoadingScreen
-                && player.sinceLoadingScreen >= 2
                 && !player.insideUnloadedChunk
                 && player.pendingDimensionSwitches == 0
                 && !player.thisTickSpinAttack && !player.dirtyRiptide

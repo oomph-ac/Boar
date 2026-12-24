@@ -16,7 +16,6 @@ import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.block.BlockUtil;
 import ac.boar.anticheat.util.math.Direction;
-import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import ac.boar.api.anticheat.annotations.CheckInfo;
@@ -62,10 +61,6 @@ public class BlockBreak extends BaseCheck {
     private static final int LATE_INPUTS = 2;
     // The most ticks of air in a dropped break whose state of the player Boar keeps
     private static final int MAX_DROPPED_AIR_TICKS = 100;
-    // The inputs after a loading screen began in which Boar takes the player as on the ground while it has no chunk under the player
-    private static final int LOADING_GROUND_INPUTS = 40;
-    // How far below the player's feet a block of Boar's world counts as the ground in a loading screen
-    private static final float GROUND_PROBE = 0.01F;
     // The inputs after the player leaves creative in which the client may still complete a break Boar has not seen: its first survival step comes once the 5 ticks of
     // the wait after its last creative break are over, and then the late inputs
     private static final int UNSEEN_BREAK_INPUTS = 5;
@@ -98,9 +93,6 @@ public class BlockBreak extends BaseCheck {
     private boolean mayHoldUnseenBreak;
     private long unseenBreakUntil;
     private boolean wasCreative;
-    // The loading screens that began, as the player counts them, and the input in which Boar saw the last one begin
-    private int loadingScreens;
-    private long loadingScreenInput;
     // The eyes at the end of the last input, before a teleport Boar took since
     private Vec3 inputEndEyes;
     // The eyes at the start of this input and at the start of the last one, after a teleport Boar took before each
@@ -578,10 +570,6 @@ public class BlockBreak extends BaseCheck {
         this.countedInput = player.tick;
         this.lastInputStartEyes = this.inputStartEyes;
         this.inputStartEyes = this.eyes();
-        if (player.loadingScreens != this.loadingScreens) {
-            this.loadingScreens = player.loadingScreens;
-            this.loadingScreenInput = player.tick;
-        }
         final boolean creative = player.actorGameType.gameType == GameType.CREATIVE;
         if (this.wasCreative && !creative) {
             this.mayHoldUnseenBreak = true;
@@ -767,31 +755,9 @@ public class BlockBreak extends BaseCheck {
             aquaAffinity |= enchantLevel(inventory.armorContainer.getBacking(i).getData(), AQUA_AFFINITY) > 0 || enchantLevel(inventory.armorContainer.get(i).getData(), AQUA_AFFINITY) > 0;
         }
         final boolean flying = player.abilities.isFlying() || player.abilities.isWasFlying();
-        final boolean slowedOffGround = player.getVehicleData() != null || !flying && this.offGround();
+        final boolean slowedOffGround = player.getVehicleData() != null || !flying && !player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
         return new Miner(this.eyes(), held, Math.max(this.fastestLevel(Effect.HASTE, true), this.fastestLevel(Effect.CONDUIT_POWER, true)),
                 this.fastestLevel(Effect.MINING_FATIGUE, false), slowedOffGround, !aquaAffinity && this.headInWater());
-    }
-
-    // Whether the player is off the ground. In a loading screen Boar runs no move of the player, so its ground flag stays as it was. There, until Boar has the section
-    // with the player's eyes, for at most LOADING_GROUND_INPUTS after the screen began, Boar does not know the client's flag, and the rate takes the faster one, on
-    // the ground. Once Boar has that section, the player is on the ground with a block of Boar's world right under its feet, other than one its box is already in.
-    private boolean offGround() {
-        if (player.inLoadingScreen) {
-            if (player.compensatedWorld.isLoadedAt(player.nativePosition())) {
-                final Box box = player.aabbShape.boundingBox;
-                final Box inside = box.withMinY(box.minY + GROUND_PROBE);
-                for (final Box block : player.compensatedWorld.collectColliders(List.of(), box.withMaxY(box.minY).withMinY(box.minY - GROUND_PROBE))) {
-                    if (!block.intersects(inside)) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-            if (player.tick - this.loadingScreenInput <= LOADING_GROUND_INPUTS) {
-                return false;
-            }
-        }
-        return !player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
     }
 
     private Tool tool(final ItemData data) {
