@@ -52,5 +52,7 @@ public class GlidingPredictionEngine extends PredictionEngine {
     }
 
     @Override
-    public void finalizeMovement() {}
+    public void finalizeMovement() {
+        this.levitate();
+    }
 }
