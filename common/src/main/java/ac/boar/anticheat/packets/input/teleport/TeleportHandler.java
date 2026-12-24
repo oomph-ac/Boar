@@ -10,6 +10,7 @@ import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.prediction.GeyserBoost;
+import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
@@ -60,9 +61,12 @@ public class TeleportHandler {
             teleports.tickInterpolation();
             player.getMovementTrace().log("teleport: interpolation remaining=" + teleports.getInterpolationTicks() + " origin=" + next);
         }
-        final boolean skipTravel = teleports.takeSkipTravel();
-        final boolean applyInput = teleports.takeApplyTeleportInput();
+        // The client keeps the tick of a teleport until it has the chunk there (RemoveFromAllEntitiesInViewSystem 101675a80 takes HasTeleportedFlagComponent only from an actor with a movement tick), but loses it on a loading screen.
+        final boolean waitsForChunk = player.insideUnloadedChunk && !player.inLoadingScreen;
+        final boolean skipTravel = !waitsForChunk && teleports.takeSkipTravel();
+        final boolean applyInput = skipTravel && teleports.takeApplyTeleportInput();
         if (skipTravel) {
+            final MovementSnapshotComponent start = player.standingInputs > 0 ? MovementSnapshotComponent.extract(player) : null;
             if (player.certainVelocity != null) {
                 player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
                 player.certainVelocity = null;
@@ -72,12 +76,22 @@ public class TeleportHandler {
                     new PlayerTicker(player).applyInputAfterTeleport();
                 }
                 GeyserBoost.push(player, player.aabbShape.boundingBox);
+                if (start != null && isBeyondTeleportTick(player)) {
+                    start.unpack(player);
+                    return false;
+                }
             }
             player.bestPossibility = Vector.NONE;
             player.lastTickFinalVelocity = player.stateVector.velocity.clone();
             teleports.updateLastKnownValid(player.nativePosition());
         }
         return skipTravel;
+    }
+
+    // Only the client knows whether its change of dimension was done at a teleport, and so whether the loading screen took the tick of the teleport. A whole tick instead moves the player, or leaves it a lower velocity than the tick of the teleport, which has no gravity.
+    private static boolean isBeyondTeleportTick(final BoarPlayer player) {
+        final float limit = player.getPosAcceptanceLimit();
+        return player.claim.position().distanceTo(player.stateVector.position) >= limit || player.claim.delta().y <= player.stateVector.velocity.y - limit;
     }
 
     // The client has no movement tick on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280), and names the same place and velocity in each input from the end of the screen to its first movement tick.
