@@ -4,6 +4,7 @@ import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.util.math.Box;
+import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.block.Blocks;
 import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.math.vector.Vector3i;
@@ -17,14 +18,15 @@ public final class BlockPosNotificationSystem {
     }
 
     public static void tick(final BoarPlayer player) {
-        final float y = player.stateVector.velocity.y;
-        if (!player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || player.actorDataFlag.has(EntityFlag.SNEAKING) || y >= 0.1F) {
+        final Vec3 velocity = player.stateVector.velocity;
+        final float y = velocity.y;
+        if (velocity.x == 0 && velocity.z == 0 || !player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || player.actorDataFlag.has(EntityFlag.SNEAKING) || y >= 0.1F) {
             return;
         }
         final BoarBlockState block = standsOn(player);
         if (block != null && (block.is(Blocks.HONEY_BLOCK) || block.is(Blocks.SLIME_BLOCK))) {
             final float kept = Math.abs(y) * 0.2F + 0.4F;
-            player.stateVector.velocity = player.stateVector.velocity.multiply(kept, 1, kept);
+            player.stateVector.velocity = velocity.multiply(kept, 1, kept);
         }
     }
 
