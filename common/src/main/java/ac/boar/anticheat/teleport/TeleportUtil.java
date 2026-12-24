@@ -134,7 +134,10 @@ public class TeleportUtil {
         // No ride here, so no matched claim to clear. accept calls this only when there is no ride.
         // The other callers end the ride (setVehicleData(null)) first: the LEFT path in AuthInputPackets and VehiclePackets.endRide.
         this.acceptedTeleport = data;
-        player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, data.isOnGround());
+        // A RespawnPacket does not say whether the player is on the ground, and the client leaves it as it was.
+        if (data.getSource() != TeleportData.Source.RESPAWN) {
+            player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, data.isOnGround());
+        }
         if (data.getSource() == TeleportData.Source.MOVE_PLAYER_NORMAL) {
             final Vec3 origin = player.nativePosition();
             player.stateVector.velocity = data.getPosition().subtract(origin);
@@ -155,7 +158,7 @@ public class TeleportUtil {
             this.setPacketPosition(data.getPosition());
             player.stateVector.velocity = Vec3.ZERO.clone();
             player.certainVelocity = null;
-            if (data.getSource() != TeleportData.Source.MOVE_PLAYER_RESPAWN) {
+            if (data.getSource() != TeleportData.Source.MOVE_PLAYER_RESPAWN && data.getSource() != TeleportData.Source.RESPAWN) {
                 // A later NORMAL or RESPAWN packet does not remove HasTeleportedFlagComponent.
                 this.skipTravel = true;
                 this.applyTeleportInput |= data.getSource() == TeleportData.Source.MOVE_PLAYER_TELEPORT;
