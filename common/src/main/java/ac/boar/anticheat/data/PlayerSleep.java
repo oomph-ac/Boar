@@ -74,13 +74,6 @@ public class PlayerSleep {
         this.player.getMovementTrace().log("sleep: got up at " + this.player.nativePosition());
     }
 
-    // Player::die (10944c660) gets the player up. Its client sends no input until a RespawnPacket has placed it, so Boar leaves the position alone.
-    public void stopIfDead() {
-        if (this.player.isDead()) {
-            this.stop();
-        }
-    }
-
     // Player::stopSleepInBed (109443584), without the move to a place beside the bed
     public void stop() {
         if (this.bed == null) {
