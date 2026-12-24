@@ -22,6 +22,7 @@ import ac.boar.anticheat.prediction.BoatTopRetry;
 import ac.boar.anticheat.prediction.CollisionRetry;
 import ac.boar.anticheat.prediction.DolphinBoost;
 import ac.boar.anticheat.prediction.EarlyVelocityRetry;
+import ac.boar.anticheat.prediction.EntityInsideSystem;
 import ac.boar.anticheat.prediction.MoveTowardsClosestSpaceSystem;
 import ac.boar.anticheat.prediction.PredictionRunner;
 import ac.boar.anticheat.prediction.SpinHitRetry;
@@ -134,6 +135,7 @@ public class AuthInputPackets extends TeleportHandler {
         private MovementSnapshotComponent start;
         private PredictionRunner runner;
         private Runnable rerun;
+        private boolean claimedVelocity;
 
         private InputTick(final BoarPlayer player, final PlayerAuthInputPacket packet, final Prediction prediction, final Reach reach) {
             this.player = player;
@@ -158,6 +160,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("Boar: path of the input", this::path)
             .register("Boar: start velocity", this::startVelocity, TickSystems.Category.RERUN_BY_RETRY)
             .register("ActorNormalTickSystems", this::actorNormalTick, TickSystems.Category.RERUN_BY_RETRY)
+            .register("EntityInsideSystem", this::entityInside, TickSystems.Category.RERUN_BY_RETRY)
             .register("MoveTowardsClosestSpaceSystem", this::moveTowardsClosestSpace, TickSystems.Category.RERUN_BY_RETRY)
             .register("BlockClimberSystem", this::blockClimber, TickSystems.Category.RERUN_BY_RETRY)
             .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
@@ -309,6 +312,7 @@ public class AuthInputPackets extends TeleportHandler {
                         // Run that skipped tick now. This input then moves normally below.
                         // In-game testing showed that without this, we also skipped travel on this input and fell one tick behind the client.
                         this.processTeleport(player);
+                        this.entityInside(tick);
                         this.blockClimber(tick);
                         player.getMovementTrace().log("path: the client handled the dismount teleport on the held input; ran that tick, now moving normally");
                     }
@@ -378,6 +382,7 @@ public class AuthInputPackets extends TeleportHandler {
                     + " inLoadingScreen=" + player.inLoadingScreen
                     + " sinceLoadingScreen=" + player.sinceLoadingScreen + ")");
             processExempted(player);
+            tick.claimedVelocity = true;
         } else if (player.isImmobile()) {
             // In a sleep, at 0 health, and from the first input after the NO_AI flag, the client's MobTravelImmobileFilterSystem removes the player's travel and ImmobileSystem::doImmobileSystem (104a529ec) zeroes its velocity, a knockback included.
             player.getMovementTrace().log("path: immobile, no movement expected");
@@ -405,6 +410,21 @@ public class AuthInputPackets extends TeleportHandler {
             tick.runner.tick();
         } else {
             LivingTicker.takeSpinAttack(tick.player);
+        }
+        return true;
+    }
+
+    private boolean entityInside(final InputTick tick) {
+        final BoarPlayer player = tick.player;
+        // The client has no movement tick in a column it lacks, and a seat or a vehicle moves its rider.
+        if (player.insideUnloadedChunk || player.staticSeat != null || player.getVehicleData() != null) {
+            return true;
+        }
+        final Vec3 velocity = player.stateVector.velocity.clone();
+        EntityInsideSystem.tick(player);
+        if (tick.claimedVelocity) {
+            // The claim already has the pushes of these blocks.
+            player.stateVector.velocity = velocity;
         }
         return true;
     }
