@@ -33,6 +33,7 @@ import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.EntityContext;
 import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.prediction.engine.data.Vector;
+import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.util.math.Vec3;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.math.vector.Vector2f;
@@ -50,6 +51,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 @RequiredArgsConstructor
 public class PlayerData {
@@ -79,6 +81,8 @@ public class PlayerData {
     public boolean inLoadingScreen;
     // The seat's move in the last tick of a ride that ended since the last input with the rider on its seat, else zero
     public Vec3 drawnMove = Vec3.ZERO;
+    // The search for the rider's place after a ride that ended since the last input, or null
+    public Supplier<ExitVehicleSystem.Exit> exitSearch;
     // How many more inputs the client may stand after its last loading screen
     public int standingInputs;
     // The client said that the change of dimension of its last loading screen is done. A join has no change of dimension.
