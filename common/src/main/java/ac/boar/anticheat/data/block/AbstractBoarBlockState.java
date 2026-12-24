@@ -165,7 +165,8 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
     @Override
     public void entityInside(BoarPlayer player, Mutable pos) {
         final InsideBlock inside = this.insideBlock();
-        if (inside == InsideBlock.BUBBLE_COLUMN) {
+        // The client does not push a player that flies (EntityInsideSystemImpl::EntityInside 1051884b8).
+        if (inside == InsideBlock.BUBBLE_COLUMN && !player.abilities.travelsFlying()) {
             boolean drag = get(Properties.DRAG);
 
             Vec3 velocity = player.stateVector.velocity;
