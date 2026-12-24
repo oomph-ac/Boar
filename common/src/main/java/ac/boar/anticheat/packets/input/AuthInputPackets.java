@@ -4,6 +4,7 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
+import ac.boar.anticheat.data.vanilla.StatusEffect;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import ac.boar.anticheat.ack.types.DimensionSwitchAck;
@@ -87,6 +88,8 @@ public class AuthInputPackets extends TeleportHandler {
         if (timer != null && timer.isInvalid()) {
             if (!player.disableMitigations()) {
                 context.cancel("timer");
+                player.mobEffects.activeEffects.values().forEach(StatusEffect::refuseTick);
+                player.compensatedWorld.getEntities().values().forEach(entity -> entity.getHorseJumpEffect().invalidateClock());
                 // The client still ran this tick, so a later seat offset must not seat the rider as at a link.
                 if (player.getVehicleData() != null) {
                     player.getVehicleData().seatedAtLink = false;
@@ -150,7 +153,7 @@ public class AuthInputPackets extends TeleportHandler {
             .register("InitialTickFilterSystem::ValidChunkFilter", this::validChunkFilter)
             .register("Boar: MovementTrace.begin", this::traceBegin)
             .register("Boar: Reach.validatePending", this::reachValidatePending)
-            .register("Boar: BoarPlayer.tick, with TickMobEffectsSystem", this::playerTick)
+            .register("Boar: BoarPlayer.tick", this::playerTick)
             .register("VehicleManagementSystems", this::vehicleManagementSystems)
             .register("Boar: follower histories, then DolphinBoostSystem", this::tickFollowerHistories)
             .register("Boar: path of the input", this::path)
@@ -167,7 +170,8 @@ public class AuthInputPackets extends TeleportHandler {
             .register("LocalPlayer::aiStep, the stop of a flight that landed", this::flightLanding)
             .register("Boar: Prediction.onPredictedInput", this::predictedInput)
             .register("Boar: chunks after the move", this::chunksAfterMove)
-            .register("TickMovementEffectsSystem, then Boar: the judge", this::postPrediction);
+            .register("TickMovementEffectsSystem, then Boar: the judge", this::postPrediction)
+            .register("TickMobEffectsSystem", this::tickMobEffects);
 
     private boolean itemInUsePreTick(final InputTick tick) {
         // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
@@ -287,6 +291,7 @@ public class AuthInputPackets extends TeleportHandler {
                     player.tickFollowerHistories(true);
                     player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
                     player.compensatedWorld.cleanChunksAtPlayerPosition();
+                    player.tickEffects();
                     return false;
                 }
                 case LEFT -> {
@@ -491,6 +496,11 @@ public class AuthInputPackets extends TeleportHandler {
 
     private boolean postPrediction(final InputTick tick) {
         LegacyAuthInputPackets.doPostPrediction(tick.player, tick.packet);
+        return true;
+    }
+
+    private boolean tickMobEffects(final InputTick tick) {
+        tick.player.tickEffects();
         return true;
     }
 
