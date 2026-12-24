@@ -371,6 +371,21 @@ public final class BoarPlayer extends PlayerData {
         return this.attributes.get(Attribute.HEALTH).getValue() <= 0;
     }
 
+    // Player::die (10944c660) gets a sleeping player up, and makes the box this small until the server sends a size.
+    public void die() {
+        this.sleep.stop();
+        this.requestBox(0.2F, 0.2F);
+    }
+
+    // A box the client sets by itself. A size of the server from the same tick wins over it, also one that came before it.
+    public void requestBox(final float width, final float height) {
+        if (this.sizeTick != this.tick) {
+            this.synchedWidth = width;
+            this.synchedHeight = height;
+            this.updateBox(1.62F);
+        }
+    }
+
     // The client's PassengerComponent: a ride of an actor the client has, or a static seat. A link to an actor the client does not have makes no passenger.
     public boolean isPassenger() {
         return this.staticSeat != null || this.getVehicleData() != null && this.getVehicleData().mountedEntity != null;

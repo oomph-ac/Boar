@@ -8,6 +8,9 @@ public record SetHealthAck(int health) implements Acknowledgment {
     @Override
     public void apply(BoarPlayer player) {
         player.attributes.get(Attribute.HEALTH).setValue(this.health);
-        player.sleep.stopIfDead();
+        // LocalPlayer::hurtTo (1037b9220) runs the death again for a player that is dead already.
+        if (player.isDead()) {
+            player.die();
+        }
     }
 }
