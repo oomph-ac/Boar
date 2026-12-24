@@ -15,7 +15,6 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
-import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -414,13 +413,7 @@ public class ServerEntityPackets {
         if (ack.entity() != null && vehicle != null && vehicle.vehicleUniqueId == ack.uniqueEntityId()
                 && player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId) == ack.entity()) {
             player.horseJumpInput.invalidate();
-            // Decide the exit before endRide. It reads the ride and the seat.
-            final ExitVehicleSystem.Exit exit = takenOff(player, vehicle, false);
-            // A removal ends the ride like a link removal, so apply the dismount teleport the same way as in applyVehicleClear.
-            if (!endRide(player, vehicle, ack.lastTeleport()) && exit != null) {
-                exit.place(player);
-                player.getMovementTrace().log("ride: vehicle removed, " + exit);
-            }
+            endRide(player, vehicle, ack.lastTeleport(), takenOff(player, vehicle, false));
         }
         if (ack.entity() != null) {
             // The riders of a removed vehicle are on foot, also without a link that says so.
