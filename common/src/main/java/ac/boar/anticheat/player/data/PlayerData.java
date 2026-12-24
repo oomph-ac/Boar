@@ -77,6 +77,8 @@ public class PlayerData {
 
     public Integer currentLoadingScreen = null;
     public boolean inLoadingScreen;
+    // The seat's move in the last tick of a ride that ended since the last input with the rider on its seat, else zero
+    public Vec3 drawnMove = Vec3.ZERO;
     // How many more inputs the client may stand after its last loading screen
     public int standingInputs;
     // How many loading screens the client has started.

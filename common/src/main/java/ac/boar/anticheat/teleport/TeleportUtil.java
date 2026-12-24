@@ -191,6 +191,7 @@ public class TeleportUtil {
         this.player.setPos(position.down(this.player.getPlayerYOffset()));
         player.nativeOriginY = position.y;
         player.boxFromPosition = true;
+        player.drawnMove = Vec3.ZERO;
         player.insideUnloadedChunk = !player.compensatedWorld.isLoadedAt(player.nativePosition());
     }
 
