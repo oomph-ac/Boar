@@ -12,12 +12,9 @@ public final class BundleData {
 
     @Getter
     private final ContainerCache container;
-    @Getter
-    private final int bundleId;
 
-    public BundleData(final CompensatedInventory inventory, final int bundleId) {
+    public BundleData(final CompensatedInventory inventory) {
         this.container = new ContainerCache(inventory, (byte) ContainerId.CONTAINER_ID_REGISTRY, ContainerType.CONTAINER, null, -1L, 0, SIZE);
-        this.bundleId = bundleId;
     }
 
     public ItemCache[] getContents() {

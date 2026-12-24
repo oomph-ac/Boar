@@ -4,6 +4,7 @@ import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
 import ac.boar.anticheat.compensated.cache.container.impl.ArmorContainerCache;
 import ac.boar.anticheat.compensated.cache.container.impl.PlayerUIContainerCache;
+import ac.boar.anticheat.data.inventory.BundleData;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
@@ -406,8 +407,8 @@ public class ItemRequestProcessor {
             case OFFHAND -> cache = inventory.handContainer;
             case INVENTORY, HOTBAR, HOTBAR_AND_INVENTORY -> cache = inventory.inventoryContainer;
             case DYNAMIC_CONTAINER -> {
-                final ItemCache bundle = dynamicId == null ? null : inventory.getBundleCache().get(dynamicId);
-                cache = bundle == null ? null : bundle.getBundle().getContainer();
+                final BundleData bundle = inventory.getBundles().get(dynamicId);
+                cache = bundle == null ? null : bundle.getContainer();
             }
             case CREATED_OUTPUT -> cache = null;
             default -> cache = inventory.openContainer;
