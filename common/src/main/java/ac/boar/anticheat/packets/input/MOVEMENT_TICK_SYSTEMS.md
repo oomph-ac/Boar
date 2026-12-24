@@ -51,11 +51,12 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | --- | --- | --- | --- |
 | `EntityTicker.updateWaterState` | `LiquidBlocksFetch`, `InWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
 | `EntityTicker.updateHeadInWater` | `UnderWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
-| `EntityTicker.updateSwimming` | Boar. No client system found by name. | | |
+| `EntityTicker.updateSwimming`, the end of a swim out of the water | `SwimTriggerSystem` | `registerMovementInputSystems` 1015f4928 | |
 | `LivingTicker.tick`, the riptide start and end | `SpinAttackSystem` | `registerMovementInputSystems` 1015f4928 | mixed: yes for the start, after-damage and cleanup systems; no for fetching and damaging the nearby mobs |
 | `PlayerTicker.aiStep`, the sink when sneaking in water | `WaterSinkInputSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | `PlayerTicker.applyInput`, the sneak slowdown | `ClientInputUpdateSystem`, then `SneakingSystem` for the multiplier of the next tick | `registerMovementInputSystems` 1015f4928 | yes |
 | `PlayerTicker.applyInput`, the item use slowdown | `ItemUseSlowdownApplySystem` | `registerMovementInputSystems` 1015f4928 | yes |
+| `LivingTicker.aiStep`, the end of a glide on the ground or without an elytra | `StopGlidingIntentSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | `LivingTicker.aiStep`, the sneak down through scaffolding and powder snow | `ScaffoldingActionSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | `LivingTicker.aiStep`, the jump | `MobJumpSystem`, `MobJumpFromGroundSystem` | `registerActorAiStepSystems` 1015fc6a4 | yes |
 | `DepenetrationComponent.removeSeparatedOneWayBoxes` | `UpdateOnewayCollisionsSystem` | `UpdateOnewayCollisionsSystem::registerSystems` 105b3b3b0 | yes |
@@ -67,7 +68,7 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | The engines' `finalizeMovement` | In this order: `MobMovementClimb`, the liquid drag of `MobMovementDrag`, `MobMovementLevitate`, `MobMovementGravity`, the other drags of `MobMovementDrag`, `MobMovementFriction`, `MobMovementClimbOutOfLiquid` | `registerActorTravelSystems` 1015ef09c | yes |
 | `GeyserBoost.push` | `LevelChunkTickingSystem` for the effect, `GeyserBoostSystem` | `registerVanillaClientTickingSystems` 10161835c, `registerActorTravelSystems` 1015ef09c | mixed: no for the effect, yes for the push |
 
-The other steps of `aiStep` (the clamp of a very small velocity and the stop of a glide on the ground) have no client system that was found by name.
+The clamp of a very small velocity in `aiStep` has no client system that was found by name.
 
 ## Where Boar's order differs from the client's
 
