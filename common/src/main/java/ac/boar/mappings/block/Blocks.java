@@ -33,6 +33,7 @@ public final class Blocks {
     public static final Reference<Block> FROSTED_ICE = create("frosted_ice");
     public static final Reference<Block> FURNACE = create("furnace");
     public static final Reference<Block> HONEY_BLOCK = create("honey_block");
+    public static final Reference<Block> HOPPER = create("hopper");
     public static final Reference<Block> ICE = create("ice");
     public static final Reference<Block> INVISIBLE_BEDROCK = create("invisible_bedrock");
     public static final Reference<Block> LADDER = create("ladder");
@@ -44,6 +45,7 @@ public final class Blocks {
     public static final Reference<Block> PACKED_ICE = create("packed_ice");
     public static final Reference<Block> POINTED_DRIPSTONE = create("pointed_dripstone");
     public static final Reference<Block> POTENT_SULFUR = create("potent_sulfur");
+    public static final Reference<Block> PISTON_ARM = create("piston_arm_collision");
     public static final Reference<Block> POWDER_SNOW = create("powder_snow");
     public static final Reference<Block> PUMPKIN = create("pumpkin");
     public static final Reference<Block> REDSTONE_ORE = create("redstone_ore");
@@ -54,6 +56,7 @@ public final class Blocks {
     public static final Reference<Block> SLIME_BLOCK = create("slime_block");
     public static final Reference<Block> SNOW = create("snow");
     public static final Reference<Block> SOUL_SAND = create("soul_sand");
+    public static final Reference<Block> STICKY_PISTON_ARM = create("sticky_piston_arm_collision");
     public static final Reference<Block> SWEET_BERRY_BUSH = create("sweet_berry_bush");
     public static final Reference<Block> TNT = create("tnt");
     public static final Reference<Block> TURTLE_EGG = create("turtle_egg");
