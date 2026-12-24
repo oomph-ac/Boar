@@ -92,9 +92,27 @@ public interface BoarBlockState {
 
     List<Box> findCollision(BoarPlayer player, Vector3i pos, Box playerAABB, boolean checkAAB);
 
-    // The shape for a client system that names no entity, for which scaffolding (ScaffoldingBlock::getCollisionShape 109d46560) and powder snow (PowderSnowBlock::getCollisionShape 109d2e484) have none
-    default List<Box> findCollisionWithoutEntity(BoarPlayer player, Vector3i pos) {
-        return this.is(Blocks.SCAFFOLDING) || this.is(Blocks.POWDER_SNOW) ? List.of() : this.findCollision(player, pos, Box.EMPTY, false);
+    // The one box the client takes for a block, or null (BlockType::getCollisionShape 109e5a164)
+    default Box collisionShape(BoarPlayer player, Vector3i pos) {
+        final List<Box> boxes = this.findCollision(player, pos, Box.EMPTY, false);
+        // ScaffoldingBlock::getCollisionShape 109d46560 and PowderSnowBlock::getCollisionShape 109d2e484 give one only for an entity.
+        if (boxes.isEmpty() || this.is(Blocks.SCAFFOLDING) || this.is(Blocks.POWDER_SNOW)) {
+            return null;
+        }
+        if (boxes.size() > 1) {
+            // A hopper and a brewing stand give a box of their own (HopperBlock 109cdd4a4, BrewingStandBlock::getCollisionShape 109e62a20), and a piston's arm keeps the full block of its constructor (109d242c0).
+            final Box own = this.is(Blocks.HOPPER) || this.is(Blocks.PISTON_ARM) || this.is(Blocks.STICKY_PISTON_ARM) ? Box.FULL_BLOCK
+                    : this.is(Blocks.BREWING_STAND) ? new Box(0.125F, 0, 0.125F, 0.875F, 0.875F, 0.875F)
+                    : null;
+            if (own != null) {
+                return own.offset(pos.getX(), pos.getY(), pos.getZ());
+            }
+        }
+        Box around = boxes.getFirst();
+        for (Box box : boxes) {
+            around = around.union(box);
+        }
+        return around;
     }
 
     List<Box> getCollisionBoxes();
