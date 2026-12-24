@@ -231,6 +231,10 @@ public class ServerDataPackets {
                     }
                 }
             }
+            // Our own speed sent with a correction is the one of the corrected tick, for the client's replay. Boar's speed is newer (Actor::applySnapshot 108cec684).
+            if (context.sender() == BoarPacketContext.Sender.BOAR) {
+                return;
+            }
             // sometimes the attribute list can be immutable
             List<AttributeData> attributes = new ArrayList<>(packet.getAttributes());
             attributes.replaceAll(ServerDataPackets::stripModifiers);
