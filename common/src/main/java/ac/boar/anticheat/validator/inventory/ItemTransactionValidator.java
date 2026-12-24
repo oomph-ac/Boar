@@ -149,9 +149,8 @@ public final class ItemTransactionValidator {
                     return true;
                 }
 
-                // TridentItem::releaseUsing spins the player only in water or rain and out of a vehicle. The client may have left a vehicle whose leave Boar still waits for.
-                if (packet.getActionType() == 0 && inventory.inventoryContainer.getHeldItem().is(Items.TRIDENT) && (player.getVehicleData() == null || player.getVehicleData().pendingLeave)
-                        && player.isInWaterOrRain()) {
+                // TridentItem::releaseUsing spins the player only in water or rain and out of a vehicle.
+                if (packet.getActionType() == 0 && inventory.inventoryContainer.getHeldItem().is(Items.TRIDENT) && player.getVehicleData() == null && player.isInWaterOrRain()) {
                     player.setDirtyRiptide(player.sinceTridentUse, held);
                 }
                 if (player.actorDataFlag.has(EntityFlag.USING_ITEM)) {

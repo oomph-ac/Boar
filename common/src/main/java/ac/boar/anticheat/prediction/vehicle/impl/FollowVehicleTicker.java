@@ -7,8 +7,7 @@ import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 
 // The server drives these rides (it moves the vehicle).
-// We keep the rider under a seat estimated from acked data. It is used for transitions (such as the exit start), and as the player position
-// for the unloaded-chunk check and chunk cleanup (AuthInputPackets) and for which follower histories tick (BoarPlayer.tickFollowerHistories).
+// We keep the rider under a seat estimated from acked data. It is used for transitions (such as the exit), and as the player position for the unloaded-chunk check and chunk cleanup (AuthInputPackets) and for which follower histories tick (BoarPlayer.tickFollowerHistories).
 // The rider position the client shows is not used as a movement start.
 public class FollowVehicleTicker extends VehicleTicker {
     public FollowVehicleTicker(BoarPlayer player, VehicleData vehicle) {
