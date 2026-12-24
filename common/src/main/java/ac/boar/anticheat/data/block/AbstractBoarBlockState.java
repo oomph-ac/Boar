@@ -159,10 +159,6 @@ public abstract class AbstractBoarBlockState implements BoarBlockState {
     }
 
     @Override
-    public void onSteppedOn(BoarPlayer player, Vector3i vector3i) {
-    }
-
-    @Override
     public void entityInside(BoarPlayer player, Mutable pos) {
         final InsideBlock inside = this.insideBlock();
         // The client does not push a player that flies (EntityInsideSystemImpl::EntityInside 1051884b8).
