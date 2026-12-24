@@ -10,8 +10,6 @@ import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
-import java.util.Optional;
-
 // Slows the player that stands on honey or slime (BlockPosNotificationSystem::tickNotifierFilter 1050cd658, HoneyBlock::onStandOn 109cdd3e8)
 public final class BlockPosNotificationSystem {
     private BlockPosNotificationSystem() {
@@ -48,14 +46,14 @@ public final class BlockPosNotificationSystem {
                 // A fence reaches into the cell over it.
                 for (int cell = GenericMath.floor(y); cell >= GenericMath.floor(y) - 1; cell--) {
                     final BoarBlockState state = player.compensatedWorld.getBlockState(x, cell, z, 0);
-                    final Optional<Box> shape = state.findCollisionWithoutEntity(player, Vector3i.from(x, cell, z)).stream().reduce(Box::union);
-                    if (shape.isEmpty() || !shape.get().intersects(plane)) {
+                    final Box shape = state.collisionShape(player, Vector3i.from(x, cell, z));
+                    if (shape == null || !shape.intersects(plane)) {
                         continue;
                     }
-                    final float distance = middle(shape.get()).squaredDistanceTo(middle);
-                    if (shape.get().maxY > top || shape.get().maxY == top && distance < nearest) {
+                    final float distance = middle(shape).squaredDistanceTo(middle);
+                    if (shape.maxY > top || shape.maxY == top && distance < nearest) {
                         highest = state;
-                        top = shape.get().maxY;
+                        top = shape.maxY;
                         nearest = distance;
                     }
                 }
