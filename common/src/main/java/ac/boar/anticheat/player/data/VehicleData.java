@@ -213,7 +213,7 @@ public class VehicleData {
     // A proposal for this input only. The client's Sliding is cleared after the position is accepted.
     public boolean pendingSlidingClear;
 
-    // accepted already includes the mounted actor check (LegacyAuthInputPackets.doPostPrediction, the only caller).
+    // accepted says that Boar took the client's position of the mounted actor.
     public void finishSlidingClear(boolean accepted) {
         if (accepted && this.pendingSlidingClear && this.mountedEntity != null) {
             this.mountedEntity.getHorseImmobility().clearSlidingAfterTravel();

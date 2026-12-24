@@ -1,6 +1,5 @@
 package ac.boar.anticheat.packets.input;
 
-import ac.boar.anticheat.packets.input.legacy.LegacyAuthInputPackets;
 import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -25,7 +24,7 @@ public class PostAuthInputPackets {
                 packet.setPosition(player.judged().nativePosition().toVector3f());
             }
         }
-        LegacyAuthInputPackets.correctInputData(player, packet);
+        MovementJudge.correctInputData(player, packet);
     }
 
     public static void tickPlacementsAndFlying(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
