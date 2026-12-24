@@ -89,7 +89,7 @@ public final class GeyserBoost {
 
     private static boolean isObstructed(final BoarPlayer player, final int x, final int y, final int z) {
         // isEmissionObstructed 109d2d870
-        return !player.compensatedWorld.getBlockState(x, y, z, 0).findCollisionWithoutEntity(player, Vector3i.from(x, y, z)).isEmpty();
+        return player.compensatedWorld.getBlockState(x, y, z, 0).collisionShape(player, Vector3i.from(x, y, z)) != null;
     }
 
     // Potent sulfur that erupts, with this many water sources over it
