@@ -28,27 +28,21 @@ public final class LatencyUtil {
     // Guesses of when the client handled each latency list (the acks sent with one latency packet). Set only while a list is dispatched.
     // They do NOT decide ack confirmation or release order.
     // Users: the FollowerMove/Motion handlers stamp FollowerHistory with them (the best-guess vehicle pose for rider seats and boat control).
-    // The early guess only feeds FollowerHistory's timing copies (stationary death-exit check).
     // FollowerHistory's envelope uses the send time and the reply time as bounds, but a new FollowerHistory starts its envelope at estimatedHandleNs.
     //
     // Model (we only see our own times: sends, input arrivals, reply arrivals; never the client's clock):
     // - Base stamp: max(list sent, last input).
     // - Replies-alone mode (repliesAlone): the stamp moves toward the releasing reply, capped at last input + 55 ms.
-    // - Early stamp: the base stamp or the input burst before it, never before the list's send time.
-    // - All acks of one list share the same stamps.
-    // - The 5 ms input bursts and the reply vote are guesses, not measured client frames.
+    // - All acks of one list share the same stamp.
+    // - The 5 ms gap (INPUT_GAP_NS) and the reply vote are guesses, not measured client frames.
     // Not covered: real client stamps can fall outside these guesses. In-game testing still showed small differences in the boat takeover start position.
     private Long dispatchHandleNs;
     private Long dispatchReplyNs;
-    private Long dispatchEarlyHandleNs;
-    private long dispatchGroup = -1;
-    private static final long INPUT_BURST_GAP_NS = 5_000_000L;
-    private long burstLastNs = Long.MIN_VALUE;
-    private long previousBurstNs = Long.MIN_VALUE;
+    private static final long INPUT_GAP_NS = 5_000_000L;
     // Replies in the vote (repliesAlone). A reply with no input near it suggests a later stamp. This does not measure FPS.
     private static final int REPLY_SAMPLES = 8;
     // Cap: if replies are held or inputs stop, the stamp cannot keep moving later forever.
-    private static final long REPLY_STAMP_LIMIT_NS = 50_000_000L + INPUT_BURST_GAP_NS;
+    private static final long REPLY_STAMP_LIMIT_NS = 50_000_000L + INPUT_GAP_NS;
     // Replies not yet known to be alone or next to an input, oldest first.
     private final ArrayDeque<Long> lookAheadReplies = new ArrayDeque<>();
     private int aloneBits;
@@ -71,17 +65,6 @@ public final class LatencyUtil {
         return this.dispatchReplyNs == null ? estimatedHandleNs() : this.dispatchReplyNs;
     }
 
-    // Used only by follower history: an earlier second guess. In replies-alone mode it is the base stamp.
-    // Otherwise it is the input burst before the last one, if allowed. With no earlier choice it equals estimatedHandleNs.
-    public long estimatedEarlyHandleNs() {
-        return this.dispatchEarlyHandleNs == null ? estimatedHandleNs() : this.dispatchEarlyHandleNs;
-    }
-
-    // Used only by follower history: the id of the list being dispatched. All acks of one list use the same stamp in each FollowerHistory timing copy.
-    public long acknowledgmentGroup() {
-        return this.dispatchGroup;
-    }
-
     /** Lower bound (proxy nanoTime) of the client's "now" during the tick that sent the last input, or Long.MIN_VALUE when no list was answered yet. */
     public long nowLowerBoundNs() {
         return this.answeredAtLastInputNs;
@@ -100,15 +83,11 @@ public final class LatencyUtil {
             this.lookAheadReplies.pollFirst();
             this.recordReply(false);
         }
-        if (this.burstLastNs != Long.MIN_VALUE && ns - this.burstLastNs > INPUT_BURST_GAP_NS) {
-            this.previousBurstNs = this.burstLastNs;
-        }
-        this.burstLastNs = ns;
     }
 
-    // A reply is alone if no input came within INPUT_BURST_GAP_NS after it.
+    // A reply is alone if no input came within INPUT_GAP_NS after it.
     private void resolveReplies(final long ns) {
-        while (!this.lookAheadReplies.isEmpty() && ns - this.lookAheadReplies.peekFirst() > INPUT_BURST_GAP_NS) {
+        while (!this.lookAheadReplies.isEmpty() && ns - this.lookAheadReplies.peekFirst() > INPUT_GAP_NS) {
             this.lookAheadReplies.pollFirst();
             this.recordReply(true);
         }
@@ -300,25 +279,14 @@ public final class LatencyUtil {
                 final LatencyUtil latency = player.getLatencyUtil();
                 final Long previousHandleNs = latency.dispatchHandleNs;
                 final Long previousReply = latency.dispatchReplyNs;
-                final Long previousEarly = latency.dispatchEarlyHandleNs;
-                final long previousGroup = latency.dispatchGroup;
                 // Base stamp: the last input, but never before this list's send time. A guess, not a measured time.
                 // The real releasing reply time is kept too (acknowledgmentReplyNs). FollowerHistory.addMove and addMotion pass it to FollowerEnvelope.
                 latency.dispatchHandleNs = Math.max(this.ns, lastInputNs);
                 latency.dispatchReplyNs = replyNs;
                 if (latency.repliesAlone()) {
                     // High frame rate: the client stamped about one frame before the reply.
-                    // The early choice is the base stamp (a frame that also sent an input).
-                    latency.dispatchEarlyHandleNs = latency.dispatchHandleNs;
                     latency.dispatchHandleNs = Math.max(latency.dispatchHandleNs, Math.min(replyNs, lastInputNs + REPLY_STAMP_LIMIT_NS));
-                } else {
-                    // Early choice: the input burst before the last one (the frame before).
-                    // If that burst arrived before the list was sent, the list could not reach that frame, so there is no earlier choice.
-                    final boolean noEarlierChoice = latency.previousBurstNs == Long.MIN_VALUE || latency.burstLastNs != lastInputNs
-                            || latency.previousBurstNs <= this.ns;
-                    latency.dispatchEarlyHandleNs = noEarlierChoice ? latency.dispatchHandleNs : Math.min(latency.dispatchHandleNs, latency.previousBurstNs);
                 }
-                latency.dispatchGroup = this.id;
                 try {
                     for (Acknowledgment ack : snapshot) {
                         // A flush sent this before its packet was dropped, so the client never got the packet.
@@ -350,8 +318,6 @@ public final class LatencyUtil {
                 } finally {
                     latency.dispatchHandleNs = previousHandleNs;
                     latency.dispatchReplyNs = previousReply;
-                    latency.dispatchEarlyHandleNs = previousEarly;
-                    latency.dispatchGroup = previousGroup;
                 }
             }
         }
