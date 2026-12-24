@@ -2,6 +2,7 @@ package ac.boar.anticheat.packets.player;
 
 import ac.boar.anticheat.ack.types.MovementEffectAck;
 import ac.boar.anticheat.ack.types.VelocityAck;
+import ac.boar.anticheat.packets.server.ServerRewindPackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.engine.data.VectorType;
@@ -23,8 +24,7 @@ public class PlayerVelocityPackets {
             return;
         }
 
-        // A tick the client does not have: with one from its history it would run its ticks again from there, and Boar does not.
-        packet.setTick(Integer.MIN_VALUE);
+        packet.setTick(ServerRewindPackets.KEPT_BY_CORRECTIONS);
         player.sendLatencyStack(new MovementEffectAck(packet.getEffectType(), packet.getDuration()));
     }
 
