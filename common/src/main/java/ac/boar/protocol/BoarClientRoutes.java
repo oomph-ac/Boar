@@ -55,11 +55,11 @@ public final class BoarClientRoutes {
         // An input whose vehicle is gone ran its tick, so it is cancelled after that step.
         client(PlayerAuthInputPacket.class).modifies()
                 .always("checks", PacketCheckRunner::fromClient)
-                .always("claim reset", AuthInputPackets::resetMatchedClaim)
                 .step("tick", input::onInput)
                 .always("end", PostAuthInputPackets::onInputEnd)
                 .step("placements and flying", PostAuthInputPackets::tickPlacementsAndFlying)
                 .always("vehicle gone", PostAuthInputPackets::cancelIfVehicleGone)
+                .always("dead mount", PostAuthInputPackets::leaveDeadMount)
                 .always("cancelled request", PlayerInventoryPackets::dropCancelledInputRequest);
     }
 
