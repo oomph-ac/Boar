@@ -9,7 +9,6 @@ import ac.boar.anticheat.ack.Acknowledgment;
 import ac.boar.anticheat.ack.BoarAcknowledgmentTransport;
 import ac.boar.anticheat.ack.BoarBatchedAcknowledgmentTransport;
 import ac.boar.anticheat.check.api.holder.CheckHolder;
-import ac.boar.anticheat.collision.util.CuboidBlockIterator;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.validator.place.GhostBlocks;
@@ -840,40 +839,8 @@ public final class BoarPlayer extends PlayerData {
     }
 
     public Vector3i getBlockPosBelowThatAffectsMyMovement() {
-        // This is correct, not getOnPos, try moving on the edge of the slime block on JE/BE and you will see the difference.
+        // The block under the middle of the feet, not the one the player stands on: at the edge of a slime block the two differ.
         return this.judged().position().down(0.1F).toVector3i();
-    }
-
-    public Vector3i cachedOnPos;
-    public Vector3i getOnPos(final float offset) {
-        if (this.cachedOnPos == null) {
-            Vector3i blockPos = null;
-            float d = Float.MAX_VALUE;
-
-            final CuboidBlockIterator iterator = CuboidBlockIterator.iterator(aabbShape.boundingBox.expand(1.0E-3F));
-            while (iterator.step()) {
-                int x = iterator.getX(), y = iterator.getY(), z = iterator.getZ();
-                Vector3i blockPos2 = Vector3i.from(x, y, z);
-                if (compensatedWorld.getBlockState(x, y, z, 0).findCollision(this, Vector3i.from(x, y, z), null, false).isEmpty()) {
-                    continue;
-                }
-
-                float e = new Vec3(blockPos2).distToCenterSqr(this.stateVector.position);
-
-                if (e < d || e == d && (blockPos == null || new Vec3(blockPos).compareTo(blockPos2) < 0)) {
-                    blockPos = blockPos2;
-                    d = e;
-                }
-            }
-
-            if (blockPos != null) {
-                this.cachedOnPos = blockPos;
-            } else {
-                this.cachedOnPos = this.stateVector.position.toVector3i();
-            }
-        }
-
-        return Vector3i.from(this.cachedOnPos.getX(), GenericMath.floor(this.stateVector.position.y - offset), this.cachedOnPos.getZ());
     }
 
     public boolean isRegionUnloaded() {
