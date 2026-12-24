@@ -2,6 +2,7 @@ package ac.boar.anticheat.validator.inventory.click;
 
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.container.ContainerCache;
+import ac.boar.anticheat.data.inventory.BundleData;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
@@ -40,17 +41,15 @@ public final class BundleClickProcessor {
                 return new BundleResponse(true, false);
             }
 
-            final ItemCache bundleItem = inventory.getBundleCache().get(source.getContainerName().getDynamicId());
-            if (bundleItem == null) {
-                // System.out.println("CAN'T FIND BUNDLE CACHE!");
+            final BundleData bundle = inventory.getBundles().get(source.getContainerName().getDynamicId());
+            if (bundle == null) {
                 return new BundleResponse(true, false);
             }
-            final ContainerCache bundle = bundleItem.getBundle().getContainer();
-            if (!bundle.holdsSlot(sourceSlot)) {
+            if (!bundle.getContainer().holdsSlot(sourceSlot)) {
                 return new BundleResponse(true, false);
             }
 
-            final ItemCache cache = bundle.get(sourceSlot);
+            final ItemCache cache = bundle.getContainer().get(sourceSlot);
             if (cache.getData().isNull() || count > cache.count()) {
                 // System.out.println("INVALID COUNT!");
                 // System.out.println(cache.getData());
@@ -65,9 +64,9 @@ public final class BundleClickProcessor {
             final ItemCache taken = destinationCache.getData().isNull() ? cache.clone().count(count) : destinationCache.clone().count(destinationCache.count() + count);
             if (cache.count() == count) {
                 // Remove this item completely and move it to the destination.
-                inventory.predict(requestId, bundle, sourceSlot, ItemCache.AIR);
+                inventory.predict(requestId, bundle.getContainer(), sourceSlot, ItemCache.AIR);
             } else {
-                inventory.predict(requestId, bundle, sourceSlot, cache.clone().count(cache.count() - count));
+                inventory.predict(requestId, bundle.getContainer(), sourceSlot, cache.clone().count(cache.count() - count));
             }
             inventory.predict(requestId, destinationContainer, destinationSlot, taken);
         } else {
@@ -78,12 +77,11 @@ public final class BundleClickProcessor {
                 return new BundleResponse(true, false);
             }
 
-            final ItemCache bundleItem = inventory.getBundleCache().get(destination.getContainerName().getDynamicId());
-            if (bundleItem == null) {
-                // System.out.println("CAN'T FIND BUNDLE CACHE!");
+            final BundleData bundle = inventory.getBundles().get(destination.getContainerName().getDynamicId());
+            if (bundle == null) {
                 return new BundleResponse(true, false);
             }
-            if (!bundleItem.getBundle().getContainer().holdsSlot(destinationSlot)) {
+            if (!bundle.getContainer().holdsSlot(destinationSlot)) {
                 return new BundleResponse(true, false);
             }
 
@@ -93,10 +91,10 @@ public final class BundleClickProcessor {
                 return new BundleResponse(true, false);
             }
 
-            final ItemCache added = bundleItem.getBundle().itemAfterAdding(destinationSlot, sourceCache.clone().count(count));
+            final ItemCache added = bundle.itemAfterAdding(destinationSlot, sourceCache.clone().count(count));
             boolean valid = added != null;
             if (valid) {
-                inventory.predict(requestId, bundleItem.getBundle().getContainer(), destinationSlot, added);
+                inventory.predict(requestId, bundle.getContainer(), destinationSlot, added);
                 if (count == sourceCache.count()) {
                     inventory.predict(requestId, sourceContainer, sourceSlot, ItemCache.AIR);
                 } else {
