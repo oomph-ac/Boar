@@ -120,8 +120,9 @@ public final class EntityCache {
     private record BoatControlStart(long inputTick, Vec3 position, Box box, EntityDimensions dimensions, Vec3 velocity,
                                     FollowerHistory.ActorPose pose) {}
 
+    // stepped: whether the client took a step towards a server move in this tick, which stops the boat.
     public record BoatControlStartPose(long inputTick, Vec3 position, Box box, Vec3 velocity, float pitch, float yaw, float angularVelocity,
-                                       boolean onGround, FollowerHistory.ActorPose before) {}
+                                       boolean onGround, FollowerHistory.ActorPose before, boolean stepped) {}
 
     public record DriverSwitchState(long inputTick, FollowerHistory.ActorPose before, FollowerHistory.ActorPose after, Vec3 velocity) {}
 
@@ -224,12 +225,14 @@ public final class EntityCache {
         final Vec3 position;
         final Vec3 velocity;
         final Box box;
+        final boolean stepped;
         if (historySource) {
             final FollowerHistory.ControlAdvance advance = history.advanceForControl(this.actorHeadYaw, this.actorOnGround);
             before = advance.before();
             actor = advance.after();
             position = new Vec3(actor.x(), actor.y() - this.getYOffset(), actor.z());
-            velocity = advance.stepped() ? Vec3.ZERO.clone() : start.velocity().clone();
+            stepped = advance.stepped();
+            velocity = stepped ? Vec3.ZERO.clone() : start.velocity().clone();
             // Same position: reuse the box saved at the start of this input. `current` (moved by the reach interpolator)
             // may have ticked already on this input, so its own box can be somewhere else.
             box = samePosition(start.position(), position) && this.dimensions.equals(start.dimensions()) ? start.box() : this.dimensions.getBoxAt(position);
@@ -237,6 +240,7 @@ public final class EntityCache {
             position = this.current.getPos().clone();
             actor = this.actorPose(position);
             before = start.pose();
+            stepped = false;
             velocity = this.boatVelocity.clone();
             box = this.current.getBoundingBox();
         }
@@ -247,7 +251,7 @@ public final class EntityCache {
         // This start pose already includes the interpolation. Clear controlledBoatStep so boat physics does not add a step on top.
         this.controlledBoatStep = null;
         this.boatControlStartPose = new BoatControlStartPose(this.player.tick, position, box, velocity, actor.pitch(), actor.yaw(), this.boatAngularVelocity,
-                actor.onGround(), before);
+                actor.onGround(), before, stepped);
     }
 
     // Hands the vehicle from follower history to local control: the history restarts at the actor pose,
