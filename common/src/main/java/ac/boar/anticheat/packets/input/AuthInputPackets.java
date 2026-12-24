@@ -52,6 +52,7 @@ import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class AuthInputPackets extends TeleportHandler {
 
@@ -83,7 +84,8 @@ public class AuthInputPackets extends TeleportHandler {
                 context.cancel("timer");
                 player.mobEffects.activeEffects.values().forEach(StatusEffect::refuseTick);
                 player.compensatedWorld.getEntities().values().forEach(entity -> entity.getHorseJumpEffect().invalidateClock());
-                // The client still ran this tick, so a later seat offset must not seat the rider as at a link.
+                // The client still ran this tick, so it stands where it got off, and a later seat offset must not seat the rider as at a link.
+                placeAfterRide(player);
                 if (player.getVehicleData() != null) {
                     player.getVehicleData().seatedAtLink = false;
                 }
@@ -112,9 +114,23 @@ public class AuthInputPackets extends TeleportHandler {
         PlayerInventoryPackets.onInputTransaction(player, context, packet);
         PlayerInventoryPackets.onInputRequest(player, context, packet);
 
+        placeAfterRide(player);
         this.systems.tick(new InputTick(player, packet, prediction, reach));
         if (player.blockBreak != null) {
             player.blockBreak.endInput();
+        }
+    }
+
+    // The client looks for the place of a rider that is off in its next tick, with the blocks it has then (ExitVehicleSystemImpl::_tickExitVehicle 10519c508), unless it is on a new vehicle. The clicks before that tick still come from the seat.
+    private static void placeAfterRide(final BoarPlayer player) {
+        if (player.exitSearch == null) {
+            return;
+        }
+        final ExitVehicleSystem.Exit exit = player.isPassenger() ? null : player.exitSearch.get();
+        player.exitSearch = null;
+        if (exit != null) {
+            exit.place(player);
+            player.getMovementTrace().log("ride: the client left it, " + exit);
         }
     }
 
@@ -522,7 +538,8 @@ public class AuthInputPackets extends TeleportHandler {
         if (!vehicle.pendingLeave || vehicle.inputClaimsClientPrediction || teleportEndsRide) {
             return null;
         }
-        final ExitVehicleSystem.Exit exit = VehiclePackets.takenOff(player, vehicle, true);
+        final Supplier<ExitVehicleSystem.Exit> search = VehiclePackets.takenOff(player, vehicle, true);
+        final ExitVehicleSystem.Exit exit = search == null ? null : search.get();
         if (exit == null) {
             player.getMovementTrace().log("ride: the rider asked to get off, and Boar has no place for it");
         }
