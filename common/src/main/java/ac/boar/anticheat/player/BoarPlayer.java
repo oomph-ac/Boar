@@ -574,6 +574,10 @@ public final class BoarPlayer extends PlayerData {
                     cache.resetToLocalControl(history);
                     continue;
                 }
+                // HorseTicker resets the history of a horse that the client drives.
+                if (cache.isDrivenHorse()) {
+                    continue;
+                }
                 // Near means near the shown pose OR the newest server move. The shown pose alone is not enough: it only moves while the history ticks.
                 // After a teleport into range it stays at the old place, the history never ticks, and the first tick (the mount) resyncs with a box
                 // over the whole teleport path. In-game testing showed this for horse mounts soon after a long teleport.
@@ -599,26 +603,24 @@ public final class BoarPlayer extends PlayerData {
     }
 
     private void tickRemoteFollowerHistory(final EntityCache cache, final FollowerHistory history, final boolean duringDriverSwitch) {
-        if (cache.getVehicleType() == VehicleType.BOAT && cache.getCurrent() != null) {
-            if (history.isLocallyPredicted()) {
-                if (duringDriverSwitch) {
-                    cache.beginDriverSwitchTick(history);
-                }
-                final FollowerHistory.ActorPose actor = cache.actorPose(cache.getCurrent().getPos());
-                // The fallback keeps using the existing interpolator. Its forced-completion queue is not modeled yet.
-                final var interpolator = cache.getCurrent().getInterpolator();
-                final Vec3 target = interpolator.getTargetPos();
-                final var angles = cache.getPendingServerAngles();
-                final FollowerHistory.ActorPose pendingTarget = target == null ? null : new FollowerHistory.ActorPose(
-                        target.x, target.y + cache.getYOffset(), target.z,
-                        angles == null ? actor.pitch() : angles.pitch(),
-                        angles == null ? actor.yaw() : angles.yaw(),
-                        angles == null ? actor.headYaw() : angles.headYaw(),
-                        actor.onGround());
-                history.resumeRemoteTick(this.inputArrivalNs, this.getLatencyUtil().nowLowerBoundNs(), this.tick, cache.getFollowerTickStart(), actor,
-                        pendingTarget, interpolator.getStep());
-                return;
+        if (history.isLocallyPredicted() && cache.getCurrent() != null) {
+            if (duringDriverSwitch) {
+                cache.beginDriverSwitchTick(history);
             }
+            final FollowerHistory.ActorPose actor = cache.actorPose(cache.getCurrent().getPos());
+            // The fallback keeps using the existing interpolator. Its forced-completion queue is not modeled yet.
+            final var interpolator = cache.getCurrent().getInterpolator();
+            final Vec3 target = interpolator.getTargetPos();
+            final var angles = cache.getPendingServerAngles();
+            final FollowerHistory.ActorPose pendingTarget = target == null ? null : new FollowerHistory.ActorPose(
+                    target.x, target.y + cache.getYOffset(), target.z,
+                    angles == null ? actor.pitch() : angles.pitch(),
+                    angles == null ? actor.yaw() : angles.yaw(),
+                    angles == null ? actor.headYaw() : angles.headYaw(),
+                    actor.onGround());
+            history.resumeRemoteTick(this.inputArrivalNs, this.getLatencyUtil().nowLowerBoundNs(), this.tick, cache.getFollowerTickStart(), actor,
+                    pendingTarget, interpolator.getStep());
+            return;
         }
         if (history.hasTicked() && !history.tickedLast(this.tick)) {
             history.resync(this.inputArrivalNs, this.getLatencyUtil().nowLowerBoundNs());

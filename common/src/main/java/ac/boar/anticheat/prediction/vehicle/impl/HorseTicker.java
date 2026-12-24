@@ -91,6 +91,7 @@ public class HorseTicker extends VehicleTicker {
         if (!this.vehicle.boarSimulatesRide) {
             this.vehicle.body.start(cache.getServerPosition().clone(), Vec3.ZERO.clone());
         }
+        final Vec3 start = this.vehicle.body.position().clone();
         if (cache.getHorseGround().state() == HorseGround.State.UNKNOWN) {
             this.vehicle.invalidateHorseJump();
         }
@@ -99,10 +100,14 @@ public class HorseTicker extends VehicleTicker {
             this.vehicle.slowdown = null;
             this.vehicle.invalidateHorseJump();
             this.notSimulated(cache);
-            return;
+        } else {
+            travelTick(cache);
         }
 
-        travelTick(cache);
+        this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions());
+        publishActor(cache, start);
+        // In each tick that the client drives an actor it forgets the server's moves of it, and it takes the actor's own place as the first one of them in its first tick without control (PredictedMovementSystem::_tickPredictedMovement 104bad8c4).
+        cache.resetToLocalControl(cache.getFollowerHistory());
     }
 
     // One tick of horse travel. The class comment says how an unknown jump is handled.
