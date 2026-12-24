@@ -115,10 +115,10 @@ public class TeleportHandler {
         if (!player.isImmobile()) {
             player.boxFromPosition = false;
         }
-        // The next input's travel reads the ground state after this move, and Boar does not know the move the client asked for: on the ground when the move neither started a jump nor rose more than a step, and a block is right under the box at the claimed height, at the claimed X and Z, or at the last input's as the client moves Y before X and Z. The last input's place counts only for a move within the input's bound, with the box there free of blocks.
+        // The next input's travel reads the ground state after this move, and Boar does not know the move the client asked for: on the ground when the client claims a vertical collision or stood there before, the move neither started a jump nor rose more than a step, and a block is right under the box at the claimed height, at the claimed X and Z, or at the last input's as the client moves Y before X and Z. The last input's place counts only for a move within the input's bound, with the box there free of blocks.
         final Vec3 from = player.prevClaim.position(), to = player.claim.position();
         final boolean withinBound = (float) Math.hypot(to.x - from.x, to.z - from.z) <= player.boundLength;
-        final boolean onGround = to.y - from.y <= PlayerData.STEP_HEIGHT + feetError(player, to.y) && !player.input.has(PlayerAuthInputData.START_JUMPING)
+        final boolean onGround = (player.claim.verticalCollision() || player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) && to.y - from.y <= PlayerData.STEP_HEIGHT + feetError(player, to.y) && !player.input.has(PlayerAuthInputData.START_JUMPING)
                 && (groundUnder(player, to.x, to.y, to.z) || withinBound && freeOverGround(player, from.x, to.y, from.z) && groundUnder(player, from.x, to.y, from.z));
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, onGround);
         player.fallDistance.move(to.y - from.y, onGround);
