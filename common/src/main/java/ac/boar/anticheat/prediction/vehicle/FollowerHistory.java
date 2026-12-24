@@ -274,8 +274,8 @@ public final class FollowerHistory {
     // Keep the pose from before that step (for collision) and any steps left, until the history can pick a pair.
     public void resumeRemoteTick(final long nowNs, final long nowLowerNs, final long tick, final ActorPose before, final ActorPose after,
             final ActorPose pendingTarget, final int pendingSteps) {
-        // The envelope reads only x, y, z of before. The control-end entry gets the same byte-rounded yaw as ours (addControlEndEntry).
-        final float[] envelopeBefore = new float[]{before.x(), before.y(), before.z()};
+        // The control-end entry gets the same byte-rounded yaw as ours (addControlEndEntry).
+        final float[] envelopeBefore = new float[]{before.x(), before.y(), before.z(), before.yaw()};
         final float[] envelopeAfter = new float[]{after.x(), after.y(), after.z(), quantizedRotation(after.yaw())};
         final float[] envelopeTarget = pendingTarget == null ? null : new float[]{pendingTarget.x(), pendingTarget.y(), pendingTarget.z(), pendingTarget.yaw()};
         this.envelope.resumeRemoteTick(nowLowerNs, nowNs, envelopeBefore, envelopeAfter, after.onGround(), envelopeTarget, pendingSteps);
