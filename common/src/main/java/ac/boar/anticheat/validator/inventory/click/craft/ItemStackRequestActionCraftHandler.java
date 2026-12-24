@@ -241,7 +241,7 @@ public final class ItemStackRequestActionCraftHandler {
         this.results = new ArrayList<>();
         this.left = new int[results.size()];
         for (int i = 0; i < results.size(); i++) {
-            this.results.add(ItemCache.build(this.player.compensatedInventory, results.get(i)));
+            this.results.add(new ItemCache(results.get(i)));
             this.left[i] = results.get(i).getCount() * this.numCrafts;
         }
         this.outputIndex = results.size() == 1 ? 0 : -1;
