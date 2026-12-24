@@ -586,15 +586,19 @@ public class AuthInputPackets extends TeleportHandler {
     }
 
     // The rider's exit pose when it leaves a vehicle (after a mount died, or on its own): feet position and the actor (eye) Y the client stores.
-    private record ExitStart(Vec3 feet, float actorY) {}
+    public record ExitStart(Vec3 feet, float actorY) {
+        public void place(final BoarPlayer player) {
+            player.setPos(this.feet);
+            // Store both floats the client uses. Undoing the feet subtraction can lose a bit of precision.
+            player.nativeOriginY = this.actorY;
+        }
+    }
 
     // Ends the ride on this input, with the rider at start.
     private static void leaveRide(final BoarPlayer player, final ExitStart start) {
         player.setVehicleData(null);
-        player.setPos(start.feet());
+        start.place(player);
         player.boxFromPosition = true;
-        // Store both floats the client uses. Undoing the feet subtraction can lose a bit of precision.
-        player.nativeOriginY = start.actorY();
         player.certainVelocity = null;
     }
 
@@ -718,7 +722,7 @@ public class AuthInputPackets extends TeleportHandler {
     private static final float SERVER_ENTITY_OFFSET = 0.00001F;
 
     /**
-     * Where the client puts the rider when it leaves a vehicle: a dead mount (horse or follower), or a local exit (localExitStart).
+     * Where the client puts the rider when it leaves a vehicle: a dead mount (horse or follower), a local exit (localExitStart), or a vehicle the server takes away (VehiclePackets.takenOff).
      * Returns null when we cannot model it.
      * Only the client's first exit candidate is modeled. Needs a centered seat (unless frozenYaw is given) and a known, clear full-block floor.
      * <p>
@@ -730,7 +734,7 @@ public class AuthInputPackets extends TeleportHandler {
      * Client: the candidate check lambda next to ExitVehicleSystemImpl::_tickExitVehicle (0x10519dcfc) floors (block center + candidate)
      * to get the cell. The result adds the candidate to the seat.
      */
-    private static ExitStart exitStart(final BoarPlayer player, final Vec3 vehicle, final boolean serverMoved, final Float frozenYaw, final int exitZ) {
+    public static ExitStart exitStart(final BoarPlayer player, final Vec3 vehicle, final boolean serverMoved, final Float frozenYaw, final int exitZ) {
         final Vector3f seatOffset = player.seatOffset;
         final float width = player.dimensions.width(), height = player.dimensions.height();
         final float riderOffset = player.getPlayerYOffset();

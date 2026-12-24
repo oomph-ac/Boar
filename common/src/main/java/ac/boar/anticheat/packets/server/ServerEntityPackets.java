@@ -12,6 +12,7 @@ import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.entity.component.PredictedMovementComponent;
+import ac.boar.anticheat.packets.input.AuthInputPackets.ExitStart;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -40,7 +41,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 
 import static ac.boar.anticheat.packets.other.VehiclePackets.endRide;
-import static ac.boar.anticheat.packets.other.VehiclePackets.leaveAtVehicle;
+import static ac.boar.anticheat.packets.other.VehiclePackets.takenOff;
 import static ac.boar.anticheat.packets.other.VehiclePackets.link;
 
 public class ServerEntityPackets {
@@ -418,16 +419,12 @@ public class ServerEntityPackets {
                 && player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId) == ack.entity()) {
             player.horseJumpInput.invalidate();
             // Decide the exit before endRide. It reads the ride and the seat.
-            final RemovedVehicleExit exit = removedVehicleExit(player, vehicle, ack.entity());
+            final ExitStart bodyPoint = removedVehicleExit(player, vehicle, ack.entity());
+            final ExitStart exit = bodyPoint != null ? bodyPoint : takenOff(player, vehicle, false);
             // A removal ends the ride like a link removal, so apply the dismount teleport the same way as in applyVehicleClear.
-            final boolean teleported = endRide(player, vehicle, ack.lastTeleport());
-            if (exit != null && !teleported) {
-                player.setPos(exit.feet());
-                // Store the client's float, like AuthInputPackets.leaveRide.
-                player.nativeOriginY = exit.actorY();
-                player.getMovementTrace().log("ride: vehicle removed, exit at the rider's body point feet=" + exit.feet() + " actorY=" + exit.actorY());
-            } else if (!teleported) {
-                leaveAtVehicle(player, vehicle);
+            if (!endRide(player, vehicle, ack.lastTeleport()) && exit != null) {
+                exit.place(player);
+                player.getMovementTrace().log("ride: vehicle removed, exit feet=" + exit.feet() + " actorY=" + exit.actorY());
             }
         }
         if (ack.entity() != null) {
@@ -442,9 +439,6 @@ public class ServerEntityPackets {
         player.compensatedWorld.removeEntity(ack.uniqueEntityId(), ack.entity());
     }
 
-    // The rider's exit pose after the server removed the ridden vehicle: feet position and the actor (eye) Y the client stores.
-    private record RemovedVehicleExit(Vec3 feet, float actorY) {}
-
     /**
      * Where the client puts the rider when the server removes the vehicle under it, or null when we cannot tell.
      * Client: ExitVehicleSystemImpl::_tickExitVehicle, for a vehicle with ActorIsBeingDestroyedFlagComponent. Without
@@ -453,7 +447,7 @@ public class ServerEntityPackets {
      * When all tries fail, the rider goes to its Body attach point (GetAttachPositionUtility::getAttachPosition),
      * plus its height offset, plus 0.001 on Y.
      */
-    private static RemovedVehicleExit removedVehicleExit(final BoarPlayer player, final VehicleData vehicle, final EntityCache entity) {
+    private static ExitStart removedVehicleExit(final BoarPlayer player, final VehicleData vehicle, final EntityCache entity) {
         final var current = entity.getCurrent();
         if (current == null || vehicle.ticks == 0 || VehicleTicker.clientSimulates(player, vehicle)
                 || entity.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT) || current.getPos().distanceTo(current.getPrevPos()) != 0) {
@@ -469,7 +463,7 @@ public class ServerEntityPackets {
         final float riderOffset = player.getPlayerYOffset();
         final float bodyY = player.nativeOriginY - riderOffset + player.dimensions.height() * 0.5F;
         final float actorY = riderOffset + bodyY + 0.001F;
-        return new RemovedVehicleExit(new Vec3(player.stateVector.position.x, actorY - riderOffset, player.stateVector.position.z), actorY);
+        return new ExitStart(new Vec3(player.stateVector.position.x, actorY - riderOffset, player.stateVector.position.z), actorY);
     }
 
     private static boolean knownAir(final BoarPlayer player, final int x, final int y, final int z) {
