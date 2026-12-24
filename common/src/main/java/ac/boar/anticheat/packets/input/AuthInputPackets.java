@@ -327,6 +327,8 @@ public class AuthInputPackets extends TeleportHandler {
         }
         if (player.getVehicleData() != null) {
             player.standingInputs = 0;
+            // The client's first tick on a vehicle is the tick of a teleport right before the ride.
+            player.getTeleportUtil().dropTeleportTick();
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
         } else if (this.processTeleport(player)) {
