@@ -432,9 +432,6 @@ public class ServerDataPackets {
 
     public static void applyUpdateAttributes(final BoarPlayer player, final UpdateAttributesAck ack) {
         for (final AttributeData data : ack.attributes()) {
-            if (data.getName().equals("minecraft:movement")) {
-                player.clientNeedsMovementSpeedAttributeUpdate = false;
-            }
             if (data.getName().equals("minecraft:player.hunger")) {
                 player.hunger = data.getValue();
             }
@@ -449,7 +446,7 @@ public class ServerDataPackets {
             attribute.clearModifiers();
             attribute.setBaseValue(data.getDefaultValue());
             for (AttributeModifierData mod : data.getModifiers()) {
-                attribute.addTemporaryModifier(mod);
+                attribute.addModifier(mod);
             }
 
             attribute.setValue(data.getValue(), data.getMinimum(), data.getMaximum());
