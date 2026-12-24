@@ -1,7 +1,9 @@
 package ac.boar.anticheat.prediction.vehicle;
 
+import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
@@ -17,29 +19,63 @@ public final class ExitVehicleSystem {
     private ExitVehicleSystem() {
     }
 
-    // The rider's feet, and its origin's Y, which its inputs name
-    public record Exit(Vec3 feet, float originY) {
+    // The rider's feet, and its origin's Y, which its inputs name. drawnMove: the seat's move in the vehicle's last tick when the rider stays on its seat, else zero.
+    public record Exit(Vec3 feet, float originY, Vec3 drawnMove) {
         public void place(final BoarPlayer player) {
             player.setPos(this.feet);
             // The client holds both floats, and one cannot always be had from the other.
             player.nativeOriginY = this.originY;
+            player.drawnMove = this.drawnMove;
         }
     }
 
+    // A rider that the client leaves on its seat stands where the last frame drew it: anywhere on the seat's last move (Actor::getInterpolatedRidingPosition).
+    // Moves the player along it to the place nearest to the claim, after its first tick on foot.
+    public static void takeDrawnPlace(final BoarPlayer player) {
+        final Vec3 move = player.drawnMove;
+        final float squaredLength = move.lengthSquared();
+        if (squaredLength > 0) {
+            final Vec3 left = player.claim.position().subtract(player.stateVector.position);
+            final float share = MathUtil.clamp((left.x * move.x + left.y * move.y + left.z * move.z) / squaredLength, 0, 1);
+            player.setPos(player.stateVector.position.add(move.multiply(share)), false);
+            player.getMovementTrace().log("exit: the client drew the rider at " + share + " of the seat's last move " + move);
+        }
+    }
+
+    // The rider on its last seat. Null when the ride never seated it.
+    public static Exit onSeat(final BoarPlayer player, final VehicleData vehicle) {
+        final Vec3 seat = vehicle.riderSeat;
+        if (seat == null) {
+            return null;
+        }
+        final EntityCache cache = vehicle.mountedEntity;
+        final FollowerHistory history = cache.getFollowerHistory();
+        final Vec3 move;
+        if (vehicle.boarSimulatesRide) {
+            move = MathUtil.seatPosition(vehicle.body.position().up(cache.getYOffset()), vehicle.actorRotation.yaw, player.seatOffset).subtract(seat);
+        } else if (history != null) {
+            move = MathUtil.seatPosition(new Vec3(history.x(), history.y(), history.z()), history.yaw(), player.seatOffset)
+                    .subtract(MathUtil.seatPosition(new Vec3(history.renderX(), history.renderY(), history.renderZ()), history.renderYaw(), player.seatOffset));
+        } else {
+            move = Vec3.ZERO;
+        }
+        return new Exit(PositionPassenger.feet(player), seat.y, move);
+    }
+
     // For a rider that leaves: the 8 places around the vehicle, then the same ones a block higher, then a block lower (VehicleUtils::testPosFollowingEjectPattern 1089fc160). The first is to the right of the vehicle's last move, or north of a vehicle that stood still.
-    // vehicle: the vehicle's place with its own Y offset, and seat: the rider's origin on it there. Null when Boar does not know a block that the client looks at.
-    public static Exit beside(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat, final Vec3 lastMove) {
+    // vehicle: the vehicle's place with its own Y offset, and seat: the rider's origin on it there. onSeat: the rider when no place has a floor and room. Null when Boar does not know a block that the client looks at.
+    public static Exit beside(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat, final Exit onSeat, final Vec3 lastMove) {
         final boolean still = lastMove.x * lastMove.x + lastMove.z * lastMove.z <= 9.801E-5F, alongX = Math.abs(lastMove.x) > Math.abs(lastMove.z);
         final int x = still ? -1 : alongX ? (int) Math.signum(lastMove.x) : 0, z = still || alongX ? 0 : (int) Math.signum(lastMove.z);
-        return find(player, vehicle, seat, new int[]{0, 1, -1}, new int[][]{{-z, x}, {z, -x}, {-z - x, x - z}, {z - x, -x - z}, {x - z, x + z}, {x + z, z - x}, {-x, -z}, {x, z}});
+        return find(player, vehicle, seat, onSeat, new int[]{0, 1, -1}, new int[][]{{-z, x}, {z, -x}, {-z - x, x - z}, {z - x, -x - z}, {x - z, x + z}, {x + z, z - x}, {-x, -z}, {x, z}});
     }
 
     // For a rider whose vehicle goes away: the vehicle's place, then one and two blocks higher (VehicleUtils::testPosFollowingLegacyActorPattern 1089fc7ac).
-    public static Exit over(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat) {
-        return find(player, vehicle, seat, new int[]{0, 1, 2}, new int[][]{{0, 0}});
+    public static Exit over(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat, final Exit onSeat) {
+        return find(player, vehicle, seat, onSeat, new int[]{0, 1, 2}, new int[][]{{0, 0}});
     }
 
-    private static Exit find(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat, final int[] heights, final int[][] directions) {
+    private static Exit find(final BoarPlayer player, final Vec3 vehicle, final Vec3 seat, final Exit onSeat, final int[] heights, final int[][] directions) {
         final Box box = player.dimensions.getBoxAt(seat.up(-player.getPlayerYOffset()));
         final float width = Math.min(box.maxX - box.minX, 1F), height = box.maxY - box.minY;
         if (!MathUtil.finite(vehicle) || !MathUtil.finite(seat) || !Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0 || height > 8) {
@@ -81,7 +117,7 @@ public final class ExitVehicleSystem {
                     float originY = seat.y + ((float) vehicleY - box.minY);
                     originY = originY + floor;
                     originY = originY + up;
-                    return exit(player, seat.x + direction[0], originY + .001F, seat.z + direction[1]);
+                    return exit(player, seat.x + direction[0], originY + .001F, seat.z + direction[1], Vec3.ZERO);
                 }
             }
             if (!reads.known()) {
@@ -89,11 +125,12 @@ public final class ExitVehicleSystem {
             }
         }
         // No place has a floor and room: the rider's origin goes to the middle of its box plus its own offset.
-        return exit(player, box.minX + (box.maxX - box.minX) * .5F, (player.getPlayerYOffset() + (box.minY + height * .5F)) + .001F, box.minZ + (box.maxZ - box.minZ) * .5F);
+        final Box own = player.dimensions.getBoxAt(onSeat.feet);
+        return exit(player, own.minX + (own.maxX - own.minX) * .5F, (player.getPlayerYOffset() + (own.minY + height * .5F)) + .001F, own.minZ + (own.maxZ - own.minZ) * .5F, onSeat.drawnMove);
     }
 
-    private static Exit exit(final BoarPlayer player, final float x, final float originY, final float z) {
-        return new Exit(new Vec3(x, originY - player.getPlayerYOffset(), z), originY);
+    public static Exit exit(final BoarPlayer player, final float x, final float originY, final float z, final Vec3 drawnMove) {
+        return new Exit(new Vec3(x, originY - player.getPlayerYOffset(), z), originY, drawnMove);
     }
 
     private static Float floorHeight(BoarPlayer player, int x, int y, int z) {
