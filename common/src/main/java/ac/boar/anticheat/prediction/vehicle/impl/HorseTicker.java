@@ -73,7 +73,6 @@ public class HorseTicker extends VehicleTicker {
     private boolean invalidateJumpOnTravel;
     // The client's WasInWaterFlag for this tick: the box at the start of the tick touches water (EntityTicker.touchesWater). Water travel then runs.
     private boolean inWater;
-    private boolean matchedClaimEligible;
     // HorseJumpBlocks.preventsJump at this tick's start box. Every trial starts from that box. null when a block is unknown.
     private Boolean jumpPrevented;
     private record MountTrial(HorseGround.State before, Simulation air) {}
@@ -84,9 +83,6 @@ public class HorseTicker extends VehicleTicker {
 
     @Override
     public void tick() {
-        // Read before travelTick clears the mount window. No ticks or needsVehicleRestart test is needed. needsVehicleRestart is false here
-        // (see the class comment), and the mount tick (ticks == 0) returns in travelTick before commitOutcome.
-        this.matchedClaimEligible = this.vehicle.horseMountWindow == VehicleData.HorseMountWindow.NONE;
         final EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
         if (!this.vehicle.boarSimulatesRide) {
             this.vehicle.body.start(cache.getServerPosition().clone(), Vec3.ZERO.clone());
@@ -617,9 +613,6 @@ public class HorseTicker extends VehicleTicker {
             this.vehicle.invalidateHorseJump();
         }
         applySimulation(cache, (Simulation) outcome);
-        if (this.matchedClaimEligible && outcome.collisionKnown()) {
-            this.vehicle.markHorsePhysicsOutcome(this.player, cache);
-        }
     }
 
     // Only when the horse is not standing (horseStanding is FALSE).

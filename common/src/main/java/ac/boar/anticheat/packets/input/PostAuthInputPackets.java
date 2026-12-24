@@ -1,7 +1,9 @@
 package ac.boar.anticheat.packets.input;
 
 import ac.boar.anticheat.packets.input.legacy.LegacyAuthInputPackets;
+import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
@@ -35,6 +37,15 @@ public class PostAuthInputPackets {
         // The server ended the ride, and the client moved the vehicle before it knew.
         if (player.getVehicleData() != null && !player.getVehicleData().pendingLeave && player.serverVehicle() == null && !player.disableMitigations()) {
             context.cancel("vehicle gone");
+        }
+    }
+
+    // After the input, so that a packet that comes before the next one finds the player on foot.
+    public static void leaveDeadMount(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
+        final VehicleData vehicle = player.getVehicleData();
+        if (vehicle != null && vehicle.mountedEntity != null && vehicle.mountedEntity.dropsRiders()) {
+            vehicle.invalidateJumpInputUnlessLeaving(player);
+            VehiclePackets.endRide(player, vehicle, null, VehiclePackets.takenOff(player, vehicle, false));
         }
     }
 }
