@@ -22,10 +22,10 @@ import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import java.util.Map;
 
 // Compares what the client claims of its tick with Boar's own, and puts Boar's result into the packet for the server.
-public final class MovementJudge {
+final class MovementJudge {
     private static final float MAX_CLIENT_DELTA = 16.0F;
 
-    public static ClientClaim claimOf(final BoarPlayer player, final PlayerAuthInputPacket packet) {
+    static ClientClaim claimOf(final BoarPlayer player, final PlayerAuthInputPacket packet) {
         final Vec3 delta = new Vec3(
                 MathUtil.clamp(packet.getDelta().getX(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA),
                 MathUtil.clamp(packet.getDelta().getY(), -MAX_CLIENT_DELTA, MAX_CLIENT_DELTA),
@@ -38,7 +38,7 @@ public final class MovementJudge {
                 packet.getInputData().contains(PlayerAuthInputData.HORIZONTAL_COLLISION), packet.getInputData().contains(PlayerAuthInputData.VERTICAL_COLLISION));
     }
 
-    public static void takeClaim(final BoarPlayer player, final ClientClaim claim) {
+    static void takeClaim(final BoarPlayer player, final ClientClaim claim) {
         final ClientClaim last = player.claim;
         player.claim = claim;
         if (last.vehicle() == claim.vehicle()) {
@@ -52,7 +52,7 @@ public final class MovementJudge {
         keepOwnHeight(player);
     }
 
-    public static void judge(final BoarPlayer player, final PlayerAuthInputPacket packet) {
+    static void judge(final BoarPlayer player, final PlayerAuthInputPacket packet) {
         final MovingBody body = player.judged();
         final boolean driverSwitchRider = player.getVehicleData() != null && player.getVehicleData().isDriverSwitchRiderTick(player.tick);
         if (VehicleTicker.serverDriven(player, player.getVehicleData()) || driverSwitchRider) {
@@ -173,7 +173,7 @@ public final class MovementJudge {
         return new Vec3(claimed.x * scale, MathUtil.clamp(claimed.y, predicted.y - margin, predicted.y + margin), claimed.z * scale);
     }
 
-    public static void correctInputData(final BoarPlayer player, final PlayerAuthInputPacket packet) {
+    static void correctInputData(final BoarPlayer player, final PlayerAuthInputPacket packet) {
         if (player.isMovementExempted() || player.disableMitigations()) {
             return;
         }
