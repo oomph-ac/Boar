@@ -3,7 +3,6 @@ package ac.boar.anticheat.packets.player;
 import ac.boar.anticheat.ack.types.MobEffectAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.effect.Effect;
-import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.protocol.BoarPacketContext;
@@ -47,17 +46,9 @@ public class PlayerEffectPackets {
         }
         player.mobEffects.unacknowledgedBreakEffects.remove(ack);
         if (ack.event() == MobEffectPacket.Event.ADD || ack.event() == MobEffectPacket.Event.MODIFY) {
-            if (ack.effect().equals(Effect.SPEED) || ack.effect().equals(Effect.SLOWNESS)) {
-                player.clientNeedsMovementSpeedAttributeUpdate = true;
-            }
-            final StatusEffect running = player.getEffect(ack.effect());
-            if (running != null) {
-                running.update(ack.amplifier(), ack.duration());
-            } else {
-                player.mobEffects.activeEffects.put(ack.effect(), new StatusEffect(ack.amplifier(), ack.duration()));
-            }
+            player.addEffect(ack.effect(), ack.amplifier(), ack.duration());
         } else if (ack.event() == MobEffectPacket.Event.REMOVE) {
-            player.mobEffects.activeEffects.remove(ack.effect());
+            player.removeEffect(ack.effect());
         }
     }
 }
