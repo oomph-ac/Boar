@@ -77,7 +77,8 @@ public class PlayerData {
 
     public Integer currentLoadingScreen = null;
     public boolean inLoadingScreen;
-    public int sinceLoadingScreen;
+    // The inputs in which the player may still stand where its last loading screen ended
+    public int standingInputs;
     // How many loading screens the client has started.
     public int loadingScreens;
 

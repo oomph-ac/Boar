@@ -33,6 +33,6 @@ public class TeleportData {
         MOVE_PLAYER_NORMAL,
         MOVE_PLAYER_RESPAWN,
         RESPAWN,
-        OTHER
+        CHANGE_DIMENSION
     }
 }
