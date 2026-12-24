@@ -336,41 +336,8 @@ public class ServerEntityPackets {
         entity.setWireHeadYaw(wire[5]);
     }
 
-    static void authorizeHorseDeath(final BoarPlayer player, final EntityCache entity, final String source) {
-        final VehicleData vehicle = player.getVehicleData();
-        if (vehicle == null || !vehicle.isHorseDeathExitMount(player, entity)) {
-            return;
-        }
-        if (!vehicle.canEndHorseDeath(player, entity)) {
-            vehicle.logHorseDeath(player, "decline source=" + source + " reason=ride-authority seen=" + vehicle.horseDeathInputSeen
-                    + " predicted=" + vehicle.inputClaimsClientPrediction + " decided=" + vehicle.horseDeathDecided);
-            return;
-        }
-        vehicle.horseDeathAuthorized = true;
-        vehicle.logHorseDeath(player, "authorize source=" + source);
-    }
-
-    static void authorizeFollowerDeath(final BoarPlayer player, final EntityCache entity, final String source) {
-        final VehicleData vehicle = player.getVehicleData();
-        if (vehicle == null || !vehicle.isFollowerDeathExitMount(player, entity)) {
-            return;
-        }
-        if (vehicle.followerDeathDecided) {
-            vehicle.logFollowerDeath(player, "decline source=" + source + " reason=decided");
-            return;
-        }
-        if (vehicle.followerDeathDeadline == Long.MIN_VALUE) {
-            vehicle.followerDeathDeadline = player.tick + VehicleData.FOLLOWER_DEATH_EXIT_INPUTS;
-            vehicle.followerDeathPosition = entity.getAcknowledgedPositionTarget();
-            vehicle.freezeFollowerDeathClaim(player, entity, true);
-        }
-        vehicle.followerDeathAuthorized = true;
-        vehicle.logFollowerDeath(player, "authorize source=" + source);
-    }
-
     public static void applyEntityDeath(final BoarPlayer player, final EntityDeathAck ack) {
-        authorizeHorseDeath(player, ack.entity(), "event-3");
-        authorizeFollowerDeath(player, ack.entity(), "event-3");
+        ack.entity().die();
     }
 
     public static void applyAddEntity(final BoarPlayer player, final AddEntityAck ack) {
@@ -466,11 +433,6 @@ public class ServerEntityPackets {
             }
             // The client keeps the last server packet to decode deltas (changes from the last position), also of a move that it ignores.
             entity.interpolate(posX, posY, posZ, lerp, !ignored);
-            if (vehicle != null && vehicle.followerDeathAuthorized && entity == vehicle.mountedEntity && vehicle.followerDeathPosition != null
-                    && vehicle.followerDeathPosition.distanceTo(entity.getAcknowledgedPositionTarget()) != 0) {
-                // Keep this set, even if another position packet moves the actor back to the death position in the same batch.
-                vehicle.followerDeathPositionChanged = true;
-            }
             // These fields keep the server rotation the client acknowledged. The rotation of the driven actor lives in VehicleData.
             entity.applyRotation(ack.pitch(), ack.yaw(), ack.headYaw());
             if (ack.fromMoveActorPacket() && ack.horse() == entity && vehicle != null && vehicle.matchesForcedHorseEntity(entity)) {
