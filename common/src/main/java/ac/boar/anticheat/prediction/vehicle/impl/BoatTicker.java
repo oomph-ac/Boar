@@ -470,16 +470,6 @@ public class BoatTicker extends VehicleTicker {
         return new Vec3(vx, vy, vz);
     }
 
-    // Save only the result we picked. A takeover candidate that failed must never overwrite the boat pose in the cache.
-    private void publishActor(final EntityCache cache, final Vec3 previousPosition) {
-        if (this.vehicle.isLiveMount(this.player, cache) && cache.getCurrent() != null) {
-            cache.getCurrent().setSimulatedBoatState(previousPosition, this.vehicle.body.position(), this.vehicle.box());
-            cache.setActorPitch(this.vehicle.actorRotation.pitch);
-            cache.setActorYaw(this.vehicle.actorRotation.yaw);
-            cache.setActorOnGround(this.vehicle.isOnGround());
-        }
-    }
-
     // BoatMoveFrictionSystem::boatMoveFriction (0x105af49d8), with the state from the start of the tick.
     // The air value is 1.0, or 0.91 while the boat has the LEASHED flag. Water and ground values do not change with a leash.
     // The leash pull itself (TickLeashedEntitySystem::tickEntity 0x10098733c) is a server-only system and adds nothing while a player rides the boat.

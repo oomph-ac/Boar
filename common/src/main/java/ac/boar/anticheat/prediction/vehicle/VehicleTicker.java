@@ -59,6 +59,16 @@ public abstract class VehicleTicker {
         return this.held;
     }
 
+    // Stores the tick's result as the pose of the tracked vehicle.
+    protected final void publishActor(final EntityCache cache, final Vec3 previousPosition) {
+        if (this.vehicle.isLiveMount(this.player, cache) && cache.getCurrent() != null) {
+            cache.getCurrent().setSimulatedState(previousPosition, this.vehicle.body.position(), this.vehicle.box());
+            cache.setActorPitch(this.vehicle.actorRotation.pitch);
+            cache.setActorYaw(this.vehicle.actorRotation.yaw);
+            cache.setActorOnGround(this.vehicle.isOnGround());
+        }
+    }
+
     // A block the vehicle is inside sets the slowdown for its next move (VehicleData.slowdown).
     // Client combine rule: the first block sets the slowdown, a later one keeps the smaller value per axis.
     protected static void slowDown(final VehicleData vehicle, final float x, final float y, final float z) {
