@@ -5,10 +5,12 @@ import ac.boar.anticheat.compensated.cache.container.impl.ArmorContainerCache;
 import ac.boar.anticheat.compensated.cache.container.impl.PlayerContainerCache;
 import ac.boar.anticheat.compensated.cache.container.impl.PlayerUIContainerCache;
 import ac.boar.anticheat.data.enchantment.Enchantment;
+import ac.boar.anticheat.data.inventory.BundleData;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.SlotPrediction;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.validator.inventory.ItemTransactionValidator;
+import ac.boar.mappings.item.ItemMappings;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.Getter;
 import lombok.NonNull;
@@ -69,8 +71,9 @@ public class CompensatedInventory {
 
     public ContainerCache openContainer = null;
 
+    // What each bundle holds, by the bundle's ID.
     @Getter
-    private final Map<Integer, ItemCache> bundleCache = new HashMap<>();
+    private final Map<Integer, BundleData> bundles = new HashMap<>();
 
     // The slots each item stack request predicted, until the server answers it.
     public final Map<Integer, List<SlotPrediction>> pendingRequests = new LinkedHashMap<>();
@@ -101,6 +104,15 @@ public class CompensatedInventory {
         this.heldItemSlot = slot;
         this.player.getItemInUse().selected();
         return true;
+    }
+
+    // What this item holds if it is a bundle with an ID, else null. It is made empty the first time the ID is named, since the server can send the contents before the bundle, as Geyser does.
+    public BundleData bundleOf(final ItemData item) {
+        final NbtMap tag = item == null ? null : item.getTag();
+        if (tag == null || !tag.containsKey("bundle_id") || !ItemMappings.get().getBundleItems().contains(this.player.gameContent.items().stack(item).item())) {
+            return null;
+        }
+        return this.bundles.computeIfAbsent(tag.getInt("bundle_id"), id -> new BundleData(this));
     }
 
     public ContainerCache getContainer(byte id) {

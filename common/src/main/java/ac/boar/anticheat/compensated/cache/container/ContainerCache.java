@@ -150,7 +150,9 @@ public class ContainerCache {
 
     // Sets the server's item.
     public void set(final int slot, final ItemData raw) {
-        this.set(slot, ItemCache.build(this.inventory, raw));
+        // A click can name a bundle whose contents the server never sent.
+        this.inventory.bundleOf(raw);
+        this.set(slot, new ItemCache(raw));
     }
 
     public void set(final int slot, final ItemCache cache) {

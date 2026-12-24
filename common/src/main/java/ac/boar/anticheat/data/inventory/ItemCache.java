@@ -1,10 +1,7 @@
 package ac.boar.anticheat.data.inventory;
 
-import ac.boar.anticheat.compensated.CompensatedInventory;
-import ac.boar.mappings.item.ItemMappings;
 import lombok.Getter;
 import lombok.Setter;
-import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
 @Getter
@@ -13,9 +10,8 @@ public class ItemCache {
     public final static ItemCache AIR = new ItemCache(ItemData.AIR);
 
     private ItemData data;
-    private BundleData bundle = null;
 
-    private ItemCache(final ItemData data) {
+    public ItemCache(final ItemData data) {
         this.data = data;
     }
 
@@ -43,32 +39,6 @@ public class ItemCache {
 
     @Override
     public ItemCache clone() {
-        final ItemCache cache = new ItemCache(data);
-        cache.setBundle(bundle);
-        return cache;
-    }
-
-    public static ItemCache build(final CompensatedInventory inventory, final ItemData data) {
-        final ItemCache cache = new ItemCache(data);
-        final BoarItemStack itemStack = inventory.getPlayer().gameContent.items().stack(data);
-        if (ItemMappings.get().getBundleItems().contains(itemStack.item())) {
-            int id = -1;
-
-            final NbtMap tag = data.getTag();
-            if (tag != null && tag.containsKey("bundle_id")) {
-                id = tag.getInt("bundle_id");
-            }
-
-            if (id == -1 || inventory.getBundleCache().containsKey(id)) {
-                return cache;
-            }
-
-            final BundleData bundle = new BundleData(inventory, id);
-            cache.setBundle(bundle);
-
-            inventory.getBundleCache().put(bundle.getBundleId(), cache);
-        }
-
-        return cache;
+        return new ItemCache(data);
     }
 }
