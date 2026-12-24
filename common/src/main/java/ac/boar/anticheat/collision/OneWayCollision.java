@@ -10,7 +10,7 @@ import org.cloudburstmc.math.vector.Vector3i;
 
 /**
  * Collects one-way collision shapes (doors, trapdoors, fence gates) from the blocks an actor's box is inside, after its move.
- * Called for the player in the block-inside pass (EntityTicker.applyEffectsFromBlocks) and for the boat box (BoatTicker.simulate).
+ * Called for the player (EntityInsideSystem) and for the boat box (BoatTicker.simulate).
  */
 public final class OneWayCollision {
     private OneWayCollision() {}
