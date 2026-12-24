@@ -159,12 +159,6 @@ public class LivingTicker extends EntityTicker {
     }
 
     public void aiStep() {
-        // Note: There is no 0.003 movement limiter on Bedrock, I think.
-        // But there seems to be one for extremely small movement.
-        player.stateVector.velocity.x = Math.abs(player.stateVector.velocity.x) < 1.0E-8 ? 0 : player.stateVector.velocity.x;
-        player.stateVector.velocity.y = Math.abs(player.stateVector.velocity.y) < 1.0E-8 ? 0 : player.stateVector.velocity.y;
-        player.stateVector.velocity.z = Math.abs(player.stateVector.velocity.z) < 1.0E-8 ? 0 : player.stateVector.velocity.z;
-
         this.frictionOverride = player.abilities.controlsFlying() ? this.controlVerticalFlySpeed() : null;
         final boolean flying = player.abilities.travelsFlying();
 
