@@ -250,7 +250,6 @@ public class Prediction extends BaseCheck implements OffsetHandlerCheck {
                 && !player.getTeleportUtil().hasPendingCorrection()
                 && !player.getTeleportUtil().isCorrectionCooldown()
                 && !player.isMovementExempted()
-                && !player.inLoadingScreen
-                && player.sinceLoadingScreen > 5;
+                && !player.inLoadingScreen;
     }
 }
