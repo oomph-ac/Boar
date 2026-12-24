@@ -327,7 +327,7 @@ public class EntityTicker {
         final boolean eyesRoundingLift = vec3.y == 0 && lift > 0 && lift <= eyesUlp;
         player.boxFromPosition = false;
         player.entityContext.addOrRemoveComponent(VerticalCollisionFlagComponent.TYPE, Math.abs(vec3.y - vec32.y) > FLT_EPSILON && !eyesRoundingLift);
-        player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && vec3.y < 0.0F) || (wasOnGround && !player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && Math.abs(vec3.y) <= COLLISION_EPSILON));
+        player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, (player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && vec3.y < 0.0F) || (wasOnGround && !player.entityContext.hasComponent(VerticalCollisionFlagComponent.TYPE) && vec3.y == 0));
 
         // Vanilla zeroes the velocity on each axis that the sneak edge guard reduced to zero
         // (SneakMovementSystem::tickSneakMovementSystem, 1.26.30, FLT_EPSILON test).
