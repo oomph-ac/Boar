@@ -327,6 +327,10 @@ public class AuthInputPackets extends TeleportHandler {
         }
         if (player.getVehicleData() != null) {
             player.standingInputs = 0;
+            // A rider with its chunk has a movement tick, which uses up the tick of a teleport.
+            if (!player.insideUnloadedChunk) {
+                player.getTeleportUtil().dropTeleportTick();
+            }
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
         } else if (this.processTeleport(player)) {
@@ -600,6 +604,7 @@ public class AuthInputPackets extends TeleportHandler {
         if (player.compensatedWorld.getDimension() != ack.dimension()) {
             player.currentLoadingScreen = ack.loadingScreenId();
             player.inLoadingScreen = true;
+            player.changesDimension = true;
             player.loadingScreens++;
         }
         player.compensatedWorld.clearChunks();

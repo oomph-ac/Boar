@@ -14,6 +14,7 @@ import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MobEquipmentPacket;
 import org.cloudburstmc.protocol.bedrock.packet.NetworkStackLatencyPacket;
+import org.cloudburstmc.protocol.bedrock.packet.PlayerActionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ServerboundLoadingScreenPacket;
 
@@ -43,12 +44,15 @@ public final class BoarClientRoutes {
         client(MobEquipmentPacket.class)
                 .step("inventory", PlayerInventoryPackets::onMobEquipment)
                 .always("checks", PacketCheckRunner::fromClient);
-        // The first steps of these two routes record what the client did, so they run also for a cancelled packet.
+        // The first steps of these three routes record what the client did, so they run also for a cancelled packet.
         client(NetworkStackLatencyPacket.class)
                 .always("latency", NetworkLatencyPackets::onAnswer)
                 .always("checks", PacketCheckRunner::fromClient);
         client(ServerboundLoadingScreenPacket.class)
                 .always("loading screen", ServerChunkPackets::onLoadingScreen)
+                .always("checks", PacketCheckRunner::fromClient);
+        client(PlayerActionPacket.class)
+                .always("dimension change", ServerChunkPackets::onPlayerAction)
                 .always("checks", PacketCheckRunner::fromClient);
         final AuthInputPackets input = new AuthInputPackets();
         // An input Boar refused does not count down the placement timers or move the flying state, so a client cannot run them faster by sending inputs faster than time allows.
