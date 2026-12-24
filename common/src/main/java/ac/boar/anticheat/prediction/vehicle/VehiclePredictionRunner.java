@@ -21,7 +21,6 @@ public class VehiclePredictionRunner {
         final VehicleData vehicle = this.player.getVehicleData();
         // A knock-back and the push of the blocks around a rider last for one tick of the ride, so only those of the last one or later reach the first step on foot.
         this.player.clearMovementForImmobileInput();
-        vehicle.seatedAtLink = false;
         vehicle.riderPrevFeet = vehicle.riderSeat == null ? null : PositionPassenger.feet(this.player);
         // A sliding clear is proposed for one input only (VehicleData.pendingSlidingClear). Start this input without one.
         vehicle.pendingSlidingClear = false;
@@ -66,11 +65,6 @@ public class VehiclePredictionRunner {
         if (awaitingBoatInput && vehicle.useDriverSwitchTick(this.player.tick) && switchCache != null && switchCache.getCurrent() != null) {
             this.runDriverSwitchTick(switchCache);
             return;
-        }
-        // A horse saddled during the ride becomes the client's to steer: start it like a mount, from the horse, since Boar is not simulating its body.
-        if (vehicle.type == VehicleType.HORSE && !vehicle.clientSimulatesRide && vehicle.ticks > 0 && VehicleTicker.clientSimulates(this.player, vehicle)) {
-            vehicle.ticks = 0;
-            vehicle.setMobJumping(false);
         }
         final Vec3 actorStart = vehicle.ticks > 0 ? this.player.mover().position().clone() : null;
         final float actorStartYaw = vehicle.actorRotation.yaw;
