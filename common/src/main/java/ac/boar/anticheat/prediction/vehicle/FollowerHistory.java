@@ -1,6 +1,7 @@
 package ac.boar.anticheat.prediction.vehicle;
 
 import ac.boar.anticheat.util.MathUtil;
+import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.GenericMath;
 
 import java.util.ArrayList;
@@ -732,6 +733,32 @@ public final class FollowerHistory {
 
     public float renderYaw() {
         return this.renderYaw;
+    }
+
+    // Where the interpolation ends that the pose follows after this tick
+    public Vec3 target() {
+        return this.remaining > 0 ? new Vec3(this.targetX, this.targetY, this.targetZ) : new Vec3(this.x, this.y, this.z);
+    }
+
+    public float targetYaw() {
+        return this.remaining > 0 ? this.targetYaw : this.yaw;
+    }
+
+    // The pose at the end of this tick
+    public float x() {
+        return this.x;
+    }
+
+    public float y() {
+        return this.y;
+    }
+
+    public float z() {
+        return this.z;
+    }
+
+    public float yaw() {
+        return this.yaw;
     }
 
     /** True if one timing copy that is still alive (or this history, when there are no copies) shows the vehicle resting exactly at this pose. */
