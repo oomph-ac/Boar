@@ -109,9 +109,6 @@ public class VehicleData {
         }
     }
 
-    // The client leaves on its own on the first input after the request, so the local exit (AuthInputPackets.localExitStart) is decided once per request.
-    public boolean localExitDecided;
-
     // The input's IN_CLIENT_PREDICTED_IN_VEHICLE flag: the client says it predicts the vehicle itself. Not the same as clientSimulatesRide, which Boar decides from server state.
     public boolean inputClaimsClientPrediction;
     // A death exit is decided once per ride, after its first vehicle-format input.
@@ -304,7 +301,7 @@ public class VehicleData {
         return null;
     }
 
-    // The only caller (AuthInputPackets.followerDeathExitStart) calls this on player.getVehicleData(), after canEndFollowerDeath passed for entity.
+    // The only caller (AuthInputPackets.followerDeathExit) calls this on player.getVehicleData(), after canEndFollowerDeath passed for entity.
     // A frozen pose is only made for this ride's camel, and mountedEntity never changes once set.
     public StationaryCamelExit guardedStationaryCamelExit(final BoarPlayer player, final EntityCache entity) {
         final FrozenCamelExitPose frozen = this.frozenCamelExitPose;
@@ -323,7 +320,7 @@ public class VehicleData {
     }
 
     // The vehicle position of the last input we accepted before the client left (the matched claim), or null when there is none.
-    // Y is the vehicle format Y (a whole number on a full block). AuthInputPackets.exitStart checks the floor from it.
+    // Y is the vehicle format Y (a whole number on a full block).
     // Same caller and checks before it as guardedStationaryCamelExit. A matched claim is only made from a finite packet position (matchedClaim).
     public Vec3 guardedFollowerDeathPosition(final BoarPlayer player, final EntityCache entity) {
         final TickPosition claim = this.followerDeathClaim;
@@ -349,7 +346,7 @@ public class VehicleData {
     }
 
     // At decision time, only a server-driven ride counts. A donkey or mule the client still simulates (saddle kept) is not this exit.
-    // No followerDeathDecided check: the only caller (AuthInputPackets.followerDeathExitStart) runs only while followerDeathAuthorized is set.
+    // No followerDeathDecided check: the only caller (AuthInputPackets.followerDeathExit) runs only while followerDeathAuthorized is set.
     // The two are never both set: every write that sets followerDeathDecided clears followerDeathAuthorized,
     // and ServerEntityPackets.authorizeFollowerDeath returns once decided.
     public boolean canEndFollowerDeath(final BoarPlayer player, final EntityCache entity) {
@@ -546,19 +543,10 @@ public class VehicleData {
 
     // Vehicle ticks since the mount was acknowledged. A restart (needsVehicleRestart) or a seat-change ack sets it back to 0.
     public int ticks;
-    // Vehicle ticks in a row in which the vehicle did not move: position equal to prevPosition on every axis.
-    // The client's local exit reads the vehicle's previous position and its last move (ExitVehicleSystemImpl::_tickExitVehicle 0x10519c508).
-    // We do not know which of our last two ticks that is, so the local exit (AuthInputPackets.localExitStart) needs 2 still ticks.
-    public int stillTicks;
 
     public void moveTo(final Vec3 position) {
         this.prevPosition = this.position;
         this.position = position;
-        if (position.x == this.prevPosition.x && position.y == this.prevPosition.y && position.z == this.prevPosition.z) {
-            this.stillTicks++;
-        } else {
-            this.stillTicks = 0;
-        }
     }
 
     // Boat state, see BoatPaddleInputSystem and BoatMoveControlSystem on the client.
