@@ -5,10 +5,7 @@ import ac.boar.anticheat.packets.input.AuthInputPackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import org.cloudburstmc.protocol.bedrock.packet.RespawnPacket;
 
-/**
- * The client received a RespawnPacket for itself. SERVER_SEARCHING marks the client as dead and
- * SERVER_READY marks it as alive again.
- */
+/** The client received a RespawnPacket for itself. */
 public record RespawnStateAck(RespawnPacket.State state) implements Acknowledgment {
     @Override
     public void apply(BoarPlayer player) {
