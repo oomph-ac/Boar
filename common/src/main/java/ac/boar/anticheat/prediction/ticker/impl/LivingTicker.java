@@ -9,6 +9,7 @@ import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.enchantment.Enchantment;
+import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.GeyserBoost;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
@@ -170,10 +171,9 @@ public class LivingTicker extends EntityTicker {
 
         final Vec3 input = this.applyInput(player.input.moveVector());
 
-        // Stop invalid grounded gliding before the jump and travel calculations use it.
-        final boolean stoppedGroundedGlide = player.actorDataFlag.has(EntityFlag.GLIDING) && player.entityContext.hasComponent(OnGroundFlagComponent.TYPE);
-        if (stoppedGroundedGlide) {
-            player.getMovementTrace().log("glide: stopped, player is on ground");
+        // StopGlidingIntentSystem (104c7a7fc), before the jump and the travel. An elytra that Boar does not know does not stop the glide.
+        if (player.actorDataFlag.has(EntityFlag.GLIDING) && (player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || !player.canGlide() && !UnknownItem.is(player.compensatedInventory.armorContainer.getBacking(1).getData()))) {
+            player.getMovementTrace().log("glide: stopped, player is on ground or has no elytra");
             player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }
 
