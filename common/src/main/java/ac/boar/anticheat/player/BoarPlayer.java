@@ -26,6 +26,7 @@ import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.anticheat.data.vanilla.Attribute;
+import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.data.HorseJumpInput;
 import ac.boar.anticheat.player.data.MovingBody;
@@ -500,11 +501,6 @@ public final class BoarPlayer extends PlayerData {
     // Prediction related method
     public void tick() {
         this.followerArrivalClock.observe(this.inputArrivalNs, this.tick);
-        this.mobEffects.activeEffects.entrySet().removeIf(filter -> {
-            filter.getValue().tick();
-            return filter.getValue().getDuration() == 0;
-        });
-
         try {
             for (final EntityCache cache : this.compensatedWorld.getEntities().values()) {
                 cache.getHorseJumpEffect().tick();
@@ -619,6 +615,11 @@ public final class BoarPlayer extends PlayerData {
             cache.beginDriverSwitchTick(history);
         }
         history.tick(this.inputArrivalNs, this.getLatencyUtil().nowLowerBoundNs(), this.tick);
+    }
+
+    // TickMobEffectsSystem::_tickMobEffects (1051fa88c)
+    public void tickEffects() {
+        this.mobEffects.activeEffects.values().removeIf(StatusEffect::tick);
     }
 
     public void postTick() {
