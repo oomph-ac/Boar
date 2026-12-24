@@ -3,13 +3,14 @@ package ac.boar.anticheat.packets.input.legacy;
 import ac.boar.anticheat.check.api.Check;
 import ac.boar.anticheat.check.api.impl.OffsetHandlerCheck;
 import ac.boar.anticheat.check.impl.prediction.Prediction;
-import ac.boar.anticheat.compensated.cache.container.ContainerCache;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.PlayerItemInUse;
 import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
+import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
+import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
 import ac.boar.anticheat.packets.input.teleport.TeleportHandler;
 import ac.boar.anticheat.player.BoarPlayer;
@@ -21,7 +22,6 @@ import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.util.InputUtil;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
-import ac.boar.mappings.item.Items;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -356,11 +356,9 @@ public class LegacyAuthInputPackets {
         for (final PlayerAuthInputData input : player.input.inputData()) {
             switch (input) {
                 case START_GLIDING -> {
-                    final ContainerCache cache = player.compensatedInventory.armorContainer;
-
-                    // Prevent player from spoofing elytra gliding, could false, considering that the compensated inventory is a bit half-baked but should works in most case.
-                    player.actorDataFlag.set(EntityFlag.GLIDING, player.gameContent.items().stack(cache.getBacking(1).getData()).is(Items.ELYTRA));
-                    if (!player.actorDataFlag.has(EntityFlag.GLIDING) && !player.disableMitigations()) {
+                    final boolean canGlide = player.canGlide();
+                    player.actorDataFlag.set(EntityFlag.GLIDING, canGlide);
+                    if (!canGlide && !player.disableMitigations()) {
                         refused.add(input);
                     }
                 }
@@ -462,6 +460,13 @@ public class LegacyAuthInputPackets {
                 case START_CRAWLING -> player.actorDataFlag.set(EntityFlag.CRAWLING, true);
                 case STOP_CRAWLING -> player.actorDataFlag.set(EntityFlag.CRAWLING, false);
             }
+        }
+
+        // StopGlidingIntentSystem (104c7a7fc), also for a glide that the server gives. An item that Boar does not know may be an elytra.
+        if (player.actorDataFlag.has(EntityFlag.GLIDING) && (player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || player.getVehicleData() != null
+                || !player.canGlide() && !UnknownItem.is(player.compensatedInventory.armorContainer.getBacking(1).getData()))) {
+            player.getMovementTrace().log("glide: stopped, player is on ground, rides or has no elytra");
+            player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }
 
         if (player.getItemInUse().isServerOnlyUse()) {

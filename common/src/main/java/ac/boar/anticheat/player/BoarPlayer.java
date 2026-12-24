@@ -52,6 +52,7 @@ import ac.boar.mappings.block.BlockMappings;
 import ac.boar.mappings.entity.EntityDefinition;
 import ac.boar.mappings.entity.EntityDefinitions;
 import ac.boar.mappings.entity.EntityTypes;
+import ac.boar.mappings.item.Items;
 import ac.boar.protocol.PacketInjector;
 import io.netty.util.ReferenceCountUtil;
 import lombok.Getter;
@@ -65,6 +66,7 @@ import org.cloudburstmc.protocol.bedrock.codec.v975.Bedrock_v975;
 import ac.boar.protocol.BoarConnection;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.packet.BedrockPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
@@ -117,6 +119,8 @@ public final class BoarPlayer extends PlayerData {
     public final FollowerHistory.ArrivalClock followerArrivalClock = new FollowerHistory.ArrivalClock();
     private static final float FOLLOWER_TICK_DISTANCE_SQUARED = 8.0F * 8.0F;
     private static final float PREDICTED_MOVEMENT_TICK_DISTANCE_SQUARED = 16.0F * 16.0F;
+    // The max damage of the vanilla elytra
+    private static final int ELYTRA_MAX_DAMAGE = 432;
     private final PredictedMovementComponent.InputClock inputClock = new PredictedMovementComponent.InputClock();
     // From our SEAT_OFFSET metadata: where we sit relative to the vehicle we ride.
     public Vector3f seatOffset = Vector3f.ZERO;
@@ -761,6 +765,12 @@ public final class BoarPlayer extends PlayerData {
     public boolean climbs(final Vec3 feet) {
         final BoarBlockState state = this.compensatedWorld.getBlockState(feet.toVector3i(), 0);
         return BlockMappings.get().getClimbableBlocks().contains(state.block()) || state.is(Blocks.POWDER_SNOW) && PowderSnowBlock.canEntityWalkOnPowderSnow(this);
+    }
+
+    // Item::isFlyEnabled (10989a960) of the server's item: an elytra that is not broken (Item::isElytraBroken 1098915e4)
+    public boolean canGlide() {
+        final ItemData chest = this.compensatedInventory.armorContainer.getBacking(1).getData();
+        return this.gameContent.items().stack(chest).is(Items.ELYTRA) && (chest.getTag() == null || (short) chest.getTag().getInt("Damage", 0) < ELYTRA_MAX_DAMAGE - 1);
     }
 
     // In scaffolding, or in powder snow the player can walk on, and not on the way down through it
