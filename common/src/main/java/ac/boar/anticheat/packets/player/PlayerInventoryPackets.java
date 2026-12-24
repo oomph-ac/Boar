@@ -17,6 +17,7 @@ import ac.boar.anticheat.compensated.cache.container.ContainerCache;
 import ac.boar.anticheat.compensated.cache.container.impl.PlayerUIContainerCache;
 import ac.boar.anticheat.compensated.cache.container.impl.TradeContainerCache;
 import ac.boar.anticheat.check.impl.inventory.Inventory;
+import ac.boar.anticheat.data.inventory.BundleData;
 import ac.boar.anticheat.data.inventory.ItemCache;
 import ac.boar.anticheat.data.inventory.SlotPrediction;
 import ac.boar.anticheat.data.inventory.UnknownItem;
@@ -549,9 +550,9 @@ public class PlayerInventoryPackets {
     public static void applyInventorySlot(final BoarPlayer player, final InventorySlotAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
         if (ack.containerId() == ContainerId.CONTAINER_ID_REGISTRY) {
-            final ContainerCache bundle = findBundle(inv, ack.storageItem());
-            if (bundle != null && bundle.holdsSlot(ack.slot())) {
-                bundle.set(ack.slot(), ack.item());
+            final BundleData bundle = inv.bundleOf(ack.storageItem());
+            if (bundle != null && bundle.getContainer().holdsSlot(ack.slot())) {
+                bundle.getContainer().set(ack.slot(), ack.item());
             }
             return;
         }
@@ -578,12 +579,12 @@ public class PlayerInventoryPackets {
     public static void applyInventoryContent(final BoarPlayer player, final InventoryContentAck ack) {
         final CompensatedInventory inv = player.compensatedInventory;
         if (ack.containerId() == ContainerId.CONTAINER_ID_REGISTRY) {
-            final ContainerCache bundle = findBundle(inv, ack.storageItem());
+            final BundleData bundle = inv.bundleOf(ack.storageItem());
             if (bundle == null) {
                 return;
             }
-            for (int i = 0; i < ack.contents().size() && bundle.holdsSlot(i); i++) {
-                bundle.set(i, ack.contents().get(i));
+            for (int i = 0; i < ack.contents().size() && bundle.getContainer().holdsSlot(i); i++) {
+                bundle.getContainer().set(i, ack.contents().get(i));
             }
             return;
         }
@@ -634,15 +635,6 @@ public class PlayerInventoryPackets {
         if (slot >= 0 && slot < slots) {
             inv.playerUIContainer.set(container.getOffset() + slot, item);
         }
-    }
-
-    private static ContainerCache findBundle(final CompensatedInventory inv, final ItemData storageItem) {
-        final NbtMap tag = storageItem == null ? null : storageItem.getTag();
-        if (tag == null || !tag.containsKey("bundle_id")) {
-            return null;
-        }
-        final ItemCache cache = inv.getBundleCache().get(tag.getInt("bundle_id"));
-        return cache == null ? null : cache.getBundle().getContainer();
     }
 
     public static void applyItemStackResponse(final BoarPlayer player, final ItemStackResponseAck ack) {
