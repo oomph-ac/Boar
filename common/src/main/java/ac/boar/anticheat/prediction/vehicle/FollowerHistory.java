@@ -1,6 +1,7 @@
 package ac.boar.anticheat.prediction.vehicle;
 
 import ac.boar.anticheat.util.MathUtil;
+import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.GenericMath;
 
 import java.util.ArrayList;
@@ -113,6 +114,8 @@ public final class FollowerHistory {
     private float targetX, targetY, targetZ, targetPitch, targetYaw;
     private int remaining;
     private float renderX, renderY, renderZ, renderYaw;
+    // How far the render pose moved in this tick. Not kept in a timing copy.
+    private Vec3 renderStep = Vec3.ZERO;
 
     // The main history and its timing copies share one arrival clock per connection. BoarPlayer.tick adds its samples.
     private final ArrivalClock arrivalClock;
@@ -411,6 +414,7 @@ public final class FollowerHistory {
         this.z = this.renderZ = this.targetZ = z;
         this.pitch = this.targetPitch = pitch;
         this.yaw = this.renderYaw = this.targetYaw = yaw;
+        this.renderStep = Vec3.ZERO;
     }
 
     public record ActorPose(float x, float y, float z, float pitch, float yaw, float headYaw, boolean onGround) {}
@@ -511,6 +515,7 @@ public final class FollowerHistory {
         if (this.settleTicks > 0) {
             this.settleTicks--;
         }
+        this.renderStep = new Vec3(this.x - this.renderX, this.y - this.renderY, this.z - this.renderZ);
         this.renderX = this.x;
         this.renderY = this.y;
         this.renderZ = this.z;
@@ -732,6 +737,36 @@ public final class FollowerHistory {
 
     public float renderYaw() {
         return this.renderYaw;
+    }
+
+    public Vec3 renderStep() {
+        return this.renderStep;
+    }
+
+    // Where the interpolation ends that the pose follows after this tick
+    public Vec3 target() {
+        return this.remaining > 0 ? new Vec3(this.targetX, this.targetY, this.targetZ) : new Vec3(this.x, this.y, this.z);
+    }
+
+    public float targetYaw() {
+        return this.remaining > 0 ? this.targetYaw : this.yaw;
+    }
+
+    // The pose at the end of this tick
+    public float x() {
+        return this.x;
+    }
+
+    public float y() {
+        return this.y;
+    }
+
+    public float z() {
+        return this.z;
+    }
+
+    public float yaw() {
+        return this.yaw;
     }
 
     /** True if one timing copy that is still alive (or this history, when there are no copies) shows the vehicle resting exactly at this pose. */
