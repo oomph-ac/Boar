@@ -734,6 +734,23 @@ public final class FollowerHistory {
         return this.renderYaw;
     }
 
+    // The pose at the end of this tick
+    public float x() {
+        return this.x;
+    }
+
+    public float y() {
+        return this.y;
+    }
+
+    public float z() {
+        return this.z;
+    }
+
+    public float yaw() {
+        return this.yaw;
+    }
+
     /** True if one timing copy that is still alive (or this history, when there are no copies) shows the vehicle resting exactly at this pose. */
     public boolean admitsStationaryExitPose(final float x, final float y, final float z, final float yaw) {
         if (this.locallyPredicted || !this.clockTrusted()) {

@@ -2,12 +2,14 @@ package ac.boar.anticheat.player.data;
 
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
+import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
-/** One acknowledged mount on a static seat: the seat actor, the ground state at mount, and the hold and exit state. StaticSeatExit picks the exit. */
+/** One acknowledged mount on a static seat: the seat actor, the ground state at mount, and the hold and exit state. ExitVehicleSystem finds the exit. */
 public final class StaticSeatData {
     public final StaticSeatTracker.Actor actor;
     private final boolean mountGround;
@@ -44,12 +46,11 @@ public final class StaticSeatData {
         final boolean atSeatPosition = atSeatPosition(player, packet.getPosition());
         hold(player);
         if (this.serverCleared || this.leaveRequested && !atSeatPosition) {
-            final StaticSeatExit.Result exit = StaticSeatExit.select(player, this.actor);
+            final ExitVehicleSystem.Exit exit = ExitVehicleSystem.beside(player, new Vec3(this.actor.origin), new Vec3(seatOrigin(this.actor, player.seatOffset)), Vec3.ZERO);
             if (exit != null) {
                 player.staticSeat = null;
-                player.setPos(new Vec3(exit.origin().x, exit.origin().y - player.getPlayerYOffset(), exit.origin().z));
-                player.nativeOriginY = exit.origin().y;
-                player.getMovementTrace().log("path: static seat, consumed exit candidate=" + exit.candidate() + " origin=" + exit.origin());
+                exit.place(player);
+                player.getMovementTrace().log("path: static seat, " + exit);
                 return false;
             }
             // We cannot skip an unknown earlier candidate and use a later floor or the fallback.
@@ -86,7 +87,12 @@ public final class StaticSeatData {
     private Vector3f seatOrigin(BoarPlayer player) {
         // player.seatOffset is the SEAT_OFFSET value (actor data key 56) on the player's own actor. It stays after an unlink,
         // and a static seat link does not reset the last acknowledged offset.
-        return this.holdUnrotated ? this.actor.origin.add(player.seatOffset) : StaticSeatExit.seatOrigin(this.actor, player.seatOffset);
+        return this.holdUnrotated ? this.actor.origin.add(player.seatOffset) : seatOrigin(this.actor, player.seatOffset);
+    }
+
+    private static Vector3f seatOrigin(StaticSeatTracker.Actor actor, Vector3f offset) {
+        final Vector3f shift = MathUtil.seatShift(actor.yaw, offset);
+        return Vector3f.from(actor.origin.getX() + shift.getX(), actor.origin.getY() + shift.getY(), actor.origin.getZ() + shift.getZ());
     }
 
     private boolean atSeatPosition(BoarPlayer player, Vector3f origin) {
@@ -94,7 +100,7 @@ public final class StaticSeatData {
         // We cannot see client frames on the wire. So we accept only these two exact positions (unrotated and rotated).
         // Once we see the rotated position and not the unrotated one, we stop accepting the unrotated one.
         final boolean unrotated = samePosition(origin, this.actor.origin.add(player.seatOffset));
-        final boolean rotated = samePosition(origin, StaticSeatExit.seatOrigin(this.actor, player.seatOffset));
+        final boolean rotated = samePosition(origin, seatOrigin(this.actor, player.seatOffset));
         if (rotated && !unrotated) {
             this.renderedPoseObserved = true;
         }
