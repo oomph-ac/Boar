@@ -279,13 +279,6 @@ public class EntityTicker {
         return new Box(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    protected void stepOnBlock() {
-        if (player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
-            final Vector3i lv = player.getOnPos(0.2F);
-            player.compensatedWorld.getBlockState(lv, 0).onSteppedOn(player, lv);
-        }
-    }
-
     public final BounceGravityCorrection doSelfMove(Vec3 vec3) {
         if (player.abilities.abilities.contains(Ability.NO_CLIP)) {
             player.getMovementTrace().log("move: noclip, no collision applied");
