@@ -211,14 +211,9 @@ final class MovementInputSystems {
         return rawLen > 1.0E-4F && (float) Math.sqrt(mx * mx + my * my) < rawLen * 0.5F;
     }
 
-    static boolean swimTrigger(final InputTick tick) {
-        followFlag(tick.player, EntityFlag.SWIMMING, PlayerAuthInputData.START_SWIMMING, PlayerAuthInputData.STOP_SWIMMING);
-        return true;
-    }
-
     static boolean stopSprintWithoutForward(final InputTick tick) {
         final BoarPlayer player = tick.player;
-        // Only a swimmer sprints without moving forward: SwimTriggerSystem::doTick keeps the swim and the sprint while the input vector is at least 0.7071 long, in any direction.
+        // Only a swimmer sprints without moving forward: SprintTriggerSystem::doIntentTick (104c98224) keeps the sprint of a player that swam in the last tick.
         final boolean forward = player.isImmobile() ? keepsSprint(sprintVector(player)) : player.input.moveVector().z > 0;
         if (!forward && player.actorDataFlag.has(EntityFlag.SPRINTING) && !player.actorDataFlag.has(EntityFlag.SWIMMING)) {
             // As in the client's own stop (SprintTriggerSystem::setSprinting 104c78de8), the sprint speed goes with the flag.
@@ -282,13 +277,11 @@ final class MovementInputSystems {
         return true;
     }
 
+    // SneakTriggerSystem::doActionTick (104c3aee4) sets all three flags, so the steps before this one see those of the last tick.
     static boolean sneakTrigger(final InputTick tick) {
         followFlag(tick.player, EntityFlag.SNEAKING, PlayerAuthInputData.START_SNEAKING, PlayerAuthInputData.STOP_SNEAKING);
-        return true;
-    }
-
-    // Boar does not validate a crawl: it gives little advantage, since it is slow and easy to get into. A parkour server may want that some day.
-    static boolean crawl(final InputTick tick) {
+        followFlag(tick.player, EntityFlag.SWIMMING, PlayerAuthInputData.START_SWIMMING, PlayerAuthInputData.STOP_SWIMMING);
+        // Boar does not validate a crawl: it gives little advantage, since it is slow and easy to get into. A parkour server may want that some day.
         followFlag(tick.player, EntityFlag.CRAWLING, PlayerAuthInputData.START_CRAWLING, PlayerAuthInputData.STOP_CRAWLING);
         return true;
     }
