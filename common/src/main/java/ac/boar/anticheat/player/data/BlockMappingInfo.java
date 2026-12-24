@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  * @param fromIntermediary the intermediary mapper
  * @param fallingFlowMaterial the ordinary-layer runtime ID to falling-flow material lookup
  * @param horseJumpMaterial the runtime ID to horse jump material lookup (honey, carpet); UNKNOWN for every ID when the adapter has none
- * @param rawIdDefined whether the player's block palette defines a runtime ID; true for every ID when the adapter cannot tell (see isKnownRawId)
+ * @param rawIdDefined whether the player's block palette defines a runtime ID, and Boar has read what the block is; true for every ID when the adapter cannot tell (see isKnownRawId)
  */
 public record BlockMappingInfo(
         BlockDefinition airDefinition,
