@@ -435,14 +435,14 @@ public class AuthInputPackets extends TeleportHandler {
     // Lets the blocks in or under the player change its velocity.
     private static void applyBlocks(final InputTick tick, final Consumer<BoarPlayer> system) {
         final BoarPlayer player = tick.player;
-        // The client has no movement tick in a column it lacks or on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280). Boar does not model these blocks for a rider.
-        if (player.insideUnloadedChunk || player.inLoadingScreen || player.staticSeat != null || player.getVehicleData() != null) {
+        // The client has no movement tick in a column it lacks or on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280).
+        if (player.insideUnloadedChunk || player.inLoadingScreen) {
             return;
         }
         final Vec3 velocity = player.stateVector.velocity.clone();
         system.accept(player);
-        if (tick.claimedVelocity) {
-            // The claim already has the pushes of these blocks.
+        if (tick.claimedVelocity || player.isPassenger()) {
+            // The claim already has the pushes of these blocks, and the seat holds a rider against them. A slowdown waits for the rider's first step on foot.
             player.stateVector.velocity = velocity;
         }
     }
