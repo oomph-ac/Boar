@@ -33,6 +33,7 @@ public final class Blocks {
     public static final Reference<Block> FROSTED_ICE = create("frosted_ice");
     public static final Reference<Block> FURNACE = create("furnace");
     public static final Reference<Block> HONEY_BLOCK = create("honey_block");
+    public static final Reference<Block> HOPPER = create("hopper");
     public static final Reference<Block> ICE = create("ice");
     public static final Reference<Block> INVISIBLE_BEDROCK = create("invisible_bedrock");
     public static final Reference<Block> LADDER = create("ladder");
