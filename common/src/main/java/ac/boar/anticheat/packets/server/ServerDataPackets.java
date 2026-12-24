@@ -8,6 +8,7 @@ import ac.boar.anticheat.ack.types.PlayerMetadataAck;
 import ac.boar.anticheat.ack.types.RainAck;
 import ac.boar.anticheat.ack.types.SeatOffsetAck;
 import ac.boar.anticheat.ack.types.UpdateAbilitiesAck;
+import ac.boar.anticheat.ack.types.SetHealthAck;
 import ac.boar.anticheat.ack.types.UpdateAttributesAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld.SpawnSource;
@@ -39,6 +40,7 @@ import org.cloudburstmc.protocol.bedrock.data.LevelEvent;
 import org.cloudburstmc.protocol.bedrock.packet.LevelEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetDefaultGameTypePacket;
+import org.cloudburstmc.protocol.bedrock.packet.SetHealthPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetPlayerGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetSpawnPositionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.StartGamePacket;
@@ -242,6 +244,10 @@ public class ServerDataPackets {
         player.sendLatencyStack(new UpdateAttributesAck(packet.getAttributes()));
     }
 
+    public static void onSetHealth(final BoarPlayer player, final BoarPacketContext context, final SetHealthPacket packet) {
+        player.sendLatencyStack(new SetHealthAck(packet.getHealth()));
+    }
+
     public static AttributeData stripModifiers(AttributeData data) {
         if (data.getName().equals("minecraft:movement") || data.getName().equals("minecraft:underwater_movement") || data.getName().equals("minecraft:lava_movement")) {
             if (data.getModifiers().isEmpty()) {
@@ -428,8 +434,8 @@ public class ServerDataPackets {
             }
 
             final AttributeInstance attribute = player.attributes.attributes.get(data.getName());
-            // Of the attributes that Boar reads, a client before 1.26.20 has only the movement speed.
-            if (attribute == null || attribute != player.attributes.get(Attribute.MOVEMENT) && player.getSession().protocolVersion() < Bedrock_v975.CODEC.getProtocolVersion()) {
+            // Of the attributes that Boar reads, a client before 1.26.20 has only the movement speed and the health.
+            if (attribute == null || attribute != player.attributes.get(Attribute.MOVEMENT) && attribute != player.attributes.get(Attribute.HEALTH) && player.getSession().protocolVersion() < Bedrock_v975.CODEC.getProtocolVersion()) {
                 continue;
             }
 
@@ -448,6 +454,7 @@ public class ServerDataPackets {
                         + " boarSprinting=" + player.actorDataFlag.has(EntityFlag.SPRINTING), Boar.DebugMessage.INFO);
             }
         }
+        player.sleep.stopIfDead();
     }
 
     // Applies the server's actor flags to the player. It also writes the player's sprint and item-use state.
