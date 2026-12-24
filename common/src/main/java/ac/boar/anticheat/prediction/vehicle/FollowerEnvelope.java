@@ -140,7 +140,7 @@ public final class FollowerEnvelope {
     private long ticks;
 
     private PositionSet target, shown, render;
-    private YawRange targetYaw, shownYaw;
+    private YawRange targetYaw, shownYaw, renderYaw;
     // Bit r is set when the client may have r interpolation steps left (0 to 3).
     private int remainingMask = 1;
     // Ticks in a row that some client may have had no steps left.
@@ -211,7 +211,7 @@ public final class FollowerEnvelope {
         this.target = PositionSet.point(x, y, z);
         this.shown = PositionSet.point(x, y, z);
         this.render = PositionSet.point(x, y, z);
-        this.targetYaw = this.shownYaw = YawRange.point(yaw);
+        this.targetYaw = this.shownYaw = this.renderYaw = YawRange.point(yaw);
         this.staleTarget = this.staleShown = this.staleRender = this.staleSize = 0;
     }
 
@@ -347,9 +347,11 @@ public final class FollowerEnvelope {
                 && this.shown.samePoint(this.render)) {
             this.ticks++;
             this.assumedNow = nowLowerNs == Long.MIN_VALUE;
+            this.renderYaw = this.shownYaw;
             return;
         }
         this.render = this.shown.copy();
+        this.renderYaw = this.shownYaw;
         this.staleRender = this.staleShown;
         this.advance();
         this.selectTarget(nowLowerNs, nowNs);
@@ -783,6 +785,7 @@ public final class FollowerEnvelope {
         this.shown = box.hull(this.target);
         this.shownYaw = yaw.hull(this.targetYaw);
         this.render = this.shown.copy();
+        this.renderYaw = this.shownYaw;
         this.staleShown = this.staleRender = Math.max(staleBox, this.staleTarget);
         this.markStale();
         this.remainingMask = 0b1111;
@@ -796,6 +799,7 @@ public final class FollowerEnvelope {
             final float[] pendingTarget, final int pendingSteps) {
         this.addControlEndEntry(nowLowerNs, nowNs, after[0], after[1], after[2], after[3], afterOnGround);
         this.render = PositionSet.point(before[0], before[1], before[2]);
+        this.renderYaw = YawRange.point(before[3]);
         if (pendingTarget != null && pendingSteps > 0) {
             this.target = PositionSet.point(pendingTarget[0], pendingTarget[1], pendingTarget[2]);
             this.targetYaw = YawRange.point(pendingTarget[3]);
@@ -834,6 +838,10 @@ public final class FollowerEnvelope {
             places.add(new float[]{entry.x, entry.y, entry.z});
         }
         return places;
+    }
+
+    public YawRange renderYaw() {
+        return this.renderYaw;
     }
 
     public YawRange shownYaw() {
