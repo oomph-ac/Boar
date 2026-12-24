@@ -473,16 +473,7 @@ public final class BoarPlayer extends PlayerData {
             return false;
         }
         final Vec3 eyes = vehicle != null && vehicle.riderSeat != null ? vehicle.riderSeat : this.stateVector.position.up(this.getPlayerYOffset());
-        if (this.openToTheSky(eyes.x, eyes.y, eyes.z)) {
-            return true;
-        }
-        if (vehicle == null || !vehicle.pendingLeave) {
-            return false;
-        }
-        // A client that left on its own stands about a block from the seat while Boar waits for the leave, so its claim counts within 1.5 blocks, from the seat's height.
-        final Vec3 claim = this.claim.position();
-        final float dx = claim.x - eyes.x, dz = claim.z - eyes.z;
-        return dx * dx + dz * dz <= 1.5F * 1.5F && this.openToTheSky(claim.x, eyes.y, claim.z);
+        return this.openToTheSky(eyes.x, eyes.y, eyes.z);
     }
 
     // Whether the client has the WasInWaterFlag now, on foot or riding.
@@ -492,9 +483,8 @@ public final class BoarPlayer extends PlayerData {
     }
 
     // Boar keeps the WasInWaterFlag only on foot. The client's rider has it when its box at the seat touches water, and never in a boat (InWaterSensingSystem::doInWaterSensing, 0x104a53828).
-    // While a leave is pending the client may already stand beside the boat with its own flag, so a boat rider's box at the seat counts then.
     private boolean riderInWater(final VehicleData vehicle) {
-        return (vehicle.type != VehicleType.BOAT || vehicle.pendingLeave) && new EntityTicker(this).touchesWater(this.aabbShape.boundingBox);
+        return vehicle.type != VehicleType.BOAT && new EntityTicker(this).touchesWater(this.aabbShape.boundingBox);
     }
 
     // Weather::isPrecipitatingAt (0x109d79fa8) at the block the box height over the actor's position, which is where Actor::isInWaterOrRain asks it.
