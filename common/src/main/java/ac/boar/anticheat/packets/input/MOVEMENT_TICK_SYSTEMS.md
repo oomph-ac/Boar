@@ -38,8 +38,9 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | 24 | `LocalPlayer::aiStep, the stop of a flight that landed` | `LivingTicker.stopFlightOnLanding` | `LocalPlayer::aiStep` | | |
 | 25 | `Boar: Prediction.onPredictedInput` | `PredictionRunner.capturePrediction`, `Prediction.onPredictedInput` | Boar | | |
 | 26 | `Boar: chunks after the move` | `insideUnloadedChunk`, `cleanChunksAtPlayerPosition` | Boar | | |
-| 27 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide, geyser and dolphin boosts (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
-| 28 | `TickMobEffectsSystem` | `BoarPlayer.tickEffects` | `TickMobEffectsSystem` | `TickMobEffectsSystem::registerSystems` 1051dc17c | yes |
+| 27 | `TickMovementEffectsSystem` | `BoarPlayer.postTick`, the glide, geyser and dolphin boosts | `TickMovementEffectsSystem` | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
+| 28 | `Boar: MovementJudge.judge` | `MovementJudge.judge`, the offset, the checks and the accept | Boar | | |
+| 29 | `TickMobEffectsSystem` | `BoarPlayer.tickEffects` | `TickMobEffectsSystem` | `TickMobEffectsSystem::registerSystems` 1051dc17c | yes |
 
 Steps 12 to 23 and step 25 run only on the prediction path, but steps 14 and 17 run on every path with the player's column loaded, but not from the start of a loading screen to the client's first movement tick after it, step 16 on every path with that column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it, but counts the effects itself. For a teleport that the client took on a held input, step 9 also runs steps 14, 16 and 17.
 
@@ -72,6 +73,6 @@ These are calls inside the tickers and the engines, in the order they run. They 
 Boar keeps its own order in these places:
 
 - **The input systems run before the water sensing.** The client runs `LiquidBlocksFetch`, `InWaterSensingSystem` and `UnderWaterSensingSystem` in the normal tick before the AI step, and the AI step runs `registerMovementInputSystems`. Boar runs step 3 before step 13, which senses the water.
-- **The effects tick last.** The client registers `TickMobEffectsSystem` just before `TickMovementEffectsSystem`. Boar counts the effect times after the judge, in step 28.
+- **The effects tick last.** The client registers `TickMobEffectsSystem` just before `TickMovementEffectsSystem`. Boar counts the effect times after the judge, which needs the effects that the tick had, in step 29.
 - **The chunk filter runs after the input.** The client registers `InitialTickFilterSystem::ValidChunkFilter` first. Boar runs it as step 5, after step 3.
 - **A geyser gives its effect after the move.** The client's block gives it before the movement tick. `GeyserBoost` gives it together with the push, from the box at the start of the tick.
