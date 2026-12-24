@@ -79,9 +79,7 @@ public class ServerDataPackets {
         player.lastTickFinalVelocity = Vec3.ZERO.clone();
         player.insideUnloadedChunk = true;
         player.getTeleportUtil().reset(wirePosition);
-        player.currentLoadingScreen = null;
-        player.inLoadingScreen = true;
-        player.loadingScreens++;
+        player.startLoadingScreen(null);
 
         start.setAuthoritativeMovementMode(AuthoritativeMovementMode.SERVER_WITH_REWIND);
         start.setRewindHistorySize(Boar.getConfig().rewindHistory());

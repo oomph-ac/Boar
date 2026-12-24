@@ -81,6 +81,8 @@ public class PlayerData {
     public Vec3 drawnMove = Vec3.ZERO;
     // How many more inputs the client may stand after its last loading screen
     public int standingInputs;
+    // The client said that the change of dimension of its last loading screen is done. A join has no change of dimension.
+    public boolean dimensionChangeDone;
     // How many loading screens the client has started.
     public int loadingScreens;
 

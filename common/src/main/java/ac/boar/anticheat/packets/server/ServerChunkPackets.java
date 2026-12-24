@@ -21,12 +21,14 @@ import ac.boar.protocol.BoarPacketContext;
 import io.netty.buffer.ByteBuf;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.BlockChangeEntry;
+import org.cloudburstmc.protocol.bedrock.data.PlayerActionType;
 import org.cloudburstmc.protocol.bedrock.data.ServerboundLoadingScreenPacketType;
 import org.cloudburstmc.protocol.bedrock.data.SubChunkData;
 import org.cloudburstmc.protocol.bedrock.data.SubChunkRequestResult;
 import org.cloudburstmc.protocol.bedrock.packet.BlockEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ChunkRadiusUpdatedPacket;
 import org.cloudburstmc.protocol.bedrock.packet.LevelChunkPacket;
+import org.cloudburstmc.protocol.bedrock.packet.PlayerActionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ServerboundLoadingScreenPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SubChunkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateBlockPacket;
@@ -213,6 +215,12 @@ public class ServerChunkPackets {
             if (Objects.equals(player.currentLoadingScreen, packet.getLoadingScreenId()) && player.inLoadingScreen) {
                 player.endLoadingScreen();
             }
+        }
+    }
+
+    public static void onPlayerAction(final BoarPlayer player, final BoarPacketContext context, final PlayerActionPacket packet) {
+        if (packet.getAction() == PlayerActionType.DIMENSION_CHANGE_SUCCESS) {
+            player.dimensionChangeDone = true;
         }
     }
 
