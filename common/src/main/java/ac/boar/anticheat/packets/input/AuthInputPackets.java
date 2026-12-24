@@ -410,6 +410,7 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean actorNormalTick(final InputTick tick) {
         if (tick.runner != null) {
             tick.runner.tick();
+            ExitVehicleSystem.takeDrawnPlace(tick.player);
         } else {
             LivingTicker.takeSpinAttack(tick.player);
         }
@@ -520,6 +521,7 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean chunksAfterMove(final InputTick tick) {
         final BoarPlayer player = tick.player;
         player.lostStateInput = false;
+        player.drawnMove = Vec3.ZERO;
         player.insideUnloadedChunk = !player.compensatedWorld.isLoadedAt(player.mover().nativePosition());
         player.compensatedWorld.cleanChunksAtPlayerPosition();
         return true;
@@ -623,7 +625,7 @@ public class AuthInputPackets extends TeleportHandler {
             actor = new Vec3(current.getPos().x, current.getPos().y + cache.getYOffset(), current.getPos().z);
         }
         final Vec3 seat = MathUtil.seatPosition(actor, stationaryCamel == null ? vehicle.actorRotation.yaw : stationaryCamel.yaw(), player.seatOffset);
-        final ExitVehicleSystem.Exit exit = ExitVehicleSystem.over(player, actor, seat);
+        final ExitVehicleSystem.Exit exit = ExitVehicleSystem.over(player, actor, seat, ExitVehicleSystem.exit(player, seat.x, seat.y, seat.z, Vec3.ZERO));
         if (exit == null) {
             vehicle.declineFollowerDeath(player, "geometry");
             return null;

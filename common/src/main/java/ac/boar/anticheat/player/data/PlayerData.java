@@ -77,6 +77,8 @@ public class PlayerData {
 
     public Integer currentLoadingScreen = null;
     public boolean inLoadingScreen;
+    // ExitVehicleSystem.Exit.drawnMove of a ride that ended since the last input
+    public Vec3 drawnMove = Vec3.ZERO;
     // How many more inputs the client may stand after its last loading screen
     public int standingInputs;
     // How many loading screens the client has started.
