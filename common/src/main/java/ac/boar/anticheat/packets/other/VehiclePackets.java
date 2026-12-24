@@ -29,14 +29,8 @@ public class VehiclePackets {
             if (player.staticSeat != null) {
                 player.staticSeat.leaveRequested = true;
             }
-            // The server can refuse the leave. The client may leave on its own first (AuthInputPackets.localExitStart).
-            // Otherwise we stay in the vehicle until the link is removed.
+            // The client gets off by itself, or waits for the server.
             if (player.getVehicleData() != null) {
-                // A second request while the first is pending does not start a new local exit. The client already left after the first one,
-                // or it waits for the server (server-only dismount).
-                if (!player.getVehicleData().pendingLeave) {
-                    player.getVehicleData().localExitDecided = false;
-                }
                 player.getVehicleData().pendingLeave = true;
                 player.getVehicleData().pendingLeaveNs = System.nanoTime();
                 player.horseJumpInput.localDismount();
@@ -123,8 +117,8 @@ public class VehiclePackets {
         return false;
     }
 
-    // Where the client puts a rider that the server takes off its vehicle with the rider-initiated bit, or else with the immediate bit or by removing the vehicle.
-    // Null when the rider stays at its last seat.
+    // Where the client puts a rider that gets off or that the server takes off with the rider-initiated bit, or else one that loses its vehicle: by the immediate bit, a removal or a death.
+    // Null when the client looks for no place, or when Boar does not know a block that it looks at.
     public static ExitVehicleSystem.Exit takenOff(final BoarPlayer player, final VehicleData vehicle, final boolean riderInitiated) {
         final EntityCache mount = vehicle.mountedEntity;
         // The client looks for no place for a rider of a vehicle that only the server dismounts (DoesServerAuthOnlyDismountFlagComponent).
@@ -140,7 +134,8 @@ public class VehiclePackets {
             actor = position.up(mount.getYOffset());
             move = position.subtract(vehicle.ticks < 2 ? vehicle.position : vehicle.prevPosition);
             yaw = vehicle.actorRotation.yaw;
-        } else if (history != null && history.tickedAt(player.tick)) {
+        } else if (history != null && (history.tickedAt(player.tick) || history.tickedLast(player.tick))) {
+            // A rider that gets off by itself is placed before this input ticks the histories.
             // The client shows the vehicle on its way to this place, but searches from the place itself. As the vehicle's last move it takes the way from the drawn place to here.
             actor = history.target();
             move = actor.subtract(new Vec3(history.renderX(), history.renderY(), history.renderZ()));
@@ -227,7 +222,6 @@ public class VehiclePackets {
             vehicle.armDriverSwitchTick(vehicle.awaitingBoatFormatInput);
             // The client switches between steering the vehicle and following it: start the other way like a mount.
             vehicle.ticks = 0;
-            vehicle.stillTicks = 0;
             // The tick counter starts again, so state that is kept across ticks of the old way must go too.
             vehicle.setMobJumping(false);
             vehicle.serverMotionActive = false;
@@ -273,7 +267,7 @@ public class VehiclePackets {
             player.horseJumpInput.invalidate();
         }
         if (cache != null) {
-            // After a local exit (AuthInputPackets.localExitStart) a refusal link starts a new ride here, like the client's own new mount.
+            // A link after the client got off by itself starts a new ride here, like the client's own new mount.
             cache.getHorseGround().remount();
         }
         final VehicleData data = new VehicleData(player);
