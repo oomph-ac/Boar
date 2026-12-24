@@ -361,10 +361,14 @@ public final class BoarPlayer extends PlayerData {
         this.packetInjector.injectClientPacket(packet);
     }
 
-    // While the player sleeps, or has the server's NO_AI flag once the client has it, the client does not move the player or let it jump, though it still sends the keys held.
+    // While the player is dead, sleeps, or has the server's NO_AI flag once the client has it, the client does not move the player or let it jump. Asleep or frozen, it still sends the keys held.
     // Servers use the flag to freeze players, such as Dragonfly's Player#SetImmobile before a duel starts.
     public boolean isImmobile() {
-        return this.actorDataFlag.has(EntityFlag.NO_AI) || this.sleep.isAsleep();
+        return this.actorDataFlag.has(EntityFlag.NO_AI) || this.sleep.isAsleep() || this.isDead();
+    }
+
+    public boolean isDead() {
+        return this.attributes.get(Attribute.HEALTH).getValue() <= 0;
     }
 
     // The client's PassengerComponent: a ride of an actor the client has, or a static seat. A link to an actor the client does not have makes no passenger.

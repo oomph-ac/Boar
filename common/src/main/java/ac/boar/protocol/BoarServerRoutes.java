@@ -42,6 +42,7 @@ import org.cloudburstmc.protocol.bedrock.packet.SetEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityLinkPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetEntityMotionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.LevelEventPacket;
+import org.cloudburstmc.protocol.bedrock.packet.SetHealthPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetSpawnPositionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetDefaultGameTypePacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetPlayerGameTypePacket;
@@ -99,6 +100,9 @@ public final class BoarServerRoutes {
         server(UpdateAttributesPacket.class).modifies().mustPassWhen((player, packet) -> packet.getRuntimeEntityId() == player.runtimeEntityId)
                 .always("rewind", ServerRewindPackets::onAttributes)
                 .always("attributes", ServerDataPackets::onAttributes)
+                .always("checks", PacketCheckRunner::toClient);
+        server(SetHealthPacket.class).mustPassWhen((player, packet) -> true)
+                .always("health", ServerDataPackets::onSetHealth)
                 .always("checks", PacketCheckRunner::toClient);
         server(MovementEffectPacket.class).modifies().mustPassWhen((player, packet) -> packet.getEntityRuntimeId() == player.runtimeEntityId)
                 .always("movement effect", PlayerVelocityPackets::onMovementEffect)
