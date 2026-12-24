@@ -17,6 +17,7 @@ import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
+import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
 import org.cloudburstmc.protocol.bedrock.packet.InteractPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
@@ -137,7 +138,7 @@ public class VehiclePackets {
         if (vehicle.boarSimulatesRide) {
             final Vec3 position = vehicle.body.position();
             actor = position.up(mount.getYOffset());
-            move = position.subtract(vehicle.ticks < 2 ? vehicle.position : vehicle.prevPosition);
+            move = position.subtract(vehicle.ticks == 0 ? vehicle.position : vehicle.prevPosition);
             yaw = vehicle.actorRotation.yaw;
         } else if (history != null && (history.tickedAt(player.tick) || history.tickedLast(player.tick))) {
             // A rider that gets off by itself is placed before this input ticks the histories.
@@ -275,6 +276,8 @@ public class VehiclePackets {
         data.vehicleUniqueId = ack.vehicleUniqueId();
         data.mountedEntity = cache;
         data.mountTick = ack.sentTick();
+        // The client does not forget a held jump key at the link, so letting it go on a horse is a jump.
+        data.jumping = player.input.has(PlayerAuthInputData.JUMPING);
 
         if (cache != null) {
             data.type = cache.getVehicleType();
