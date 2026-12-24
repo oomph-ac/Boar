@@ -50,9 +50,12 @@ public class PlayerEffectPackets {
             if (ack.effect().equals(Effect.SPEED) || ack.effect().equals(Effect.SLOWNESS)) {
                 player.clientNeedsMovementSpeedAttributeUpdate = true;
             }
-            final int raw = ack.duration();
-            final int duration = raw < 0 || raw == Integer.MAX_VALUE ? Integer.MAX_VALUE : raw + 1;
-            player.mobEffects.activeEffects.put(ack.effect(), new StatusEffect(ack.effect(), ack.amplifier(), duration));
+            final StatusEffect running = player.getEffect(ack.effect());
+            if (running != null) {
+                running.update(ack.amplifier(), ack.duration());
+            } else {
+                player.mobEffects.activeEffects.put(ack.effect(), new StatusEffect(ack.amplifier(), ack.duration()));
+            }
         } else if (ack.event() == MobEffectPacket.Event.REMOVE) {
             player.mobEffects.activeEffects.remove(ack.effect());
         }
