@@ -34,14 +34,12 @@ import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
 import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.prediction.vehicle.VehiclePredictionRunner;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
-import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.DimensionUtil;
-import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.geyser.BoarChunk;
 import ac.boar.anticheat.util.geyser.BoarChunkSection;
 import ac.boar.anticheat.util.math.Vec3;
@@ -56,13 +54,6 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public class AuthInputPackets extends TeleportHandler {
-
-    public static void resetMatchedClaim(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
-        // Clear the last input's matched claim, even if this input is cancelled. A claim is valid for one input only.
-        if (player.getVehicleData() != null) {
-            player.getVehicleData().beginMatchedClaimAttempt();
-        }
-    }
 
     public void onInput(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
         player.inputArrivalNs = System.nanoTime();
@@ -260,8 +251,6 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean vehicleManagementSystems(final InputTick tick) {
         final BoarPlayer player = tick.player;
         final PlayerAuthInputPacket packet = tick.packet;
-        // Read the old input phase first. updateFromInput overwrites inputClaimsClientPrediction.
-        final boolean horseDeathExit = prepareHorseDeathExit(player, packet);
         if (player.getVehicleData() != null) {
             player.getVehicleData().updateFromInput(packet);
         }
@@ -280,7 +269,7 @@ public class AuthInputPackets extends TeleportHandler {
 
             // The client can leave on its own before the server answers, so check this before serverDismount.
             // A server teleport the client has not handled yet comes later, on foot.
-            final ExitVehicleSystem.Exit localExit = horseDeathExit ? null : localExit(player);
+            final ExitVehicleSystem.Exit localExit = localExit(player);
             switch (localExit != null ? DismountState.LOCAL_EXIT : this.serverDismount(player, packet)) {
                 case LOCAL_EXIT -> {
                     // horseJumpInput already has the client's reset from the leave request (VehiclePackets), so keep it.
@@ -288,9 +277,6 @@ public class AuthInputPackets extends TeleportHandler {
                     player.getMovementTrace().log("path: vehicle, the client left it on its own before the server answered, " + localExit);
                 }
                 case WAITING_FOR_TELEPORT -> {
-                    if (horseDeathExit) {
-                        player.getVehicleData().logHorseDeath(player, "decline reason=pending-teleport");
-                    }
                     player.getVehicleData().heldTeleportHandled |= packet.getInputData().contains(PlayerAuthInputData.HANDLE_TELEPORT);
                     player.tickFollowerHistories(true);
                     player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
@@ -299,9 +285,6 @@ public class AuthInputPackets extends TeleportHandler {
                     return false;
                 }
                 case LEFT -> {
-                    if (horseDeathExit) {
-                        player.getVehicleData().logHorseDeath(player, "decline reason=server-dismount-teleport");
-                    }
                     final TeleportData teleport = player.getVehicleData().parkedTeleport;
                     final boolean handledEarlier = player.getVehicleData().heldTeleportHandled
                             && !packet.getInputData().contains(PlayerAuthInputData.HANDLE_TELEPORT);
@@ -318,25 +301,6 @@ public class AuthInputPackets extends TeleportHandler {
                         this.blockClimber(tick);
                         this.blockPosNotification(tick);
                         player.getMovementTrace().log("path: the client handled the dismount teleport on the held input; ran that tick, now moving normally");
-                    }
-                }
-                case RIDING -> {
-                    final ExitVehicleSystem.Exit followerExit = horseDeathExit ? null : followerDeathExit(player, packet);
-                    if (followerExit != null) {
-                        final VehicleData vehicle = player.getVehicleData();
-                        vehicle.invalidateJumpInputUnlessLeaving(player);
-                        leaveRide(player, followerExit);
-                        vehicle.logFollowerDeath(player, "decision result=left " + followerExit);
-                    } else if (horseDeathExit) {
-                        final VehicleData vehicle = player.getVehicleData();
-                        final ExitVehicleSystem.Exit exit = vehicle.parkedTeleport == null ? VehiclePackets.takenOff(player, vehicle, false) : null;
-                        if (exit == null) {
-                            vehicle.logHorseDeath(player, "decline reason=" + (vehicle.parkedTeleport != null ? "parked-teleport" : "geometry"));
-                        } else {
-                            vehicle.invalidateJumpInputUnlessLeaving(player);
-                            leaveRide(player, exit);
-                            vehicle.logHorseDeath(player, "decision result=left " + exit);
-                        }
                     }
                 }
             }
@@ -537,108 +501,11 @@ public class AuthInputPackets extends TeleportHandler {
         return true;
     }
 
-    private static boolean prepareHorseDeathExit(final BoarPlayer player, final PlayerAuthInputPacket packet) {
-        final VehicleData vehicle = player.getVehicleData();
-        if (vehicle == null) {
-            return false;
-        }
-        if (packet.getInputData().contains(PlayerAuthInputData.IN_CLIENT_PREDICTED_IN_VEHICLE)) {
-            if (vehicle.isHorseDeathExitMount(player, vehicle.mountedEntity)) {
-                vehicle.horseDeathInputSeen = true;
-            }
-            return false;
-        }
-        if (!vehicle.horseDeathAuthorized) {
-            if (vehicle.horseDeathInputSeen && !vehicle.horseDeathDecided) {
-                vehicle.horseDeathDecided = true;
-                vehicle.logHorseDeath(player, "latch reason=unauthorized-first-flagless");
-            }
-            return false;
-        }
-        final boolean eligible = vehicle.canEndHorseDeath(player, vehicle.mountedEntity);
-        vehicle.horseDeathAuthorized = false;
-        vehicle.horseDeathDecided = true;
-        vehicle.logHorseDeath(player, "decision eligible=" + eligible);
-        if (!eligible) {
-            vehicle.logHorseDeath(player, "decline reason=changed-ride-authority");
-        }
-        return eligible;
-    }
-
     // Ends the ride on this input, with the rider at its exit.
     private static void leaveRide(final BoarPlayer player, final ExitVehicleSystem.Exit exit) {
         player.setVehicleData(null);
         exit.place(player);
         player.boxFromPosition = true;
-    }
-
-    // Follower death exit, see VehicleData.isFollowerDeathExitMount.
-    // This decides by the claimed Y, not by time. Until followerDeathDeadline:
-    // - An input without IN_CLIENT_PREDICTED_IN_VEHICLE whose Y is closer to the seat than to the client's exit keeps the ride.
-    //   The seat check judges it and the authorization stays.
-    // - The first input closer to the exit ends the ride there. Normal on-foot prediction then judges that input.
-    // - A tie keeps the ride.
-    private static ExitVehicleSystem.Exit followerDeathExit(final BoarPlayer player, final PlayerAuthInputPacket packet) {
-        // Not null: the only caller runs inside onInput's player.getVehicleData() != null block.
-        final VehicleData vehicle = player.getVehicleData();
-        if (!vehicle.followerDeathAuthorized) {
-            return null;
-        }
-        if (player.tick > vehicle.followerDeathDeadline) {
-            vehicle.declineFollowerDeath(player, "expired");
-            return null;
-        }
-        if (packet.getInputData().contains(PlayerAuthInputData.IN_CLIENT_PREDICTED_IN_VEHICLE)) {
-            vehicle.logFollowerDeath(player, "skip reason=predicted-input");
-            return null;
-        }
-        final EntityCache cache = vehicle.mountedEntity;
-        if (!vehicle.canEndFollowerDeath(player, cache)) {
-            vehicle.declineFollowerDeath(player, "changed-ride-authority clientSimulates=" + VehicleTicker.clientSimulates(player, vehicle)
-                    + " ticks=" + vehicle.ticks);
-            return null;
-        }
-        if (vehicle.parkedTeleport != null) {
-            // The server already sent the dismount teleport for this ride. The normal LEFT path (serverDismount) ends it.
-            vehicle.declineFollowerDeath(player, "parked-teleport");
-            return null;
-        }
-        final var current = cache.getCurrent();
-        final var stationaryCamel = vehicle.guardedStationaryCamelExit(player, cache);
-        final Vec3 claimed = vehicle.guardedFollowerDeathPosition(player, cache);
-        final Vec3 actor;
-        if (stationaryCamel != null) {
-            actor = new Vec3(stationaryCamel.actor());
-            vehicle.logFollowerDeath(player, "geometry source=frozen-stationary-camel");
-        } else if (claimed != null) {
-            // The client drove this mount (a saddled donkey or mule). It leaves from its own last vehicle position, which our physics accepted
-            // (the matched claim). In-game testing showed the server's position for the mount can be behind the client's, even when it stands still.
-            actor = new Vec3(claimed.x, claimed.y + cache.getYOffset(), claimed.z);
-            vehicle.logFollowerDeath(player, "geometry source=matched-claim");
-        } else if (current == null || vehicle.followerDeathPositionChanged || current.getPos().distanceTo(current.getPrevPos()) != 0) {
-            // The actor is moving and the client did not drive it. We do not know where the client saw it, so keep the ride.
-            // "Moving" means the position changed. Empty and rotation-only updates also restart the interpolation counter, but do not move it.
-            vehicle.logFollowerDeath(player, "skip reason=actor-moving");
-            return null;
-        } else {
-            // The actor stands still. Use its current position.
-            actor = new Vec3(current.getPos().x, current.getPos().y + cache.getYOffset(), current.getPos().z);
-        }
-        final Vec3 seat = MathUtil.seatPosition(actor, stationaryCamel == null ? vehicle.actorRotation.yaw : stationaryCamel.yaw(), player.seatOffset);
-        final ExitVehicleSystem.Exit exit = ExitVehicleSystem.over(player, actor, seat, ExitVehicleSystem.exit(player, seat.x, seat.y, seat.z, Vec3.ZERO));
-        if (exit == null) {
-            vehicle.declineFollowerDeath(player, "geometry");
-            return null;
-        }
-        final float claimedY = packet.getPosition().getY();
-        final float toExit = Math.abs(claimedY - exit.originY()), toSeat = Math.abs(claimedY - seat.y);
-        if (!(toExit < toSeat)) {
-            vehicle.logFollowerDeath(player, "skip reason=seat-row claimedY=" + claimedY + " seatY=" + seat.y + " exitY=" + exit.originY());
-            return null;
-        }
-        vehicle.followerDeathAuthorized = false;
-        vehicle.followerDeathDecided = true;
-        return exit;
     }
 
     // The client gets off right after its InteractPacket LEAVE_VEHICLE, before the server answers (ExitVehicleSystemImpl::_tickExitVehicle 10519c508), and its next input is on foot.
@@ -729,9 +596,6 @@ public class AuthInputPackets extends TeleportHandler {
     }
 
     public static void applyDimensionSwitch(final BoarPlayer player, final DimensionSwitchAck ack) {
-        if (player.getVehicleData() != null) {
-            player.getVehicleData().invalidateMatchedClaim(player.tick + 1);
-        }
         player.pendingDimensionSwitches = Math.max(0, player.pendingDimensionSwitches - 1);
         if (player.compensatedWorld.getDimension() != ack.dimension()) {
             player.currentLoadingScreen = ack.loadingScreenId();
@@ -749,7 +613,6 @@ public class AuthInputPackets extends TeleportHandler {
 
     public static void applyRespawnState(final BoarPlayer player, final RespawnStateAck ack) {
         if (player.getVehicleData() != null) {
-            player.getVehicleData().invalidateMatchedClaim(player.tick + 1);
             player.getVehicleData().boatTakeover = null;
         }
         // The client puts a dead player back into the world at SERVER_READY (Player::respawn 1094606b8), and resets it (Player::resetUserPos 10944b3e4).

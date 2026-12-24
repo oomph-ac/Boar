@@ -125,7 +125,6 @@ public class TeleportUtil {
 
         // While riding, the vehicle holds the rider, so only save the teleport. It is applied later if it is the dismount teleport.
         if (this.player.getVehicleData() != null) {
-            this.player.getVehicleData().invalidateMatchedClaim(this.player.tick + 1);
             this.acceptedTeleport = data;
             return;
         }
@@ -134,8 +133,6 @@ public class TeleportUtil {
     }
 
     public void apply(TeleportData data) {
-        // No ride here, so no matched claim to clear. accept calls this only when there is no ride.
-        // The other callers end the ride (setVehicleData(null)) first: the LEFT path in AuthInputPackets and VehiclePackets.endRide.
         this.acceptedTeleport = data;
         // A RespawnPacket and a ChangeDimensionPacket do not say whether the player is on the ground, and the client leaves it as it was.
         if (data.getSource() != TeleportData.Source.RESPAWN && data.getSource() != TeleportData.Source.CHANGE_DIMENSION) {
