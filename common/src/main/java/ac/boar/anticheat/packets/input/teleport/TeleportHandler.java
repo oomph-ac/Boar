@@ -24,6 +24,7 @@ import ac.boar.mappings.block.Properties;
 import org.cloudburstmc.math.GenericMath;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
+import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 
@@ -292,9 +293,9 @@ public class TeleportHandler {
             // A ceiling turns the player's bounciness times its rise into a fall, and the gravity then adds to that fall.
             minY = Math.min(minY, -Math.max(maxY, velocity.y) * bounciness - maxGravity);
         }
-        // EntityInsideSystem::tickInsideBubbleColumnBlock (105154a44, 105154ab0) moves the velocity after the move and the drag once for each bubble column in the box.
+        // EntityInsideSystem::tickInsideBubbleColumnBlock (105154a44, 105154ab0) moves the velocity after the move and the drag once for each bubble column in the box, unless the player flies or is a spectator.
         final Box inside = endBox.contract(1.0E-3F);
-        if (anyIn(player, inside, pos -> player.compensatedWorld.getBlockState(pos, 0).is(Blocks.BUBBLE_COLUMN))) {
+        if (!flying && player.actorGameType.gameType != GameType.SPECTATOR && anyIn(player, inside, pos -> player.compensatedWorld.getBlockState(pos, 0).is(Blocks.BUBBLE_COLUMN))) {
             // The client rises by its velocity before the gravity and the drag, and a ceiling stops it with no velocity left, so the columns push a velocity of at most the rise, within the float error of both feet heights, or a lift of the tick.
             maxY = bubbles(player, inside, first ? maxY : Math.max(Math.min(maxY, Math.max(0, end.y - start.y) + feetError(player, start.y) + feetError(player, end.y)), lift));
             minY = bubbles(player, inside, minY);
