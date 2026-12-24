@@ -231,6 +231,10 @@ public class ServerDataPackets {
                     }
                 }
             }
+            // Boar's own packet has the speed of a corrected tick. The client plays its ticks again from there with its sprint, so it ends at the speed Boar has now, unless the server sent another one in between (Actor::applySnapshot 108cec684). The next correction brings that one back.
+            if (context.sender() == BoarPacketContext.Sender.BOAR) {
+                return;
+            }
             // sometimes the attribute list can be immutable
             List<AttributeData> attributes = new ArrayList<>(packet.getAttributes());
             attributes.replaceAll(ServerDataPackets::stripModifiers);
