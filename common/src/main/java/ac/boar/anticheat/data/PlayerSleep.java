@@ -55,7 +55,13 @@ public class PlayerSleep {
             return;
         }
 
-        Vector3i place = this.placeNear(new Vec3(packet.getPosition()).down(this.player.getPlayerYOffset()));
+        final Vec3 claimed = new Vec3(packet.getPosition());
+        // The server may have moved the sleeper beside its bed, which does not get it up.
+        if (this.wanted && (this.player.getTeleportUtil().getInterpolationTicks() > 0 || claimed.distanceTo(this.player.nativePosition()) <= this.player.getPosAcceptanceLimit())) {
+            return;
+        }
+
+        Vector3i place = this.placeNear(claimed.down(this.player.getPlayerYOffset()));
         if (place == null) {
             if (this.wanted) {
                 return;
@@ -66,6 +72,13 @@ public class PlayerSleep {
         this.stop();
         this.player.getTeleportUtil().setPacketPosition(new Vec3(place.getX() + 0.5F, this.player.getPlayerYOffset() + place.getY() + 0.1F, place.getZ() + 0.5F));
         this.player.getMovementTrace().log("sleep: got up at " + this.player.nativePosition());
+    }
+
+    // Player::die (10944c660) gets the player up. Its client sends no input until a RespawnPacket has placed it, so Boar leaves the position alone.
+    public void stopIfDead() {
+        if (this.player.isDead()) {
+            this.stop();
+        }
     }
 
     // Player::stopSleepInBed (109443584), without the move to a place beside the bed
