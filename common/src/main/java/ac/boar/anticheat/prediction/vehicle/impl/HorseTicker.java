@@ -9,6 +9,9 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.HorseGround;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
+import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
+import ac.boar.anticheat.prediction.vehicle.FollowerEnvelope;
+import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.HorseJumpBlocks;
 import ac.boar.anticheat.prediction.vehicle.HorseJumpPhysics;
 import ac.boar.anticheat.prediction.vehicle.PositionSet;
@@ -57,13 +60,12 @@ public class HorseTicker extends VehicleTicker {
     private static final float CLIMB_OUT_VELOCITY = 0.3F;
     private static final float CLIMB_OUT_LIFT = 0.6F;
     private static final float GROUND_PROBE = 1.0E-3F;
-    // The bounds of the mount tick start velocity (mountStartVelocity).
-    private static final float MOUNT_START_SLACK = 0.1F;
-    private static final float MOUNT_START_MAX_HORIZONTAL = 2.0F;
-    private static final float MOUNT_START_MAX_VERTICAL = 4.0F;
 
     // State for one tick() call. VehiclePredictionRunner.run builds a new ticker each tick and calls tick() once, so no field needs a reset.
-    private MountTrial mountTrial;
+    // The client drives the horse for the first time in this ride, or again after the saddle or the driver's seat was lost.
+    private boolean firstTick;
+    // The horse took a step towards a server move in this tick.
+    private boolean serverStepApplied;
     // For a grounded horse with the NO_AI flag (see noAiMode): which client outcomes we try. NORMAL: travel only. IMMOBILE: the horse stays still.
     // INPUT_AND_IMMOBILE: travel with the rider input, or still. ALL_AND_IMMOBILE: travel with or without the input, or still.
     private enum NoAiMode { NORMAL, IMMOBILE, INPUT_AND_IMMOBILE, ALL_AND_IMMOBILE }
@@ -75,7 +77,6 @@ public class HorseTicker extends VehicleTicker {
     private boolean inWater;
     // HorseJumpBlocks.preventsJump at this tick's start box. Every trial starts from that box. null when a block is unknown.
     private Boolean jumpPrevented;
-    private record MountTrial(HorseGround.State before, Simulation air) {}
 
     public HorseTicker(BoarPlayer player, VehicleData vehicle) {
         super(player, vehicle);
@@ -84,8 +85,9 @@ public class HorseTicker extends VehicleTicker {
     @Override
     public void tick() {
         final EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
-        if (!this.vehicle.boarSimulatesRide) {
-            this.vehicle.body.start(cache.getServerPosition().clone(), Vec3.ZERO.clone());
+        this.firstTick = this.vehicle.ticks == 0 || !this.vehicle.clientSimulatesRide;
+        if (this.firstTick) {
+            this.start(cache);
         }
         final Vec3 start = this.vehicle.body.position().clone();
         if (cache.getHorseGround().state() == HorseGround.State.UNKNOWN) {
@@ -106,6 +108,69 @@ public class HorseTicker extends VehicleTicker {
         cache.resetToLocalControl(cache.getFollowerHistory());
     }
 
+    // In its first tick under the rider the horse starts at rest from the place where the client drew it last, and the rest of the server's move is dropped. It has the ground flag of the server's last move (measured on a real client), or stands when Boar finds a floor, if Boar does not know that flag.
+    private void start(final EntityCache cache) {
+        final FollowerHistory history = cache.getFollowerHistory();
+        final boolean drawn = history != null && history.tickedAt(this.player.tick);
+        this.serverStepApplied = drawn && history.stepped();
+        this.vehicle.body.start(drawn ? new Vec3(history.renderX(), history.renderY() - cache.getYOffset(), history.renderZ()) : cache.getServerPosition().clone(), Vec3.ZERO.clone());
+        this.vehicle.actorRotation.yaw = drawn ? history.renderYaw() : cache.getYaw();
+        this.vehicle.actorRotation.pitch = cache.getPitch();
+        this.vehicle.firstControlRenderPose = new VehicleData.BoatRenderPose(this.vehicle.body.position().clone(), this.vehicle.actorRotation.yaw);
+        final HorseGround.State ground = cache.getHorseGround().state();
+        this.vehicle.setOnGround(ground == HorseGround.State.UNKNOWN ? this.isOnGround(cache) : ground == HorseGround.State.TRUE);
+        this.vehicle.setMobJumping(false);
+        this.vehicle.slowdown = null;
+        this.vehicle.invalidateHorseJump();
+        VehicleTicker.stopHorseTravel(this.player, this.vehicle, "first tick", null);
+        this.vehicle.ticks = 0;
+        this.player.getMovementTrace().log("horse: first tick, drawn=" + drawn + " start=" + this.vehicle.body.position() + " yaw=" + this.vehicle.actorRotation.yaw + " ground=" + ground);
+    }
+
+    // Boar does not know when the client got the server's moves, so it can have drawn the horse at another yaw and place.
+    // Takes the claimed yaw, and moves the start so that the tick ends at the claim, each only if the client can have drawn it.
+    private boolean startWhereTheClientDrewIt(final EntityCache cache, final Box box, final Vec3 velocity) {
+        final FollowerHistory history = cache.getFollowerHistory();
+        if (history == null || !history.tickedAt(this.player.tick) || !history.envelope().trusted()) {
+            return false;
+        }
+        final FollowerEnvelope.YawRange yaws = history.envelope().renderYaw();
+        final float claimedYaw = this.vehicle.vehicleRotation.getY();
+        if (!yaws.full()) {
+            final float low = HorseJumpPhysics.turn(yaws.lo(), this.player.actorRotation.yaw), width = MathUtil.wrapYaw(HorseJumpPhysics.turn(yaws.hi(), this.player.actorRotation.yaw) - low);
+            final float turned = MathUtil.wrapYaw(claimedYaw - low);
+            if (turned >= 0 && turned <= width) {
+                this.travelYaw = claimedYaw;
+            }
+        }
+        // The start is not known yet, so the place cannot tell whether the keys moved the horse. The claimed velocity can.
+        final Vec3 delta = this.player.claim.delta();
+        final Vec3 missed = this.player.claim.position().subtract(VehicleData.boxPosition(this.predictSimulation(cache, velocity, box, delta.x == 0 && delta.z == 0).collision().finalBox()));
+        final Vec3 start = this.vehicle.body.position().add(missed);
+        final float y = start.y + cache.getYOffset();
+        if (!(missed.length() >= this.player.getPosAcceptanceLimit()) || !(history.envelope().renderSet().excess(start.x, y, start.z, PositionSet.slack(start.x, y, start.z)) <= 0)) {
+            return false;
+        }
+        this.vehicle.body.setPosition(start);
+        this.vehicle.firstControlRenderPose = new VehicleData.BoatRenderPose(start, this.vehicle.actorRotation.yaw);
+        this.player.getMovementTrace().log("horse: the client drew it " + missed + " away, at " + start);
+        return true;
+    }
+
+    private Box readBlocks(final EntityCache cache, final EntityTicker fluids) {
+        final Box box = this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions());
+        this.jumpPrevented = HorseJumpBlocks.preventsJump(this.player, this.vehicle.body.position(), box);
+        // Lava travel is not modeled: a horse in lava only gets the land path and the lava push.
+        this.inWater = fluids.touchesWater(box);
+        return box;
+    }
+
+    // LiquidPhysicsSystem::_liquidBlockFetch (0x104aa22d8) pushes the horse along flowing water or lava before the travel systems, like a player or a driven boat.
+    // A step towards a server move comes after the push and stops the horse (measured on a real client).
+    private Vec3 liquidPush(final EntityTicker fluids, final Box box) {
+        return this.serverStepApplied ? Vec3.ZERO : fluids.fluidPushFor(box);
+    }
+
     // One tick of horse travel. The class comment says how an unknown jump is handled.
     private void travelTick(final EntityCache cache) {
         if (!this.player.compensatedWorld.isLoadedAt(this.vehicle.body.nativePosition())) {
@@ -118,49 +183,21 @@ public class HorseTicker extends VehicleTicker {
             }
             return;
         }
-        if (this.vehicle.ticks == 0) {
-            VehicleTicker.stopHorseTravel(this.player, this.vehicle, "mount tick", null);
-            this.vehicle.slowdown = null;
-            this.vehicle.invalidateHorseJump();
-            if (this.vehicle.horseMountWindow != VehicleData.HorseMountWindow.RELEASED) {
-                this.vehicle.horseMountWindow = VehicleData.HorseMountWindow.PENDING;
-            }
-            mount(cache);
-            return;
-        }
-
         consumeForcedMove(cache);
-        final var mountWindow = this.vehicle.horseMountWindow;
-        final Vec3 mountStart = this.vehicle.horseMountStart;
-        this.vehicle.horseMountWindow = VehicleData.HorseMountWindow.NONE;
-        this.vehicle.horseMountStart = null;
-        // Try the mount-tick start (mountTrial) only if no server motion changed the velocity since mount() set it.
-        final boolean mountAlternatives = mountWindow == VehicleData.HorseMountWindow.PENDING && mountStart != null
-                && this.vehicle.body.velocity().x == mountStart.x && this.vehicle.body.velocity().y == mountStart.y && this.vehicle.body.velocity().z == mountStart.z;
-        if (mountWindow != VehicleData.HorseMountWindow.NONE && !mountAlternatives) {
-            cache.getHorseGround().markUnknown();
-        }
-
-        final Box box = this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions());
-        this.jumpPrevented = HorseJumpBlocks.preventsJump(this.player, this.vehicle.body.position(), box);
-        final EntityTicker fluids = new EntityTicker(this.player);
-        // Lava travel is not modeled: a horse in lava only gets the land path and the lava push.
-        this.inWater = fluids.touchesWater(box);
-        // LiquidPhysicsSystem::_liquidBlockFetch (0x104aa22d8) pushes the horse along flowing water or lava before the travel systems,
-        // like a player or a driven boat. The push needs ControlledByLocalInstance, which a steered horse has.
-        // Not checked: whether the very first steered tick gets the push (a driven boat does not).
-        final Vec3 push = fluids.fluidPushFor(box);
-        if (push.lengthSquared() > 0) {
-            this.vehicle.body.setVelocity(this.vehicle.body.velocity().add(push));
-            this.player.getMovementTrace().log("horse: liquid push " + push);
-        }
         // The rider turns and launches the horse only while the client steers it (DesiredMoveDirectionSystem::doPassengerTick 0x1051683fc).
         final boolean steered = this.player.claim.vehicle();
         this.travelYaw = steered ? HorseJumpPhysics.turn(this.vehicle.actorRotation.yaw, this.player.actorRotation.yaw) : this.vehicle.actorRotation.yaw;
         this.travelPitch = steered ? MathUtil.wrapYaw(this.player.actorRotation.pitch * 0.5F) : this.vehicle.actorRotation.pitch;
-        final HorseGround.State mountGround = cache.getHorseGround().state();
-        if (mountAlternatives && mountGround != HorseGround.State.TRUE) {
-            this.mountTrial = new MountTrial(mountGround, predictSimulation(cache, this.vehicle.body.velocity(), box, false, false));
+        final EntityTicker fluids = new EntityTicker(this.player);
+        Box box = this.readBlocks(cache, fluids);
+        Vec3 push = this.liquidPush(fluids, box);
+        if (this.firstTick && steered && this.startWhereTheClientDrewIt(cache, box, this.vehicle.body.velocity().add(push))) {
+            box = this.readBlocks(cache, fluids);
+            push = this.liquidPush(fluids, box);
+        }
+        if (push.lengthSquared() > 0) {
+            this.vehicle.body.setVelocity(this.vehicle.body.velocity().add(push));
+            this.player.getMovementTrace().log("horse: liquid push " + push);
         }
         final boolean inputKnown = this.player.horseJumpInput.known();
         final boolean unknownJump = !this.vehicle.horseJumpKnown || !inputKnown;
@@ -205,7 +242,7 @@ public class HorseTicker extends VehicleTicker {
                         }
                     }
                     final boolean immobileCloser = this.immobileTrial != null && distanceSquared(this.immobileTrial) < distanceSquared(probe);
-                    final Outcome winner = chooseMountStart(immobileCloser ? this.immobileTrial : probe);
+                    final Outcome winner = immobileCloser ? this.immobileTrial : probe;
                     // No velocity write here: applySimulation sets it from the probe's move, which starts from the launch.
                     if (winner == probe) {
                         this.vehicle.jumpPendingScale.scale = 0;
@@ -245,6 +282,7 @@ public class HorseTicker extends VehicleTicker {
         this.vehicle.actorRotation.yaw = MathUtil.wrapYaw(this.vehicle.actorRotation.yaw + MathUtil.wrapYaw(move.yaw() - this.vehicle.actorRotation.yaw) * reciprocal);
         this.vehicle.setOnGround(move.onGround());
         this.vehicle.horseGroundFromTravel = false;
+        this.serverStepApplied = true;
         this.player.getMovementTrace().log("horse forced move: consumed target=" + target + " position=" + this.vehicle.body.position()
                 + " yaw=" + this.vehicle.actorRotation.yaw + " onGround=" + this.vehicle.isOnGround());
     }
@@ -282,13 +320,7 @@ public class HorseTicker extends VehicleTicker {
                 bestFactor = candidateFactor;
             }
         }
-        final Outcome selected = chooseMountStart(winner);
-        if (selected != winner) {
-            winner = selected;
-            bestDistanceSquared = distanceSquared(winner);
-            bestRequest = -1;
-            bestScale = bestBoost = bestFactor = 0;
-        } else if (!(winner instanceof Immobile)) {
+        if (!(winner instanceof Immobile)) {
             this.vehicle.horseJumpKnown = true;
         }
         if (bestRequest >= 0) {
@@ -306,13 +338,6 @@ public class HorseTicker extends VehicleTicker {
     // The yaw, pitch and ground state are copied so the next simulated tick starts right.
     // In-game testing never hit this: the speed always came before the mount. Not checked: Geyser or other servers.
     private void notSimulated(final EntityCache cache) {
-        // A horse the rider starts to steer is held at the tracked horse.
-        if (this.vehicle.ticks == 0 && !this.vehicle.clientSimulatesRide) {
-            this.vehicle.body.setPosition(cache.getServerPosition().clone());
-            this.vehicle.actorRotation.yaw = cache.getYaw();
-            this.vehicle.actorRotation.pitch = cache.getPitch();
-            this.seatOnShownHorse(cache);
-        }
         this.player.getMovementTrace().log("horse: not simulated, no minecraft:movement, held still");
         this.vehicle.body.setVelocity(Vec3.ZERO.clone());
         if (this.player.claim.vehicle()) {
@@ -322,121 +347,13 @@ public class HorseTicker extends VehicleTicker {
         this.vehicle.setOnGround(this.isOnGround(cache));
     }
 
-    // The client starts from the horse it shows, then moves one tick. We use the client position only if mountNear accepts it.
-    // Otherwise we use the tracked horse.
-    private void mount(final EntityCache cache) {
-        final Vec3 tracked = cache.getServerPosition();
-        // The upward start velocity is capped at the horse's jump strength.
-        // Not covered: Jump Boost (HorseJumpPhysics.launch adds it) or a bubble column can make the horse go up faster.
-        final Vec3 firstMove = this.mountStartVelocity(cache, cache.getAttribute("minecraft:horse.jump_strength", Float.MAX_VALUE));
-        final boolean steered = this.player.claim.vehicle();
-        final boolean near = steered && this.mountNear(cache, tracked, firstMove);
-        this.vehicle.body.setPosition(near ? this.player.claim.position().clone() : tracked.clone());
-        this.vehicle.body.setVelocity(near ? firstMove : Vec3.ZERO.clone());
-
-        // A steered horse may already turn on the mount tick, so the tracked yaw can be far off.
-        this.vehicle.actorRotation.yaw = steered ? this.vehicle.vehicleRotation.getY() : cache.getYaw();
-        this.vehicle.actorRotation.pitch = steered ? this.vehicle.vehicleRotation.getX() : cache.getPitch();
-        this.vehicle.horseMountStart = null;
-        if (near && this.vehicle.motionOverride == null) {
-            final Vec3 claim = this.player.claim.delta();
-            Vec3 seed = null;
-            if (claim.x == 0 && claim.y == -0.0784F && claim.z == 0) {
-                seed = new Vec3(0, -0.0784F, 0);
-            } else if (this.vehicle.motion.getX() == 0 && this.vehicle.motion.getY() == 1) {
-                // Measured on the mount tick with full forward input (motion 0, 1): the start velocity is the air acceleration
-                // (speed * 0.1) times the mob drag 0.98, turned to the yaw, times 0.91. y is -0.0784.
-                final float input = 0.98F * (cache.getAttribute("minecraft:movement", 0) * AIR_SPEED_SCALE);
-                final float angle = this.vehicle.actorRotation.yaw * MathUtil.DEGREE_TO_RAD;
-                final float sin = (float) Math.sin(angle), cos = (float) Math.cos(angle);
-                final Vec3 airSeed = new Vec3((0F - sin * input) * FRICTION_SCALE, -0.0784F, (cos * input + 0F) * FRICTION_SCALE);
-                if (claim.x == airSeed.x && claim.y == airSeed.y && claim.z == airSeed.z) {
-                    seed = airSeed;
-                }
-            }
-            if (seed != null) {
-                this.vehicle.body.setVelocity(seed);
-                this.vehicle.horseMountStart = seed.clone();
-            }
-        }
-        this.seatOnShownHorse(cache);
-        this.vehicle.setOnGround(this.isOnGround(cache));
-        this.player.getMovementTrace().log("horse: mount tick, tracked=" + tracked + " client=" + this.player.claim.position() + " near=" + near
-                + " yaw=" + this.vehicle.actorRotation.yaw + " onGround=" + this.vehicle.isOnGround());
-    }
-
-    // The velocity a mount tick starts from.
-    // We trust the client Delta only up to how far the tracked vehicle moved last tick, plus a little (MOUNT_START_SLACK).
-    // Any leftover error is caught by the offset check on the next tick.
-    // A value that is not finite counts as no velocity.
-    private Vec3 mountStartVelocity(final EntityCache cache, final float maxUp) {
-        if (this.vehicle.motionOverride != null) {
-            return this.vehicle.motionOverride.clone();
-        }
-        final Vec3 client = this.player.claim.delta();
-        if (cache.getCurrent() == null || !MathUtil.finite(client)) {
-            return Vec3.ZERO.clone();
-        }
-
-        final Vec3 tracked = cache.getCurrent().getPos().subtract(cache.getCurrent().getPrevPos());
-        final float horizontalBound = Math.min(MOUNT_START_MAX_HORIZONTAL, (float) Math.hypot(tracked.x, tracked.z) + MOUNT_START_SLACK);
-        final float horizontal = (float) Math.hypot(client.x, client.z);
-        final float scale = horizontal > horizontalBound ? horizontalBound / horizontal : 1.0F;
-
-        final float upBound = Math.min(maxUp, Math.min(MOUNT_START_MAX_VERTICAL, Math.abs(tracked.y) + MOUNT_START_SLACK));
-        final float downBound = Math.min(MOUNT_START_MAX_VERTICAL, Math.abs(tracked.y) + MOUNT_START_SLACK);
-        final float y = Math.max(-downBound, Math.min(client.y, upBound));
-
-        final Vec3 start = new Vec3(client.x * scale, y, client.z * scale);
-        if (scale != 1.0F || y != client.y) {
-            this.player.getMovementTrace().log("mount: client velocity " + client + " clamped to " + start + " (tracked move " + tracked + ")");
-        }
-        return start;
-    }
-
-    /**
-     * Is the client's mount position one the client can really have?
-     * The client shows the horse on its follower path, then moves it one tick. render = start of this tick, shown = after this tick's step.
-     * So the claim must be inside one of the two FollowerEnvelope sets (built only from times Boar saw), plus at most the x/z length of firstMove
-     * (the clamped start velocity, mountStartVelocity). Only the float-precision slack is added.
-     * In-game testing showed mounts right after a long teleport stay inside the sets.
-     * Without a trusted set for this tick we take the horse as shown where the server has it: the claim must then be within the first move's x/z length of the tracked position.
-     */
-    private boolean mountNear(final EntityCache cache, final Vec3 tracked, final Vec3 firstMove) {
-        final Vec3 claim = this.player.claim.position();
-        final float allowance = (float) Math.hypot(firstMove.x, firstMove.z);
-        final var history = cache.getFollowerHistory();
-        final var envelope = history == null ? null : history.envelope();
-        if (history == null || !history.tickedAt(this.player.tick) || !envelope.trusted()) {
-            return claim.distanceTo(tracked) <= allowance + PositionSet.slack(claim.x, claim.y, claim.z);
-        }
-        final float x = claim.x, y = claim.y + cache.getYOffset(), z = claim.z;
-        final float slack = PositionSet.slack(x, y, z);
-        final float excess = Math.min(envelope.renderSet().excess(x, y, z, slack), envelope.shownSet().excess(x, y, z, slack));
-        return excess <= allowance;
-    }
-
     private void simulate(final EntityCache cache, final Box box) {
-        commitOutcome(cache, chooseMountStart(predictWithoutLaunch(cache, this.vehicle.body.velocity(), box)));
-    }
-
-    private Outcome chooseMountStart(final Outcome probe) {
-        if (this.mountTrial == null) {
-            return probe;
-        }
-        final Simulation air = this.mountTrial.air();
-        final float airDistanceSquared = distanceSquared(air);
-        final float probeDistanceSquared = distanceSquared(probe);
-        final boolean useAir = airDistanceSquared < probeDistanceSquared
-                || airDistanceSquared == probeDistanceSquared && this.mountTrial.before() == HorseGround.State.FALSE;
-        this.player.getMovementTrace().log("horse mount: before=" + this.mountTrial.before() + " air=" + useAir + " airDistanceSquared=" + airDistanceSquared
-                + " probeDistanceSquared=" + probeDistanceSquared + " extraTrials=1");
-        return useAir ? air : probe;
+        commitOutcome(cache, predictWithoutLaunch(cache, this.vehicle.body.velocity(), box));
     }
 
     private NoAiMode noAiMode(final EntityCache cache) {
         final boolean provenGround = this.vehicle.isOnGround()
-                && (this.vehicle.horseGroundFromTravel || cache.getHorseGround().state() == HorseGround.State.TRUE || this.mountTrial != null);
+                && (this.vehicle.horseGroundFromTravel || cache.getHorseGround().state() == HorseGround.State.TRUE);
         if (!cache.hasFlag(EntityFlag.NO_AI) || !provenGround) {
             return NoAiMode.NORMAL;
         }
@@ -511,9 +428,10 @@ public class HorseTicker extends VehicleTicker {
     private Simulation predictSimulation(final EntityCache cache, final Vec3 initialVelocity, final Box box, final boolean zeroInput, final boolean onGround) {
         final float speed = cache.getAttribute("minecraft:movement", 0);
 
-        // The rider input is used as it is, without the 0.98 a mob gets.
-        float x = zeroInput ? 0 : this.vehicle.motion.getX() * STRAFE_SCALE;
-        float z = zeroInput ? 0 : this.vehicle.motion.getY() <= 0 ? this.vehicle.motion.getY() * BACKWARD_SCALE : this.vehicle.motion.getY();
+        // In the tick of its link the rider still counts as on foot.
+        final float input = this.vehicle.seatedAtLink ? LivingTicker.WALKING_INPUT : 1;
+        float x = zeroInput ? 0 : this.vehicle.motion.getX() * STRAFE_SCALE * input;
+        float z = zeroInput ? 0 : (this.vehicle.motion.getY() <= 0 ? this.vehicle.motion.getY() * BACKWARD_SCALE : this.vehicle.motion.getY()) * input;
 
         // GroundTravelTypeSystemImpl: the block under the horse at the start of the tick.
         final BoarBlockState below = onGround ? this.player.compensatedWorld.getBlockState(this.vehicle.body.position().down(0.1F).toVector3i(), 0) : null;
@@ -533,7 +451,8 @@ public class HorseTicker extends VehicleTicker {
             final float ratio = GROUND_DRAG / (accelerationFriction == 0 ? GROUND_DRAG : accelerationFriction);
             acceleration = speed * (ratio * (ratio * ratio));
         } else {
-            acceleration = speed * AIR_SPEED_SCALE;
+            // Measured: the keys do not move a horse in the air in its first tick.
+            acceleration = this.firstTick ? 0 : speed * AIR_SPEED_SCALE;
         }
 
         // DefaultMoveSystems::horizontalMovement
@@ -648,16 +567,11 @@ public class HorseTicker extends VehicleTicker {
         final boolean wasOnGround = simulation.onGround();
         final float differenceY = Math.abs(moved.y - movement.y);
         this.vehicle.setOnGround(moved.y != movement.y && movement.y < 0 || wasOnGround && differenceY <= GenericMath.FLT_EPSILON && movement.y == 0);
-        if (this.mountTrial == null && !wasOnGround && this.vehicle.isOnGround()) {
+        if (!wasOnGround && this.vehicle.isOnGround()) {
             this.vehicle.horseStanding = false;
             this.vehicle.horseStandCounter = 0;
         }
-        boolean landed = cache.getHorseGround().travel(result.requestedMovement().y, moved.y, simulation.collisionKnown());
-        // In the mount window, only a kept FALSE ground history from the client can prove a landing.
-        if (this.mountTrial != null && landed) {
-            this.vehicle.horseStanding = false;
-            this.vehicle.horseStandCounter = 0;
-        }
+        final boolean landed = cache.getHorseGround().travel(result.requestedMovement().y, moved.y, simulation.collisionKnown());
         endStandSliding();
         // driver, TAMED and SADDLED hold for the whole tick (see the class comment).
         if (landed && this.vehicle.matchesMountedEntity(cache) && cache.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
@@ -755,14 +669,6 @@ public class HorseTicker extends VehicleTicker {
             this.player.getMovementTrace().log("horse: inside honey=" + honey + " (in water " + this.inWater + ") next slowdown=" + this.vehicle.slowdown);
         }
         return new Vec3(vx, vy, vz);
-    }
-
-    // On the first tick the client steers the horse, it seats the rider on the horse it showed before the tick.
-    private void seatOnShownHorse(final EntityCache cache) {
-        final var history = cache.getFollowerHistory();
-        if (history != null && history.hasTicked()) {
-            this.vehicle.firstControlRenderPose = new VehicleData.BoatRenderPose(new Vec3(history.renderX(), history.renderY() - cache.getYOffset(), history.renderZ()), history.renderYaw());
-        }
     }
 
     private boolean isOnGround(final EntityCache cache) {

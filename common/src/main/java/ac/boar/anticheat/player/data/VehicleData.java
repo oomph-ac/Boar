@@ -206,10 +206,6 @@ public class VehicleData {
         this.horseStand = this.horseStandFlag ? Math.min(1.0F, stand + ((1.0F - stand) * 0.4F + 0.05F)) : Math.max(0.0F, stand + ((stand * (stand * (stand * 0.8F)) - stand) * 0.6F - 0.05F));
     }
 
-    // The mount window ends at the first simulated travel. A rider release rules out both starts.
-    public enum HorseMountWindow { NONE, PENDING, RELEASED }
-    public HorseMountWindow horseMountWindow = HorseMountWindow.NONE;
-    public Vec3 horseMountStart;
     // The support probe alone does not mean the horse travelled on the ground.
     public boolean horseGroundFromTravel;
     // A proposal for this input only. The client's Sliding is cleared after the position is accepted.
@@ -260,7 +256,7 @@ public class VehicleData {
     // (inputClaimsClientPrediction). Set by VehiclePredictionRunner after each vehicle tick.
     public boolean clientSimulatesRide;
 
-    // Vehicle ticks since the mount was acknowledged. A restart (needsVehicleRestart) or a seat-change ack sets it back to 0.
+    // Vehicle ticks since the ride began, or since the client took or lost the control of the vehicle
     public int ticks;
 
     public void moveTo(final Vec3 position) {

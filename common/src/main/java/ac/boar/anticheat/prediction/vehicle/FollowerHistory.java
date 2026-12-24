@@ -80,6 +80,7 @@ public final class FollowerHistory {
     private float x, y, z, pitch, yaw;
     private float targetX, targetY, targetZ, targetPitch, targetYaw;
     private int remaining;
+    private boolean stepped;
     private float renderX, renderY, renderZ, renderYaw;
 
     // One for each connection
@@ -247,6 +248,11 @@ public final class FollowerHistory {
         return new ActorPose(this.x, this.y, this.z, this.pitch, this.yaw, headYaw, onGround);
     }
 
+    // Whether the last tick moved the pose towards a server move, also when it was there already
+    public boolean stepped() {
+        return this.stepped;
+    }
+
     public boolean hasPositionStep() {
         return this.remaining > 0;
     }
@@ -274,8 +280,8 @@ public final class FollowerHistory {
     // Keep the pose from before that step (for collision) and any steps left, until the history can pick a pair.
     public void resumeRemoteTick(final long nowNs, final long nowLowerNs, final long tick, final ActorPose before, final ActorPose after,
             final ActorPose pendingTarget, final int pendingSteps) {
-        // The envelope reads only x, y, z of before. The control-end entry gets the same byte-rounded yaw as ours (addControlEndEntry).
-        final float[] envelopeBefore = new float[]{before.x(), before.y(), before.z()};
+        // The client stores the end yaw as a byte, so round it the same way.
+        final float[] envelopeBefore = new float[]{before.x(), before.y(), before.z(), before.yaw()};
         final float[] envelopeAfter = new float[]{after.x(), after.y(), after.z(), quantizedRotation(after.yaw())};
         final float[] envelopeTarget = pendingTarget == null ? null : new float[]{pendingTarget.x(), pendingTarget.y(), pendingTarget.z(), pendingTarget.yaw()};
         this.envelope.resumeRemoteTick(nowLowerNs, nowNs, envelopeBefore, envelopeAfter, after.onGround(), envelopeTarget, pendingSteps);
@@ -321,6 +327,7 @@ public final class FollowerHistory {
     }
 
     private void beginTick() {
+        this.stepped = this.remaining > 0;
         if (this.settleTicks > 0) {
             this.settleTicks--;
         }
