@@ -121,6 +121,8 @@ public final class BoarPlayer extends PlayerData {
     private static final float PREDICTED_MOVEMENT_TICK_DISTANCE_SQUARED = 16.0F * 16.0F;
     // The max damage of the vanilla elytra
     private static final int ELYTRA_MAX_DAMAGE = 432;
+    // The real client stood for up to 17 inputs. The rest is room for a slower device.
+    private static final int MAX_STANDING_INPUTS = 100;
     private final PredictedMovementComponent.InputClock inputClock = new PredictedMovementComponent.InputClock();
     // From our SEAT_OFFSET metadata: where we sit relative to the vehicle we ride.
     public Vector3f seatOffset = Vector3f.ZERO;
@@ -431,6 +433,12 @@ public final class BoarPlayer extends PlayerData {
         Boar.getInstance().getPlatform().logger().warn("Boar removed " + this.session.name() + " for faults, the last one: " + lastKind);
         Boar.getInstance().getAlertManager().alert("§7Removed§3 " + this.session.name() + "§7 for faults, the last one:§6 " + lastKind);
         this.session.disconnectFromServer(Boar.getInstance().getAlertManager().getPrefix() + " Something went wrong. Please join again.");
+    }
+
+    public void endLoadingScreen() {
+        this.currentLoadingScreen = null;
+        this.inLoadingScreen = false;
+        this.standingInputs = MAX_STANDING_INPUTS;
     }
 
     // For a player the platform moved to another server: the player's ride, Boar's timeout, its removal and the player's fault counts were about the last one.

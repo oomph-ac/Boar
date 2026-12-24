@@ -211,9 +211,7 @@ public class ServerChunkPackets {
     public static void onLoadingScreen(final BoarPlayer player, final BoarPacketContext context, final ServerboundLoadingScreenPacket packet) {
         if (packet.getType() == ServerboundLoadingScreenPacketType.END_LOADING_SCREEN) {
             if (Objects.equals(player.currentLoadingScreen, packet.getLoadingScreenId()) && player.inLoadingScreen) {
-                player.currentLoadingScreen = null;
-                player.inLoadingScreen = false;
-                player.sinceLoadingScreen = 0;
+                player.endLoadingScreen();
             }
         }
     }

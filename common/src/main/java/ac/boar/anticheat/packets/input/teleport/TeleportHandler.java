@@ -1,5 +1,6 @@
 package ac.boar.anticheat.packets.input.teleport;
 
+import ac.boar.anticheat.ack.types.VelocityAck;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.effect.Effect;
@@ -66,15 +67,34 @@ public class TeleportHandler {
                 player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
                 player.certainVelocity = null;
             }
-            if (applyInput && new EntityTicker(player).applyWaterPushAfterTeleport()) {
-                new PlayerTicker(player).applyInputAfterTeleport();
+            if (!player.insideUnloadedChunk && !standsForLoadingScreen(player)) {
+                if (applyInput && new EntityTicker(player).applyWaterPushAfterTeleport()) {
+                    new PlayerTicker(player).applyInputAfterTeleport();
+                }
+                GeyserBoost.push(player, player.aabbShape.boundingBox);
             }
-            GeyserBoost.push(player, player.aabbShape.boundingBox);
             player.bestPossibility = Vector.NONE;
             player.lastTickFinalVelocity = player.stateVector.velocity.clone();
             teleports.updateLastKnownValid(player.nativePosition());
         }
         return skipTravel;
+    }
+
+    // The client has no movement tick on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280), and names the same place and velocity in each input from the end of the screen to its first movement tick.
+    protected static boolean standsForLoadingScreen(final BoarPlayer player) {
+        if (player.inLoadingScreen) {
+            return true;
+        }
+        if (player.standingInputs == 0) {
+            return false;
+        }
+        final Vec3 velocity = player.certainVelocity != null ? player.certainVelocity.getVelocity() : player.stateVector.velocity;
+        final VelocityAck early = player.getLatencyUtil().unansweredVelocity();
+        final float limit = player.getPosAcceptanceLimit();
+        final boolean stands = player.claim.position().distanceTo(player.stateVector.position) < limit
+                && (player.claim.delta().distanceTo(velocity) < limit || early != null && player.claim.delta().distanceTo(early.motion()) < limit);
+        player.standingInputs = stands ? player.standingInputs - 1 : 0;
+        return player.standingInputs > 0;
     }
 
     // A run of inputs whose claimed velocity Boar bounds, from this velocity
@@ -85,25 +105,35 @@ public class TeleportHandler {
 
     protected void processImmobile(BoarPlayer player) {
         player.clearMovementForImmobileInput();
-        // The client does not move, and its velocity is zero, so a run of inputs whose velocity Boar bounds starts at rest after this one, however long a loading screen lasts.
-        startRun(player, Vec3.ZERO);
+        boundAtRest(player, Vec3.ZERO);
+    }
+
+    // The client does not move in this input and keeps this velocity, so the bound of its claimed velocity is this velocity, and a run of bounded inputs starts from it after this one.
+    protected static void boundAtRest(final BoarPlayer player, final Vec3 velocity) {
+        startRun(player, velocity);
         player.boundTick = player.tick;
-        player.boundY = player.boundMinY = player.boundLength = 0;
+        player.boundY = player.boundMinY = velocity.y;
+        player.boundLength = velocity.horizontalLength();
     }
 
     // The client does not move the player in a column it lacks, and keeps its velocity for the tick after the column arrives: InitialTickFilterSystem::validChunkFilterTickEntity
     // (0x104a540bc) only removes the movement tick and copies the position into the previous one, so posDelta stays. A knockback the client took meanwhile is that velocity.
-    // With mitigations off Boar takes the claimed position, as on every other input, so a claim that leaves the column is predicted from where it is.
     protected void processUnloaded(BoarPlayer player) {
+        this.processSkipped(player);
+        // With mitigations off Boar takes the claimed position, as on every other input, so a claim that leaves the column is predicted from where it is.
+        if (player.disableMitigations()) {
+            player.setPos(player.claim.position().clone());
+            player.nativeOriginY = player.claim.nativeOriginY();
+        }
+    }
+
+    // An input without a movement tick in the client: the player stays where it is, and keeps its velocity.
+    protected void processSkipped(BoarPlayer player) {
         if (player.certainVelocity != null) {
             player.stateVector.velocity = player.certainVelocity.getVelocity().clone();
             player.certainVelocity = null;
         }
         player.bestPossibility = Vector.NONE;
-        if (player.disableMitigations()) {
-            player.setPos(player.claim.position().clone());
-            player.nativeOriginY = player.claim.nativeOriginY();
-        }
     }
 
     // An exempt input writes the claimed position into the player's state, and the claimed velocity, which Boar never checked, only within what the client can reach this tick.
