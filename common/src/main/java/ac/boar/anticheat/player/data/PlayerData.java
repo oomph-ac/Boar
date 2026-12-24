@@ -16,6 +16,7 @@ import ac.boar.anticheat.entity.component.SwimAmountComponent;
 import ac.boar.anticheat.entity.component.BlockMovementSlowdownMultiplierComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.ack.types.PlayerMetadataAck;
 import ac.boar.anticheat.entity.component.DepenetrationComponent;
 import ac.boar.anticheat.entity.component.FallDistanceComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
@@ -133,11 +134,11 @@ public class PlayerData {
 
     public AttributeData lastMovementAttribute;
     public final EnumMap<EntityFlag, Boolean> lastServerFlags = new EnumMap<>(EntityFlag.class);
-    // The server's flags for this player that wait for the client's answer
-    public final List<Map<EntityFlag, Boolean>> unansweredServerFlags = new ArrayList<>();
+    // The server's metadata of this player that waits for the client's answer
+    public final List<PlayerMetadataAck> unansweredServerMetadata = new ArrayList<>();
 
     public boolean waitsForServerFlag(final EntityFlag flag) {
-        return this.unansweredServerFlags.stream().anyMatch(flags -> flags.containsKey(flag));
+        return this.unansweredServerMetadata.stream().anyMatch(metadata -> metadata.flags() != null && metadata.flags().containsKey(flag));
     }
 
     // Effect status related

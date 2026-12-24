@@ -4,6 +4,7 @@ import ac.boar.anticheat.entity.component.ActorDataFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.types.MovementCorrectionAck;
+import ac.boar.anticheat.ack.types.PlayerMetadataAck;
 import ac.boar.anticheat.ack.types.TeleportAcceptAck;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
@@ -20,6 +21,8 @@ import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
 import org.cloudburstmc.protocol.bedrock.data.PredictionType;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataType;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.packet.CorrectPlayerMovePredictionPacket;
 import org.cloudburstmc.protocol.bedrock.packet.MovePlayerPacket;
@@ -375,9 +378,21 @@ public class TeleportUtil {
         final SetEntityDataPacket packet = new SetEntityDataPacket();
         packet.setRuntimeEntityId(player.runtimeEntityId);
         packet.getMetadata().putFlags(flags);
+        // The replay would bring back the size of the corrected tick, and the client would keep it.
+        for (final PlayerMetadataAck metadata : player.unansweredServerMetadata) {
+            putIfNamed(packet, EntityDataTypes.WIDTH, metadata.width());
+            putIfNamed(packet, EntityDataTypes.HEIGHT, metadata.height());
+            putIfNamed(packet, EntityDataTypes.SCALE, metadata.scale());
+        }
         packet.setTick(player.simulationFrame);
 
         this.player.getConnection().sendPacket(packet);
+    }
+
+    private static <T> void putIfNamed(final SetEntityDataPacket packet, final EntityDataType<T> type, final T value) {
+        if (value != null) {
+            packet.getMetadata().putType(type, value);
+        }
     }
 
     private void syncMovementSpeed() {
