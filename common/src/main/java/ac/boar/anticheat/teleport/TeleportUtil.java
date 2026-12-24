@@ -390,7 +390,7 @@ public class TeleportUtil {
         packet.setRuntimeEntityId(player.runtimeEntityId);
         // Send our modifiers too (like the sprint boost). The client drops all of its modifiers on this packet, and it can
         // only remove a modifier later (e.g. when it stops sprinting) if it has it.
-        final List<AttributeModifierData> modifiers = new ArrayList<>(movement.getModifiers().values());
+        final List<AttributeModifierData> modifiers = new ArrayList<>(movement.getModifiers());
         packet.setAttributes(new ArrayList<>(List.of(new AttributeData(Attribute.MOVEMENT.getIdentifier(), min, max, player.getSpeed(),
                 last == null ? min : last.getDefaultMinimum(), last == null ? max : last.getDefaultMaximum(), movement.getBaseValue(), modifiers))));
         packet.setTick(player.simulationFrame);

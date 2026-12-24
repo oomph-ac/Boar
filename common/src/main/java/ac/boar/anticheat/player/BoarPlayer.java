@@ -26,7 +26,6 @@ import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.anticheat.data.vanilla.Attribute;
-import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.data.HorseJumpInput;
 import ac.boar.anticheat.player.data.MovingBody;
@@ -619,7 +618,11 @@ public final class BoarPlayer extends PlayerData {
 
     // TickMobEffectsSystem::_tickMobEffects (1051fa88c)
     public void tickEffects() {
-        this.mobEffects.activeEffects.values().removeIf(StatusEffect::tick);
+        for (final Effect effect : List.copyOf(this.mobEffects.activeEffects.keySet())) {
+            if (this.getEffect(effect).tick()) {
+                this.removeEffect(effect);
+            }
+        }
     }
 
     public void postTick() {
