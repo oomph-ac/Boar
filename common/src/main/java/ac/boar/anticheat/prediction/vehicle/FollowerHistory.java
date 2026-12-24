@@ -5,9 +5,7 @@ import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.GenericMath;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Boar's best guess of where the client shows a vehicle the server moves: one pose, not a set.
@@ -16,9 +14,6 @@ import java.util.Map;
  * <p>
  * Used for the seat of a rider the server moves (FollowVehicleTicker), the box of a boat someone else drives (CompensatedWorldImpl),
  * and the start pose when the player takes control of a boat (EntityCache). Checks that need a limit use FollowerEnvelope (envelope()).
- * <p>
- * Timing copies: when a stamp has two likely values, the history splits into copies that use the other value.
- * Only the stationary death-exit check (admitsStationaryExitPose) reads them. They never change the main history.
  */
 public final class FollowerHistory {
     // Shared with FollowerEnvelope, which copies the same client interpolation.
@@ -34,28 +29,11 @@ public final class FollowerHistory {
     private static final int MIN_JITTER_SAMPLES = 10;
     // The most ticks of jitter we accept. A resync also distrusts the history for this many ticks plus LERP_STEPS.
     private static final int MAX_PHASE_TICKS = 8;
-    private static final int MAX_TIMING_COPIES = 8;
 
     private static final class Entry {
         long timestampNs, sequence;
         boolean move, validStart, onGround, outOfOrder;
         float x, y, z, pitch, yaw;
-
-        Entry copy() {
-            final Entry entry = new Entry();
-            entry.timestampNs = this.timestampNs;
-            entry.sequence = this.sequence;
-            entry.move = this.move;
-            entry.validStart = this.validStart;
-            entry.onGround = this.onGround;
-            entry.outOfOrder = this.outOfOrder;
-            entry.x = this.x;
-            entry.y = this.y;
-            entry.z = this.z;
-            entry.pitch = this.pitch;
-            entry.yaw = this.yaw;
-            return entry;
-        }
     }
 
     // The client's smoothed time between move packets (_updateRuntimeData): a new value restarts a 3-step blend from the old one.
@@ -80,17 +58,6 @@ public final class FollowerHistory {
             this.old = this.target = this.current = 0;
             this.counter = 0;
         }
-
-        void copyFrom(final SmoothedPeriod from) {
-            this.old = from.old;
-            this.target = from.target;
-            this.current = from.current;
-            this.counter = from.counter;
-        }
-
-        boolean sameAs(final SmoothedPeriod other) {
-            return this.old == other.old && this.target == other.target && this.current == other.current && this.counter == other.counter;
-        }
     }
 
     // The smoothed period after count steps of the blend from oldMs to targetMs. FollowerEnvelope uses it too.
@@ -114,10 +81,10 @@ public final class FollowerHistory {
     private float targetX, targetY, targetZ, targetPitch, targetYaw;
     private int remaining;
     private float renderX, renderY, renderZ, renderYaw;
-    // How far the render pose moved in this tick. Not kept in a timing copy.
+    // How far the render pose moved in this tick.
     private Vec3 renderStep = Vec3.ZERO;
 
-    // The main history and its timing copies share one arrival clock per connection. BoarPlayer.tick adds its samples.
+    // One for each connection. BoarPlayer.tick adds its samples.
     private final ArrivalClock arrivalClock;
     // Ticks left until we trust the history again after a resync.
     private int settleTicks;
@@ -125,12 +92,7 @@ public final class FollowerHistory {
     // The tick the client's local control ended, or Long.MIN_VALUE.
     private long controlEndTick = Long.MIN_VALUE;
 
-    // Timing copies. Null inside a copy itself.
-    private final List<FollowerHistory> timingCopies;
-    private long choiceGroup = Long.MIN_VALUE;
-    private boolean choiceEarly;
-
-    // The set limit on the same client state. Main history only, null in a copy.
+    // The set limit on the same client state
     private final FollowerEnvelope envelope;
     // The envelope's shown set and yaw range right after the first-control step. The boat takeover checks against these.
     private PositionSet envelopeControlSet;
@@ -139,7 +101,6 @@ public final class FollowerHistory {
 
     public FollowerHistory(final long nowNs, final float x, final float y, final float z, final float pitch, final float yaw, final ArrivalClock arrivalClock) {
         this.arrivalClock = arrivalClock;
-        this.timingCopies = new ArrayList<>();
         this.envelope = new FollowerEnvelope(nowNs, x, y, z, yaw, false);
         this.lastMoveNs = nowNs;
         this.x = this.renderX = x;
@@ -147,44 +108,6 @@ public final class FollowerHistory {
         this.z = this.renderZ = z;
         this.pitch = pitch;
         this.yaw = this.renderYaw = yaw;
-    }
-
-    // A timing copy of the whole state. A cached pair entry can outlive its place in the list, so entries are copied by identity (same object, one copy).
-    private FollowerHistory(final FollowerHistory from) {
-        this.arrivalClock = from.arrivalClock;
-        this.timingCopies = null;
-        this.envelope = null;
-        final Map<Entry, Entry> copies = new IdentityHashMap<>();
-        for (final Entry entry : from.entries) {
-            this.entries.add(copies.computeIfAbsent(entry, Entry::copy));
-        }
-        this.latestMove = from.latestMove == null ? null : copies.computeIfAbsent(from.latestMove, Entry::copy);
-        this.cachedLower = from.cachedLower == null ? null : copies.computeIfAbsent(from.cachedLower, Entry::copy);
-        this.cachedUpper = from.cachedUpper == null ? null : copies.computeIfAbsent(from.cachedUpper, Entry::copy);
-        this.nextSequence = from.nextSequence;
-        this.locallyPredicted = from.locallyPredicted;
-        this.addedActorSequence = from.addedActorSequence;
-        this.lastMoveNs = from.lastMoveNs;
-        this.movePeriod.copyFrom(from.movePeriod);
-        this.x = from.x;
-        this.y = from.y;
-        this.z = from.z;
-        this.pitch = from.pitch;
-        this.yaw = from.yaw;
-        this.targetX = from.targetX;
-        this.targetY = from.targetY;
-        this.targetZ = from.targetZ;
-        this.targetPitch = from.targetPitch;
-        this.targetYaw = from.targetYaw;
-        this.remaining = from.remaining;
-        this.renderX = from.renderX;
-        this.renderY = from.renderY;
-        this.renderZ = from.renderZ;
-        this.renderYaw = from.renderYaw;
-        this.settleTicks = from.settleTicks;
-        // lastTick and controlEndTick are not copied: nothing reads them from a copy.
-        this.choiceGroup = from.choiceGroup;
-        this.choiceEarly = from.choiceEarly;
     }
 
     public FollowerEnvelope envelope() {
@@ -208,14 +131,10 @@ public final class FollowerHistory {
         return this.controlEndTick;
     }
 
-    // A server move. earlyHandleNs is the other stamp the client may have used. group is the latency list the packet came in.
+    // A server move
     // The envelope gets the same move with its time window: sentNs = when we sent it, replyNs = when the reply to the latency packet behind it reached us.
-    public void addMove(final long handleNs, final long earlyHandleNs, final long group, final long sentNs, final long replyNs,
+    public void addMove(final long handleNs, final long sentNs, final long replyNs,
             final float x, final float y, final float z, final float pitch, final float yaw, final boolean onGround, final boolean addedActor) {
-        this.forkTimingCopies(handleNs, earlyHandleNs, group);
-        for (final FollowerHistory timingCopy : this.timingCopies) {
-            timingCopy.addMoveEntry(timingCopy.stamp(handleNs, earlyHandleNs, group), x, y, z, pitch, yaw, onGround, addedActor, true);
-        }
         this.addMoveEntry(handleNs, x, y, z, pitch, yaw, onGround, addedActor, true);
         this.envelope.addMove(sentNs, sentNs, replyNs, x, y, z, yaw, onGround);
     }
@@ -240,11 +159,7 @@ public final class FollowerHistory {
 
     // A motion entry copies the position of the newest move. Sources: SetActorMotion, MotionPredictionHints, and the motion in AddActor.
     // sentNs and replyNs: the envelope's time window, as in addMove.
-    public void addMotion(final long handleNs, final long earlyHandleNs, final long group, final long sentNs, final long replyNs, final boolean onGround) {
-        this.forkTimingCopies(handleNs, earlyHandleNs, group);
-        for (final FollowerHistory timingCopy : this.timingCopies) {
-            timingCopy.addMotionEntry(timingCopy.stamp(handleNs, earlyHandleNs, group), onGround);
-        }
+    public void addMotion(final long handleNs, final long sentNs, final long replyNs, final boolean onGround) {
         this.addMotionEntry(handleNs, onGround);
         this.envelope.addMotion(sentNs, sentNs, replyNs, onGround);
     }
@@ -264,93 +179,6 @@ public final class FollowerHistory {
         }
         // Only a move entry changes the move period (updateMovePeriod).
         this.add(entry, false);
-    }
-
-    private List<FollowerHistory> timingCopyList() {
-        return this.timingCopies == null ? List.of() : this.timingCopies;
-    }
-
-    // The stamp this copy uses for a packet of the group.
-    private long stamp(final long handleNs, final long earlyHandleNs, final long group) {
-        return this.choiceGroup == group && this.choiceEarly ? earlyHandleNs : handleNs;
-    }
-
-    // Stamp of the last entry. An earlier stamp is moved up to it (newEntry), so a choice before it makes no difference.
-    private long lastTimestampNs() {
-        return this.entries.isEmpty() ? Long.MIN_VALUE : this.entries.get(this.entries.size() - 1).timestampNs;
-    }
-
-    // A packet from a new latency list with two possible stamps splits every copy where the two stamps still differ.
-    // The first split makes the first copy from this history as it is now.
-    // Past the first check earlyHandleNs < handleNs. So the two stamps only end up the same when the last stamp is at or after
-    // handleNs: newEntry moves both up to it.
-    private void forkTimingCopies(final long handleNs, final long earlyHandleNs, final long group) {
-        if (earlyHandleNs >= handleNs) {
-            return;
-        }
-        if (this.timingCopies.isEmpty()) {
-            if (this.lastTimestampNs() >= handleNs) {
-                return;
-            }
-            this.timingCopies.add(new FollowerHistory(this));
-        }
-
-        final List<FollowerHistory> next = new ArrayList<>();
-        for (final FollowerHistory timingCopy : this.timingCopies) {
-            next.add(timingCopy);
-            if (timingCopy.choiceGroup == group) {
-                continue;
-            }
-            timingCopy.choiceGroup = group;
-            timingCopy.choiceEarly = false;
-            if (timingCopy.lastTimestampNs() >= handleNs) {
-                continue;
-            }
-            final FollowerHistory early = new FollowerHistory(timingCopy);
-            early.choiceEarly = true;
-            next.add(early);
-        }
-        while (next.size() > MAX_TIMING_COPIES) {
-            next.remove(next.size() - 1);
-        }
-        this.timingCopies.clear();
-        this.timingCopies.addAll(next);
-    }
-
-    // Two copies in the same state show the same thing from now on. One is enough.
-    private void mergeTimingCopies() {
-        for (int i = 0; i < this.timingCopies.size(); i++) {
-            for (int j = this.timingCopies.size() - 1; j > i; j--) {
-                if (this.timingCopies.get(i).sameState(this.timingCopies.get(j))) {
-                    this.timingCopies.remove(j);
-                }
-            }
-        }
-    }
-
-    private boolean sameState(final FollowerHistory other) {
-        if (this.entries.size() != other.entries.size()) {
-            return false;
-        }
-        for (int i = 0; i < this.entries.size(); i++) {
-            final Entry a = this.entries.get(i), b = other.entries.get(i);
-            if (a.sequence != b.sequence || a.timestampNs != b.timestampNs || a.outOfOrder != b.outOfOrder) {
-                return false;
-            }
-        }
-        if (!sameEntry(this.cachedLower, other.cachedLower) || !sameEntry(this.cachedUpper, other.cachedUpper)) {
-            return false;
-        }
-        return this.lastMoveNs == other.lastMoveNs && this.movePeriod.sameAs(other.movePeriod) && this.remaining == other.remaining
-                && this.settleTicks == other.settleTicks && this.addedActorSequence == other.addedActorSequence
-                && this.x == other.x && this.y == other.y && this.z == other.z && this.pitch == other.pitch && this.yaw == other.yaw
-                && this.targetX == other.targetX && this.targetY == other.targetY && this.targetZ == other.targetZ
-                && this.targetPitch == other.targetPitch && this.targetYaw == other.targetYaw
-                && this.renderX == other.renderX && this.renderY == other.renderY && this.renderZ == other.renderZ && this.renderYaw == other.renderYaw;
-    }
-
-    private static boolean sameEntry(final Entry a, final Entry b) {
-        return a == null ? b == null : b != null && a.sequence == b.sequence && a.timestampNs == b.timestampNs;
     }
 
     private Entry newEntry(final long handleNs) {
@@ -382,8 +210,6 @@ public final class FollowerHistory {
     public void resetForLocalControl(final long nowNs, final long nowLowerNs, final long tick,
             final float x, final float y, final float z, final float pitch, final float yaw) {
         this.envelope.reset(nowLowerNs == Long.MIN_VALUE ? nowNs : nowLowerNs, nowNs, x, y, z, yaw);
-        // The client simulates the vehicle itself, so no stamp is in doubt.
-        this.timingCopies.clear();
         this.locallyPredicted = true;
         this.controlEndTick = Long.MIN_VALUE;
         this.entries.clear();
@@ -431,8 +257,6 @@ public final class FollowerHistory {
 
     // First tick of local control: finish the current interpolation step. Do not copy the render pose and do not pick a new target.
     // Also keeps the envelope's set and yaw range from this step for the boat takeover check.
-    // Timing copies are not stepped: the only caller (EntityCache.captureBoatControlStartPose) is always followed by
-    // EntityCache.resetToLocalControl, which clears them.
     public ControlAdvance advanceForControl(final float headYaw, final boolean onGround) {
         final ActorPose before = this.currentPose(headYaw, onGround);
         final boolean stepped = this.remaining > 0;
@@ -452,9 +276,7 @@ public final class FollowerHistory {
 
     // The ride ended this tick. The normal entity interpolation already took a step before we saw that control changed.
     // Keep the pose from before that step (for collision) and any steps left, until the history can pick a pair.
-    // Only called while the history is locally predicted (BoarPlayer.tickRemoteFollowerHistory). So there are no timing copies:
-    // resetForLocalControl cleared them, and the follower acks add nothing to a locally predicted vehicle (ServerEntityPackets.applyFollowerMove
-    // and applyFollowerMotion).
+    // Only called while the history is locally predicted (BoarPlayer.tickRemoteFollowerHistory).
     public void resumeRemoteTick(final long nowNs, final long nowLowerNs, final long tick, final ActorPose before, final ActorPose after,
             final ActorPose pendingTarget, final int pendingSteps) {
         // The envelope reads only x, y, z of before. The control-end entry gets the same byte-rounded yaw as ours (addControlEndEntry).
@@ -496,15 +318,7 @@ public final class FollowerHistory {
 
     // One client tick, in the client's order: keep the shown pose as the render pose, step towards the target, then pick a new target.
     public void tick(final long nowNs, final long nowLowerNs, final long tick) {
-        for (final FollowerHistory timingCopy : this.timingCopyList()) {
-            timingCopy.tick(nowNs, Long.MIN_VALUE, tick);
-        }
-        if (this.timingCopies != null) {
-            this.mergeTimingCopies();
-        }
-        if (this.envelope != null) {
-            this.envelope.tick(nowLowerNs, nowNs);
-        }
+        this.envelope.tick(nowLowerNs, nowNs);
         this.beginTick();
         this.advance();
         this.selectTarget(nowNs);
@@ -537,12 +351,7 @@ public final class FollowerHistory {
     // For a vehicle we did not tick last tick: jump straight to the target the history gives now. We missed the ticks in between,
     // so the history is not trusted for a few ticks (settleTicks).
     public void resync(final long nowNs, final long nowLowerNs) {
-        for (final FollowerHistory timingCopy : this.timingCopyList()) {
-            timingCopy.resync(nowNs, Long.MIN_VALUE);
-        }
-        if (this.envelope != null) {
-            this.envelope.resync(nowLowerNs, nowNs);
-        }
+        this.envelope.resync(nowLowerNs, nowNs);
         this.selectTarget(nowNs);
         if (this.remaining > 0) {
             this.x = this.targetX;
@@ -769,42 +578,10 @@ public final class FollowerHistory {
         return this.yaw;
     }
 
-    /** True if one timing copy that is still alive (or this history, when there are no copies) shows the vehicle resting exactly at this pose. */
-    public boolean admitsStationaryExitPose(final float x, final float y, final float z, final float yaw) {
-        if (this.locallyPredicted || !this.clockTrusted()) {
-            return false;
-        }
-        // Only called on a main history (VehicleData.freezeStationaryCamelExitCandidate), so timingCopies is never null here.
-        if (!this.timingCopies.isEmpty()) {
-            for (final FollowerHistory timingCopy : this.timingCopies) {
-                if (timingCopy.stationaryExitPoseMatches(x, y, z, yaw)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        return this.stationaryExitPoseMatches(x, y, z, yaw);
-    }
-
-    // admitsStationaryExitPose already checked that the main history is not locally predicted and not settling (settleTicks).
-    // A timing copy then matches it in both. A copy is never locally predicted while the main history is not: resetForLocalControl
-    // clears the copies, and the follower acks add nothing to a locally predicted boat. Copies tick and resync together with the main history.
-    private boolean stationaryExitPoseMatches(final float x, final float y, final float z, final float yaw) {
-        return Float.isFinite(x) && Float.isFinite(y) && Float.isFinite(z) && Float.isFinite(yaw)
-                && this.x == x && this.y == y && this.z == z
-                && this.targetX == x && this.targetY == y && this.targetZ == z
-                && this.renderX == x && this.renderY == y && this.renderZ == z
-                && this.yaw == MathUtil.wrapYaw(yaw) && MathUtil.wrapYaw(this.targetYaw) == MathUtil.wrapYaw(yaw) && this.renderYaw == MathUtil.wrapYaw(yaw);
-    }
-
     // How many ticks earlier or later the client can be showing the vehicle, from how uneven input arrivals are.
     // With fewer than 2 samples jitterNs() is 0, so this is 1.
     private int phaseTicks() {
         return (int) Math.ceil((double) this.arrivalClock.jitterNs() / (TICK_MS * NANOS_PER_MS)) + 1;
-    }
-
-    private boolean clockTrusted() {
-        return this.untrustedClockReason() == null;
     }
 
     // Why the best-guess pose is not trusted right now, or null when it is: right after a resync, too few input arrivals, or arrivals too uneven.
