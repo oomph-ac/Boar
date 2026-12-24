@@ -193,6 +193,8 @@ public class TeleportUtil {
         this.player.setPos(position.down(this.player.getPlayerYOffset()));
         player.nativeOriginY = position.y;
         player.boxFromPosition = true;
+        // A place from the server wins over the search for the rider's place.
+        player.pendingExit = null;
         player.drawnMove = Vec3.ZERO;
         player.insideUnloadedChunk = !player.compensatedWorld.isLoadedAt(player.nativePosition());
     }
