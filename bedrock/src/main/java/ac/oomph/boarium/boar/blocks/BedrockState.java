@@ -307,8 +307,23 @@ public record BedrockState(int intermediaryId, Vector3i getPosition, int getLaye
             if (offset == null) {
                 return super.findCollision(player, pos, playerAABB, checkAAB);
             }
-            boolean wideSeed = player == null || player.getSession().wideRandomOffsetSeed();
-            return super.findCollision(player, pos.add(offset.blocks(pos.getX(), pos.getZ(), wideSeed)), playerAABB, checkAAB);
+            return super.findCollision(player, pos.add(offset.blocks(pos.getX(), pos.getZ(), wideSeed(player))), playerAABB, checkAAB);
+        }
+
+        // BlockType::getCollisionShape (0x109e5a164) adds the offset itself, and not the whole blocks.
+        @Override
+        public Box collisionShape(BoarPlayer player, Vector3i pos) {
+            Box shape = new VanillaBoarBlockState(this.delegate()).collisionShape(player, pos);
+            CustomComponents.RandomOffset offset = BedrockPalette.customOffset(this.intermediaryId());
+            if (shape == null || offset == null) {
+                return shape;
+            }
+            float[] moved = offset.at(pos.getX(), pos.getZ(), wideSeed(player));
+            return shape.offset(moved[0], moved[1], moved[2]);
+        }
+
+        private static boolean wideSeed(BoarPlayer player) {
+            return player == null || player.getSession().wideRandomOffsetSeed();
         }
 
         // Boar's isSolid asks findCollision for the boxes at position 0, where a random offset would move them, so this asks for them in place.
