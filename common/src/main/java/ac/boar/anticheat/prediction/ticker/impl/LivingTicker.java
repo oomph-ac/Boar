@@ -6,7 +6,6 @@ import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.compensated.CompensatedInventory;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
-import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.data.inventory.UnknownItem;
@@ -191,8 +190,8 @@ public class LivingTicker extends EntityTicker {
             }
         }
 
-        if (player.actorDataFlag.has(EntityFlag.GLIDING) && (player.getVehicleData() != null || player.hasEffect(Effect.LEVITATION))) {
-            player.getMovementTrace().log("glide: stopped, player has a vehicle or levitation");
+        if (player.actorDataFlag.has(EntityFlag.GLIDING) && player.getVehicleData() != null) {
+            player.getMovementTrace().log("glide: stopped, player has a vehicle");
             player.actorDataFlag.set(EntityFlag.GLIDING, false);
         }
 
@@ -239,9 +238,11 @@ public class LivingTicker extends EntityTicker {
             }
 
             player.getMovementTrace().log("engine: Gliding, velIn=" + player.stateVector.velocity);
-            player.stateVector.velocity = new GlidingPredictionEngine(player, input).travel(player.stateVector.velocity);
+            final GlidingPredictionEngine engine = new GlidingPredictionEngine(player, input);
+            player.stateVector.velocity = engine.travel(player.stateVector.velocity);
             player.getMovementTrace().log("engine: Gliding, velAfterTravel=" + player.stateVector.velocity);
             this.doSelfMove(player.stateVector.velocity.clone()); // this.move(MoverType.SELF, this.getDeltaMovement());
+            engine.finalizeMovement();
         } else {
             travelInAir(input);
         }
