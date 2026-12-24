@@ -119,7 +119,9 @@ public class TeleportHandler {
         // The next input's travel reads the ground state after this move, and Boar does not know the move the client asked for: on the ground when the move neither started a jump nor rose more than a step, and a block is right under the box at the claimed height, at the claimed X and Z, or at the last input's as the client moves Y before X and Z. The last input's place counts only for a move within the input's bound, with the box there free of blocks.
         final Vec3 from = player.prevClaim.position(), to = player.claim.position();
         final boolean withinBound = (float) Math.hypot(to.x - from.x, to.z - from.z) <= player.boundLength;
-        final boolean onGround = to.y - from.y <= PlayerData.STEP_HEIGHT + feetError(player, to.y) && !player.input.has(PlayerAuthInputData.START_JUMPING)
+        // A flight is on the ground only after a vertical collision: the client lifts a level one off the floor (FlyingPlayerStuckOnGroundWorkaroundSystem::tickAutoLiftoff 105b5a978).
+        final boolean hovers = player.abilities.travelsFlying() && !player.claim.verticalCollision();
+        final boolean onGround = !hovers && to.y - from.y <= PlayerData.STEP_HEIGHT + feetError(player, to.y) && !player.input.has(PlayerAuthInputData.START_JUMPING)
                 && (groundUnder(player, to.x, to.y, to.z) || withinBound && freeOverGround(player, from.x, to.y, from.z) && groundUnder(player, from.x, to.y, from.z));
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, onGround);
         player.fallDistance.move(to.y - from.y, onGround);
