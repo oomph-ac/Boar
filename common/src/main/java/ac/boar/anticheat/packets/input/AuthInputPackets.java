@@ -83,7 +83,8 @@ public class AuthInputPackets extends TeleportHandler {
                 context.cancel("timer");
                 player.mobEffects.activeEffects.values().forEach(StatusEffect::refuseTick);
                 player.compensatedWorld.getEntities().values().forEach(entity -> entity.getHorseJumpEffect().invalidateClock());
-                // The client still ran this tick, so a later seat offset must not seat the rider as at a link.
+                // The client still ran this tick, so it stands where it got off, and a later seat offset must not seat the rider as at a link.
+                ExitVehicleSystem.endPendingExit(player);
                 if (player.getVehicleData() != null) {
                     player.getVehicleData().seatedAtLink = false;
                 }
@@ -112,6 +113,8 @@ public class AuthInputPackets extends TeleportHandler {
         PlayerInventoryPackets.onInputTransaction(player, context, packet);
         PlayerInventoryPackets.onInputRequest(player, context, packet);
 
+        // The clicks above came before the client's tick, so the client made them from the seat.
+        ExitVehicleSystem.endPendingExit(player);
         this.systems.tick(new InputTick(player, packet, prediction, reach));
         if (player.blockBreak != null) {
             player.blockBreak.endInput();
@@ -522,7 +525,8 @@ public class AuthInputPackets extends TeleportHandler {
         if (!vehicle.pendingLeave || vehicle.inputClaimsClientPrediction || teleportEndsRide) {
             return null;
         }
-        final ExitVehicleSystem.Exit exit = VehiclePackets.takenOff(player, vehicle, true);
+        final ExitVehicleSystem.Search search = VehiclePackets.exitSearch(player, vehicle);
+        final ExitVehicleSystem.Exit exit = search == null ? null : ExitVehicleSystem.beside(player, search);
         if (exit == null) {
             player.getMovementTrace().log("ride: the rider asked to get off, and Boar has no place for it");
         }
