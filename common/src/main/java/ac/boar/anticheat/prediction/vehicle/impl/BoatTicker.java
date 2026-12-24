@@ -41,8 +41,8 @@ import java.util.List;
 public class BoatTicker extends VehicleTicker {
     // Lily pads the last simulate() run broke (see insideBlocks). Applied to the world once, for the run we keep, at the end of tick().
     private List<Vector3i> lilyBreaks = new ArrayList<>();
-    // This tick is the first one the rider drives, or an interpolation step reset the boat this tick (see the liquid push in simulate).
-    private boolean firstControlTick, serverStepApplied;
+    // An interpolation step reset the boat this tick.
+    private boolean serverStepApplied;
     // Start position of the last takeover run that moved the boat (set by rerun). takeover() returns it when that run is kept.
     private Vec3 chosenStart;
     private static final float WATER_FRICTION = 0.9F;
@@ -96,7 +96,6 @@ public class BoatTicker extends VehicleTicker {
         // The rider is always the driver here: VehicleTicker.forVehicle builds a BoatTicker only for the driver,
         // and only acks change driver, never during a tick. So there is no driver test and no back-seat case in this class.
         final boolean firstControl = this.vehicle.ticks == 0;
-        this.firstControlTick = firstControl;
         if (firstControl) {
             // Set the boat's start position first, before the unloaded-chunk check below. Then run normal physics on the same tick.
             this.mountActor(cache);
@@ -255,6 +254,7 @@ public class BoatTicker extends VehicleTicker {
         this.vehicle.actorRotation.yaw = seed.yaw();
         this.vehicle.yawVelocity = seed.angularVelocity();
         this.vehicle.setOnGround(seed.onGround());
+        this.serverStepApplied = seed.stepped();
         this.vehicle.slowdown = null;
         final var before = seed.before();
         this.vehicle.firstControlRenderPose = new VehicleData.BoatRenderPose(new Vec3(before.x(), before.y() - cache.getYOffset(), before.z()), before.yaw());
@@ -277,11 +277,8 @@ public class BoatTicker extends VehicleTicker {
         // Liquid push: LiquidPhysicsSystem::_liquidBlockFetch pushes the boat along flowing water before the friction pick and both friction multiplies
         // (registerActorNormalTickSystems runs it before the boat move systems). Same code and speed as a player (0.014 water, 0.0035 lava),
         // from the box the last move left. In-game testing matched: from rest in flowing water, speed = (v + 0.014) * 0.9 * 0.9 each tick.
-        // Not on the first tick the rider drives: the client push (LiquidPhysicsSystem::_markForLiquidFlow) only sees entities with
-        // ControlledByLocalInstanceComponent. In-game testing showed the first push one tick later. Which system adds that component is not checked.
-        // Not on a tick where an interpolation step (a server move of the driven boat, see tick()) reset the boat: the client pushes first,
-        // then the step sets velocity to zero. In-game testing showed this order; it was not read in client code.
-        final Vec3 push = this.firstControlTick || this.serverStepApplied
+        // No push in a tick with a step towards a server move, also a step left over when the rider starts to drive: the client pushes first, then the step sets velocity to zero (measured on a real client).
+        final Vec3 push = this.serverStepApplied
                 ? new Vec3(0, 0, 0)
                 : new EntityTicker(this.player).fluidPushFor(this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions()));
         if (push.lengthSquared() > 0) {
