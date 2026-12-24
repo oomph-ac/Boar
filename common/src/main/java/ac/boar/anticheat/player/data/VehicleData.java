@@ -192,7 +192,7 @@ public class VehicleData {
             return null;
         }
         // The Prediction check could flag this input (shouldDoFail), mitigations are on, and the player is alive.
-        if (prediction == null || !prediction.shouldDoFail() || player.disableMitigations() || player.dead) {
+        if (prediction == null || !prediction.shouldDoFail() || player.disableMitigations() || player.isDead()) {
             return null;
         }
         // The ride: no parked teleport or restart, the client says it predicts this vehicle,
@@ -261,7 +261,7 @@ public class VehicleData {
         if (this.parkedTeleport != null) {
             return "parked-teleport";
         }
-        if (player.dead || player.inLoadingScreen || player.pendingDimensionSwitches > 0) {
+        if (player.isDead() || player.inLoadingScreen || player.pendingDimensionSwitches > 0) {
             return "player-state";
         }
         if (player.getTeleportUtil().isTeleporting()) {
@@ -312,7 +312,7 @@ public class VehicleData {
                 || !Objects.equals(frozen.seat, player.seatOffset) || !Objects.equals(frozen.actorDimensions, entity.getDimensions())
                 || !Objects.equals(frozen.playerDimensions, player.dimensions)
                 || frozen.actorOffset != entity.getYOffset() || frozen.riderOffset != player.getPlayerYOffset()
-                || player.dead || player.inLoadingScreen || player.pendingDimensionSwitches > 0
+                || player.isDead() || player.inLoadingScreen || player.pendingDimensionSwitches > 0
                 || player.getTeleportUtil().isTeleporting() || player.getTeleportUtil().hasPendingCorrection()
                 || player.getTeleportUtil().isCorrectionCooldown()) {
             this.frozenCamelExitPose = null;
