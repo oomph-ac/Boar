@@ -181,7 +181,7 @@ public final class MovementTrace {
                             + " vel=" + this.velocity + " lastTickFinalVel=" + fields.lastTickFinalVelocity()
                             + " certainVel=" + (certainVelocity == null ? "none" : certainVelocity.getType() + ":" + certainVelocity.getVelocity()),
                     "state: onGround=" + this.state.hasFlag(OnGroundFlagComponent.TYPE) + " hColl=" + this.state.hasHorizontalCollision()
-                            + " vColl=" + this.state.hasFlag(VerticalCollisionFlagComponent.TYPE) + " touchingWater=" + this.state.hasFlag(WasInWaterFlagComponent.TYPE)
+                            + " vColl=" + this.state.hasFlag(VerticalCollisionFlagComponent.TYPE) + " inWater=" + this.state.hasFlag(WasInWaterFlagComponent.TYPE)
                             + " fluidHeights=" + fields.fluidHeight()
                             + " stuckMul=" + this.state.stuckSpeedMultiplier() + " consecutivelyPenetrated=" + this.state.consecutivelyPenetrated(),
                     "input: vec=" + this.input.moveVector() + " data=" + this.input.inputData()
