@@ -1,9 +1,11 @@
 package ac.boar.geyser;
 
 import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.data.effect.Effect;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.data.PlayerData;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
+import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
 import org.cloudburstmc.protocol.bedrock.packet.UpdateAttributesPacket;
 import org.geysermc.geyser.entity.attribute.GeyserAttributeType;
 import org.geysermc.geyser.registry.Registries;
@@ -87,31 +89,31 @@ final class GeyserMovementAttributes extends JavaUpdateAttributesTranslator {
         final float currentSpeed = calculateMovementSpeed(movement);
         final AttributeData geyserAttribute = GeyserAttributeType.MOVEMENT_SPEED.getAttribute(currentSpeed);
 
-        // MCJE: `LivingEntity#setSprinting` toggles the 1.3x `minecraft:sprinting` total multiplier.
-        AttributeModifier sprintModifier = null;
+        // The client takes away only the modifiers it knows by their ids, so the others go into the walking speed.
+        final List<AttributeModifierData> clientModifiers = new ArrayList<>();
+        final List<AttributeModifier> otherModifiers = new ArrayList<>();
         for (final var modifier : movement.getModifiers()) {
-            if (!modifier.getId().asString().equals("minecraft:sprinting")) {
+            final AttributeModifierData known = switch (modifier.getId().asString()) {
+                case "minecraft:sprinting" -> PlayerData.SPRINTING_SPEED_BOOST;
+                case "minecraft:effect.speed" -> Effect.SPEED.speedModifier(0);
+                case "minecraft:effect.slowness" -> Effect.SLOWNESS.speedModifier(0);
+                default -> null;
+            };
+            if (known == null) {
+                otherModifiers.add(modifier);
                 continue;
             }
 
-            if ((sprintModifier != null)
-                    || (modifier.getOperation() != ModifierOperation.ADD_MULTIPLIED_TOTAL)
-                    || ((float) modifier.getAmount() != PlayerData.SPRINTING_SPEED_BOOST.getAmount())) {
+            if ((modifier.getOperation() != ModifierOperation.ADD_MULTIPLIED_TOTAL)
+                    || ((known == PlayerData.SPRINTING_SPEED_BOOST) && ((float) modifier.getAmount() != known.getAmount()))) {
                 return null;
             }
 
-            sprintModifier = modifier;
+            clientModifiers.add(new AttributeModifierData(known.getId(), known.getName(), (float) modifier.getAmount(), known.getOperation(), known.getOperand(), known.isSerializable()));
         }
 
-        float walkingSpeed = currentSpeed;
-        if (sprintModifier != null) {
-            // MCBE: `SprintTriggerSystem::setSprinting` removes only `SharedModifiers::SPRINTING_BOOST`, so fold the other modifiers into walking speed.
-            final var walkingModifiers = new ArrayList<>(movement.getModifiers());
-            walkingModifiers.remove(sprintModifier);
-
-            final var walkingAttribute = new Attribute(movement.getType(), movement.getValue(), walkingModifiers);
-            walkingSpeed = calculateMovementSpeed(walkingAttribute);
-        } else if (walkingSpeed == geyserAttribute.getDefaultValue()) {
+        final float walkingSpeed = calculateMovementSpeed(new Attribute(movement.getType(), movement.getValue(), otherModifiers));
+        if (clientModifiers.isEmpty() && (walkingSpeed == geyserAttribute.getDefaultValue())) {
             return null;
         }
 
@@ -119,7 +121,7 @@ final class GeyserMovementAttributes extends JavaUpdateAttributesTranslator {
                 geyserAttribute.getName(),
                 geyserAttribute.getMinimum(), geyserAttribute.getMaximum(), currentSpeed,
                 geyserAttribute.getDefaultMinimum(), geyserAttribute.getDefaultMaximum(), walkingSpeed,
-                (sprintModifier == null) ? List.of() : List.of(PlayerData.SPRINTING_SPEED_BOOST)
+                clientModifiers
         );
     }
 
