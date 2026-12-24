@@ -341,9 +341,10 @@ public class TeleportHandler {
         }
         final StatusEffect levitation = player.getEffect(Effect.LEVITATION);
         if (levitation != null) {
-            // After the move the levitation keeps 0.8 of the velocity, also of a jump, a climb or a bounce, and adds 0.01 for each level, before the drag of the air.
-            final float levitated = Math.max(velocity.y, Math.max(maxY, lift)) * 0.8F + (levitation.getAmplifier() + 1) * 0.01F;
-            lift = Math.max(lift, water || lava || collided && climber ? levitated : levitated * player.getVerticalDrag());
+            // After the move, and before the drag of the air (a glide's drag comes before the move), the levitation keeps 0.8 of the velocity, also of a jump, a climb or a bounce, and adds 0.01 for each level.
+            final boolean glides = gliding && !water && !lava;
+            final float levitated = Math.max(glides ? maxY : Math.max(velocity.y, maxY), lift) * 0.8F + (levitation.getAmplifier() + 1) * 0.01F;
+            lift = Math.max(lift, water || lava || glides || collided && climber ? levitated : levitated * player.getVerticalDrag());
         }
         maxY = Math.max(maxY, lift);
         GeyserBoost.startEffect(player, startBox);
