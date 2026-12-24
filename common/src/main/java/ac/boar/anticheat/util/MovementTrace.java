@@ -163,7 +163,7 @@ public final class MovementTrace {
             this.correctionCooldown = player.getTeleportUtil().isCorrectionCooldown();
             this.insideUnloadedChunk = player.insideUnloadedChunk;
             this.inLoadingScreen = player.inLoadingScreen;
-            this.dead = player.dead;
+            this.dead = player.isDead();
             this.riding = player.getVehicleData() != null;
         }
 
