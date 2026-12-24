@@ -233,8 +233,8 @@ public final class EntityCache {
                 actor.onGround(), before);
     }
 
-    // Hands the boat from follower history to local control: the history restarts at the actor pose,
-    // and the interpolation and the pending server angles are cleared. Call it after captureBoatControlStartPose.
+    // Hands the vehicle from follower history to local control: the history restarts at the actor pose,
+    // and the interpolation and the pending server angles are cleared. For a boat, call it after captureBoatControlStartPose.
     public void resetToLocalControl(final FollowerHistory history) {
         if (history != null) {
             final FollowerHistory.ActorPose actor = this.actorPose(this.current.getPos());

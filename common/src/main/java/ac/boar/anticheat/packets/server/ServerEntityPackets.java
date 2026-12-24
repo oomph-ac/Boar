@@ -427,11 +427,10 @@ public class ServerEntityPackets {
         player.compensatedWorld.removeEntity(ack.uniqueEntityId(), ack.entity());
     }
 
-    // An ordinary move (not a teleport or forced move) of this boat while the player is its first passenger.
-    // Also true after an earlier ack in the same list ended that ride (afterRideClearedInList, set by LatencyUtil for the boat at the list start).
-    private static boolean ordinaryMoveOfPlayerBoat(final BoarPlayer player, final VehicleData vehicle, final EntityCache entity,
-            final boolean ordinaryActorMove, final EntityCache boat, final boolean afterRideClearedInList) {
-        return ordinaryActorMove && boat == entity && (afterRideClearedInList || VehicleData.isFirstPassengerOfBoat(player, vehicle, entity));
+    // An ordinary move (not a teleport or forced move) of the vehicle that the client drives, or drove when the packets of this answer came.
+    private static boolean ignoredMove(final BoarPlayer player, final VehicleData vehicle, final EntityCache entity,
+            final boolean ordinaryActorMove, final EntityCache moved, final boolean afterRideClearedInList) {
+        return ordinaryActorMove && moved == entity && (afterRideClearedInList || VehicleData.ignoresServerMoves(player, vehicle, entity));
     }
 
     public static void applyEntityInterpolate(final BoarPlayer player, final EntityInterpolateAck ack) {
@@ -441,7 +440,7 @@ public class ServerEntityPackets {
             if (ack.teleport() && vehicle != null && vehicle.mountedEntity == entity) {
                 vehicle.boatTakeover = null;
             }
-            final boolean playerBoatMove = ordinaryMoveOfPlayerBoat(player, vehicle, entity, ack.ordinaryActorMove(), ack.boat(), ack.afterRideClearedInList());
+            final boolean ignored = ignoredMove(player, vehicle, entity, ack.ordinaryActorMove(), ack.entity(), ack.afterRideClearedInList());
             boolean lerp = ack.lerp();
             Float posX = ack.posX(), posY = ack.posY(), posZ = ack.posZ();
             if (ack.fromMoveActorPacket()) {
@@ -464,9 +463,8 @@ public class ServerEntityPackets {
                 lerp = !playerActor || ack.lerp() && !(ack.teleport() && entity.getCurrent().getPos().squaredDistanceTo(destination) >= .25F);
                 // Not handled yet: player differences that depend on chunks. For now, ack.lerp keeps the choice made when the packet was sent.
             }
-            // The client keeps the last server packet to decode deltas (changes from the last position).
-            // But it ignores ordinary moves while it controls the boat itself.
-            entity.interpolate(posX, posY, posZ, lerp, !playerBoatMove);
+            // The client keeps the last server packet to decode deltas (changes from the last position), also of a move that it ignores.
+            entity.interpolate(posX, posY, posZ, lerp, !ignored);
             if (vehicle != null && vehicle.followerDeathAuthorized && entity == vehicle.mountedEntity && vehicle.followerDeathPosition != null
                     && vehicle.followerDeathPosition.distanceTo(entity.getAcknowledgedPositionTarget()) != 0) {
                 // Keep this set, even if another position packet moves the actor back to the death position in the same batch.
@@ -493,13 +491,13 @@ public class ServerEntityPackets {
                     }
                 }
             }
-            if (!playerBoatMove && ack.boat() == entity && lerp && entity.isLocallySimulatedBoat()) {
+            if (!ignored && ack.boat() == entity && lerp && entity.isLocallySimulatedBoat()) {
                 // A direct replacement sets position and rotation together.
                 // This old boat path does not copy the client's force-completion queued-target branch.
                 entity.setPendingServerAngles(new EntityCache.ServerAngles(entity.getPitch(), entity.getYaw(), entity.getHeadYaw()));
             }
             // The server's ground flag for the ack's own horse, still cached under its runtime ID. A teleport or force move sets it directly.
-            if (ack.fromMoveActorPacket() && ack.horse() == entity) {
+            if (!ignored && ack.fromMoveActorPacket() && ack.horse() == entity) {
                 entity.getHorseGround().serverMove(ack.onGround(), ack.teleport() || ack.forceMoveLocal());
             }
         }
@@ -527,7 +525,7 @@ public class ServerEntityPackets {
     // The history stamp is estimatedHandleNs, our guess of when the client handled the packet: max(list sent, last input), moved later toward the reply in replies-alone mode.
     private static void applyVehicleMove(final BoarPlayer player, final EntityCache cache, final FollowerMoveAck ack) {
         final VehicleData vehicle = player.getVehicleData();
-        if (ordinaryMoveOfPlayerBoat(player, vehicle, cache, ack.ordinaryActorMove(), ack.boat(), ack.afterRideClearedInList())) {
+        if (ignoredMove(player, vehicle, cache, ack.ordinaryActorMove(), ack.entity(), ack.afterRideClearedInList())) {
             return;
         }
 
@@ -544,7 +542,7 @@ public class ServerEntityPackets {
             cache.setActorHeadYaw(ack.headYaw());
         }
         // The client's "predicted" bit stays set until its first tick without control. Moves in that gap use the ordinary lerp.
-        if (cache.getVehicleType() == VehicleType.BOAT && cache.getFollowerHistory().isLocallyPredicted()) {
+        if (cache.getFollowerHistory().isLocallyPredicted()) {
             cache.setPendingServerAngles(new EntityCache.ServerAngles(ack.pitch(), ack.yaw(), ack.headYaw()));
             return;
         }
