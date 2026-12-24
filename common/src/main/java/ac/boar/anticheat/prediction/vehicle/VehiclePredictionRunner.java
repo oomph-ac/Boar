@@ -19,6 +19,8 @@ public class VehiclePredictionRunner {
 
     public void run() {
         final VehicleData vehicle = this.player.getVehicleData();
+        // The push of the blocks around a rider lasts for one tick, so only the last one of the ride reaches its first step on foot.
+        this.player.stateVector.velocity = Vec3.ZERO.clone();
         vehicle.seatedAtLink = false;
         vehicle.riderPrevFeet = vehicle.riderSeat == null ? null : PositionPassenger.feet(this.player);
         // A sliding clear is proposed for one input only (VehicleData.pendingSlidingClear). Start this input without one.

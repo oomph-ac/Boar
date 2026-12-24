@@ -41,7 +41,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | 27 | `TickMovementEffectsSystem, then Boar: the judge` | `LegacyAuthInputPackets.doPostPrediction` | `TickMovementEffectsSystem` for the glide, geyser and dolphin boosts (`BoarPlayer.postTick`); Boar for the offset, the checks and the accept | `TickMovementEffectsSystem::registerSystems` 1051dcf50 | yes |
 | 28 | `TickMobEffectsSystem` | `BoarPlayer.tickEffects` | `TickMobEffectsSystem` | `TickMobEffectsSystem::registerSystems` 1051dc17c | yes |
 
-Steps 12 to 23 and step 25 run only on the prediction path, but steps 14 and 17 run on every path on foot with the player's column loaded and no loading screen, step 16 on every path with that column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it, but counts the effects itself. For a teleport that the client took on a held input, step 9 also runs steps 14, 16 and 17.
+Steps 12 to 23 and step 25 run only on the prediction path, but steps 14 and 17 run on every path with the player's column loaded and no loading screen, step 16 on every path with that column loaded, and step 13 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 9) skips the steps after it, but counts the effects itself. For a teleport that the client took on a held input, step 9 also runs steps 14, 16 and 17.
 
 ## Inside step 13: PlayerTicker.tick
 

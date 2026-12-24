@@ -5,7 +5,6 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
-import ac.boar.anticheat.util.math.Vec3;
 
 // The server drives these rides (it moves the vehicle).
 // We keep the rider under a seat estimated from acked data. It is used for transitions (such as the exit start), and as the player position
@@ -32,7 +31,6 @@ public class FollowVehicleTicker extends VehicleTicker {
             cache = this.vehicle.matchesMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
         }
         this.vehicle.boarSimulatesRide = false;
-        this.player.stateVector.velocity = Vec3.ZERO.clone();
 
         if (cache == null || cache.getCurrent() == null) {
             this.vehicle.needsVehicleRestart = true;
