@@ -24,7 +24,7 @@ public final class BoatTakeoverTransition {
     private BoatTakeoverTransition(final BoarPlayer player, final EntityCache entity) {
         this.entity = entity;
         this.armTick = player.tick;
-        this.teleportAtArm = player.getTeleportUtil().getLastTeleportSince(Long.MIN_VALUE);
+        this.teleportAtArm = player.getTeleportUtil().getLastQueuedTeleport();
     }
 
     public static BoatTakeoverTransition arm(final BoarPlayer player, final VehicleData ride, final EntityCache entity) {

@@ -277,59 +277,34 @@ public class AuthInputPackets extends TeleportHandler {
     private boolean vehicleManagementSystems(final InputTick tick) {
         final BoarPlayer player = tick.player;
         final PlayerAuthInputPacket packet = tick.packet;
+        final boolean handlesTeleport = packet.getInputData().contains(PlayerAuthInputData.HANDLE_TELEPORT);
         if (player.getVehicleData() != null) {
             player.getVehicleData().updateFromInput(packet);
         }
         player.horseJumpInput.tick(player, packet.getTick(), packet.getInputData().contains(PlayerAuthInputData.JUMPING));
 
-        if (player.getVehicleData() != null) {
-            // Teleports are not handled while riding yet. Keep the last one for dismount.
-            final TeleportData accepted = player.getTeleportUtil().takeAcceptedTeleport();
-            if (accepted != null) {
-                player.getVehicleData().parkedTeleport = accepted;
+        final VehicleData ride = player.getVehicleData();
+        // The client gets off by itself before the server answers. A server's teleport that it has not handled yet comes later, on foot.
+        final ExitVehicleSystem.Exit localExit = ride == null ? null : localExit(player);
+        if (localExit != null) {
+            // horseJumpInput already has the client's reset from the leave request (VehiclePackets), so keep it.
+            leaveRide(player, localExit);
+            player.getMovementTrace().log("path: vehicle, the client left it on its own before the server answered, " + localExit);
+        } else if (player.isPassenger()) {
+            if (player.getTeleportUtil().takenBeforeAnswer(handlesTeleport, ride != null && VehicleTicker.clientSimulates(player, ride) && !ride.inputClaimsClientPrediction)) {
+                player.tickFollowerHistories(true);
+                player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
+                player.compensatedWorld.cleanChunksAtPlayerPosition();
+                player.tickEffects();
+                return false;
             }
-            // Still steering the vehicle after it, so it was not a dismount teleport.
-            if (player.getVehicleData().inputClaimsClientPrediction) {
-                player.getVehicleData().parkedTeleport = null;
-            }
-
-            // The client can leave on its own before the server answers, so check this before serverDismount.
-            // A server teleport the client has not handled yet comes later, on foot.
-            final ExitVehicleSystem.Exit localExit = localExit(player);
-            switch (localExit != null ? DismountState.LOCAL_EXIT : this.serverDismount(player, packet)) {
-                case LOCAL_EXIT -> {
-                    // horseJumpInput already has the client's reset from the leave request (VehiclePackets), so keep it.
-                    leaveRide(player, localExit);
-                    player.getMovementTrace().log("path: vehicle, the client left it on its own before the server answered, " + localExit);
-                }
-                case WAITING_FOR_TELEPORT -> {
-                    player.getVehicleData().heldTeleportHandled |= packet.getInputData().contains(PlayerAuthInputData.HANDLE_TELEPORT);
-                    player.tickFollowerHistories(true);
-                    player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
-                    player.compensatedWorld.cleanChunksAtPlayerPosition();
-                    player.tickEffects();
-                    return false;
-                }
-                case LEFT -> {
-                    final TeleportData teleport = player.getVehicleData().parkedTeleport;
-                    final boolean handledEarlier = player.getVehicleData().heldTeleportHandled
-                            && !packet.getInputData().contains(PlayerAuthInputData.HANDLE_TELEPORT);
-                    player.getVehicleData().invalidateJumpInputUnlessLeaving(player);
-                    player.setVehicleData(null);
-                    player.getTeleportUtil().apply(teleport);
-                    player.getMovementTrace().log("path: vehicle, left it with the dismount teleport " + teleport.getPosition());
-                    if (handledEarlier) {
-                        // The client handled the teleport on the input we held (it had HANDLE_TELEPORT, so that tick skipped travel).
-                        // Run that skipped tick now. This input then moves normally below.
-                        // In-game testing showed that without this, we also skipped travel on this input and fell one tick behind the client.
-                        this.processTeleport(player);
-                        this.entityInside(tick);
-                        this.blockClimber(tick);
-                        this.blockPosNotification(tick);
-                        player.getMovementTrace().log("path: the client handled the dismount teleport on the held input; ran that tick, now moving normally");
-                    }
-                }
-            }
+        } else if (player.getTeleportUtil().takeTickBeforeAnswer(handlesTeleport)) {
+            // That tick skipped travel. This input moves normally below.
+            this.processTeleport(player);
+            this.entityInside(tick);
+            this.blockClimber(tick);
+            this.blockPosNotification(tick);
+            player.getMovementTrace().log("path: the client handled the dismount teleport on the held input; ran that tick, now moving normally");
         }
         return true;
     }
@@ -353,17 +328,15 @@ public class AuthInputPackets extends TeleportHandler {
         }
         if (player.getVehicleData() != null) {
             player.standingInputs = 0;
-            // A rider with its chunk has a movement tick, which uses up the tick of a teleport.
-            if (!player.insideUnloadedChunk) {
-                player.getTeleportUtil().dropTeleportTick();
-            }
+            player.getTeleportUtil().tickRide();
             player.getMovementTrace().log("path: vehicle");
             new VehiclePredictionRunner(player).run();
             player.getVehicleData().seatedAtLink = false;
-        } else if (this.processTeleport(player)) {
-            player.getMovementTrace().log("path: teleport, skipped ordinary travel");
         } else if (player.staticSeat != null && player.staticSeat.prepare(player, packet)) {
             // Static seat does not move.
+            player.getTeleportUtil().tickRide();
+        } else if (this.processTeleport(player)) {
+            player.getMovementTrace().log("path: teleport, skipped ordinary travel");
         } else if (player.insideUnloadedChunk && !player.inLoadingScreen) {
             player.getMovementTrace().log("path: unloaded chunk, no movement expected");
             if (tick.prediction != null) {
@@ -507,10 +480,7 @@ public class AuthInputPackets extends TeleportHandler {
     // Null when the ride goes on.
     private static ExitVehicleSystem.Exit localExit(final BoarPlayer player) {
         final VehicleData vehicle = player.getVehicleData();
-        // A teleport that ends the ride leaves no exit to look for: any teleport of a rider that steers, else an ordinary one that names no vehicle.
-        final TeleportData teleport = vehicle.parkedTeleport;
-        final boolean teleportEndsRide = teleport != null && (VehicleTicker.clientSimulates(player, vehicle) || teleport.isOrdinaryTeleportForRide(vehicle));
-        if (!vehicle.pendingLeave || vehicle.inputClaimsClientPrediction || teleportEndsRide) {
+        if (!vehicle.pendingLeave || vehicle.inputClaimsClientPrediction) {
             return null;
         }
         final ExitVehicleSystem.Search search = VehiclePackets.exitSearch(player, vehicle);
@@ -519,33 +489,6 @@ public class AuthInputPackets extends TeleportHandler {
             player.getMovementTrace().log("ride: the rider asked to get off, and Boar has no place for it");
         }
         return exit;
-    }
-
-    private enum DismountState {
-        RIDING, WAITING_FOR_TELEPORT, LEFT, LOCAL_EXIT
-    }
-
-    // The client leaves a vehicle it simulates once it gets the dismount teleport. This can be some inputs before the server removes the link.
-    // After that, the client stops sending the predicted vehicle. If no server teleport came this ride, we keep simulating.
-    private DismountState serverDismount(final BoarPlayer player, final PlayerAuthInputPacket packet) {
-        final VehicleData vehicle = player.getVehicleData();
-        final boolean clientSimulates = VehicleTicker.clientSimulates(player, vehicle);
-        // A follower's normal MovePlayer teleport ends the ride before a later REMOVE link.
-        // Only a server teleport accepted for this exact ride allows this input.
-        if (!clientSimulates && !vehicle.inputClaimsClientPrediction && vehicle.parkedTeleport != null
-                && vehicle.parkedTeleport.isOrdinaryTeleportForRide(vehicle) && packet.getInputData().contains(PlayerAuthInputData.HANDLE_TELEPORT)) {
-            return DismountState.LEFT;
-        }
-        if (!clientSimulates || vehicle.inputClaimsClientPrediction) {
-            return DismountState.RIDING;
-        }
-
-        final TeleportUtil teleports = player.getTeleportUtil();
-        if (teleports.getPendingTeleports() > 0 && teleports.getLastTeleportSince(vehicle.mountTick) != null) {
-            return DismountState.WAITING_FOR_TELEPORT;
-        }
-
-        return vehicle.parkedTeleport != null && vehicle.parkedTeleport != vehicle.preDriverSwitchTeleport ? DismountState.LEFT : DismountState.RIDING;
     }
 
     public static void onMovePlayer(final BoarPlayer player, final BoarPacketContext context, final MovePlayerPacket packet) {
@@ -560,9 +503,7 @@ public class AuthInputPackets extends TeleportHandler {
             case RESPAWN -> TeleportData.Source.MOVE_PLAYER_RESPAWN;
             default -> TeleportData.Source.MOVE_PLAYER_TELEPORT;
         };
-        final TeleportData.MovePlayerContext moveContext = new TeleportData.MovePlayerContext(packet.getMode(), packet.getRidingRuntimeEntityId(),
-                packet.getTick(), player.getVehicleData());
-        player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), packet.isOnGround(), source, moveContext));
+        player.getTeleportUtil().queue(new TeleportData(new Vec3(packet.getPosition()), packet.isOnGround(), source, packet.getRidingRuntimeEntityId()));
     }
 
     public static void onChangeDimension(final BoarPlayer player, final BoarPacketContext context, final ChangeDimensionPacket packet) {

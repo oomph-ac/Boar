@@ -42,7 +42,6 @@ public class TeleportHandler {
         final TeleportUtil teleports = player.getTeleportUtil();
         final TeleportData data = teleports.takeAcceptedTeleport();
         if (data != null) {
-            player.staticSeat = null;
             player.fallDistance.fallDistance = 0;
             teleports.markCorrected();
             player.getMovementTrace().log("teleport: accepted source=" + data.getSource()

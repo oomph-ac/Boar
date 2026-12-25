@@ -11,7 +11,6 @@ import ac.boar.anticheat.entity.component.MobIsJumpingFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
-import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.vector.Vector2f;
@@ -158,16 +157,6 @@ public class VehicleData {
     public Vector2f motion = Vector2f.ZERO;
     public boolean up, paddleLeft, paddleRight, jumping, prevJumping;
 
-    // The last teleport accepted while riding. It is applied on the dismount if it was the last one sent before it.
-    public TeleportData parkedTeleport;
-    // An input we held while waiting for the dismount teleport ack (AuthInputPackets, WAITING_FOR_TELEPORT) had HANDLE_TELEPORT.
-    // The client handled the teleport on that input, so the later LEFT input must not skip its own travel.
-    public boolean heldTeleportHandled;
-    // An older teleport from a passenger must not mean a dismount when control changes.
-    // Keep the object for an explicit REMOVE ack, which has its own matching rule.
-    public TeleportData preDriverSwitchTeleport;
-
-    public long mountTick;
     public boolean horseJumpKnown;
 
     // Client-local standing and stand sliding. Null means we have seen no state for this ride.
