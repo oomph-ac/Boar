@@ -16,7 +16,6 @@ public record EntityInterpolateAck(
         Float yaw,
         Float headYaw,
         boolean lerp,
-        boolean afterRideClearedInList,
         boolean fromMoveActorPacket,
         boolean teleport,
         boolean forceMoveLocal,
@@ -26,11 +25,6 @@ public record EntityInterpolateAck(
         Vec3 previousServerPosition,
         float[] previousWire
 ) implements Acknowledgment {
-
-    public EntityInterpolateAck withRideClearedInList() {
-        return new EntityInterpolateAck(this.entity, this.posX, this.posY, this.posZ, this.pitch, this.yaw, this.headYaw, this.lerp, true,
-                this.fromMoveActorPacket, this.teleport, this.forceMoveLocal, this.forceCompletion, this.onGround, this.previousServerPosition, this.previousWire);
-    }
 
     public EntityCache boat() {
         return this.entity.getVehicleType() == VehicleType.BOAT ? this.entity : null;

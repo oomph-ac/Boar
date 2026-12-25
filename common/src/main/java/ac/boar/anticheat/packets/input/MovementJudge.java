@@ -102,7 +102,7 @@ final class MovementJudge {
 
         final var vehicle = player.getVehicleData();
         if (vehicle != null && vehicle.type == VehicleType.HORSE) {
-            vehicle.finishSlidingClear(acceptPosition && player.claim.vehicle() && vehicle.matchesMountedEntity(player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId)));
+            vehicle.finishSlidingClear(acceptPosition && player.claim.vehicle() && vehicle.isMountedEntity(player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId)));
         }
 
         if (player.disableMitigations()) {

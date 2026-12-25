@@ -25,9 +25,9 @@ public class FollowVehicleTicker extends VehicleTicker {
         }
 
         EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
-        if (!this.vehicle.matchesMountedEntity(cache)) {
+        if (!this.vehicle.isMountedEntity(cache)) {
             this.vehicle.needsVehicleRestart = true;
-            cache = this.vehicle.matchesMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
+            cache = this.vehicle.isMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
         }
         this.vehicle.boarSimulatesRide = false;
 
@@ -37,7 +37,7 @@ public class FollowVehicleTicker extends VehicleTicker {
             return;
         }
 
-        this.vehicle.actorRotation.yaw = PositionPassenger.holdOnShownVehicle(this.player, cache);
+        this.vehicle.actorRotation.yaw = PositionPassenger.holdOnShownVehicle(this.player, cache, this.player.tick);
         this.player.getMovementTrace().log("follow: server-driven seat=" + this.vehicle.riderSeat + " client=" + this.player.claim.position());
     }
 

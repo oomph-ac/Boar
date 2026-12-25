@@ -53,7 +53,7 @@ public final class HorseJumpInput {
         }
         final VehicleData vehicle = player.getVehicleData();
         final EntityCache cache = vehicle == null ? null : player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
-        final boolean controlling = vehicle != null && !vehicle.pendingLeave && vehicle.type == VehicleType.HORSE && vehicle.matchesMountedEntity(cache)
+        final boolean controlling = vehicle != null && !vehicle.pendingLeave && vehicle.type == VehicleType.HORSE && vehicle.isMountedEntity(cache)
                 && cache.isControlledBy(player.uniqueEntityId) && VehicleTicker.clientSimulates(player, vehicle);
         // Without IN_CLIENT_PREDICTED_IN_VEHICLE the client neither charges nor releases a jump (RideJumpTriggerSystem::tickPassengerJumpTriggerSystem 0x104c0b6b8).
         final boolean gate = controlling && player.claim.vehicle() && HorseJumpPhysics.hasControlFlag(cache) && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
@@ -78,10 +78,7 @@ public final class HorseJumpInput {
                 this.bar = old < 9 ? (float) this.counter * 0.1F : (2.0F / (float) (old - 8)) * 0.1F + 0.8F;
                 this.barKnown = this.counterKnown;
             } else {
-                // VehicleData.matchesMountedEntity(null) is false.
-                if (vehicle.matchesMountedEntity(vehicle.mountedEntity)) {
-                    vehicle.mountedEntity.getHorseImmobility().markSlidingPossible();
-                }
+                vehicle.mountedEntity.getHorseImmobility().markSlidingPossible();
                 this.counter = -10;
                 this.counterKnown = true;
                 if (this.barKnown) {
