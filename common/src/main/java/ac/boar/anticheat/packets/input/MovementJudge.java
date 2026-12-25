@@ -54,8 +54,9 @@ final class MovementJudge {
 
     static void judge(final BoarPlayer player, final PlayerAuthInputPacket packet) {
         final MovingBody body = player.judged();
-        final boolean driverSwitchRider = player.getVehicleData() != null && player.getVehicleData().isDriverSwitchRiderTick(player.tick);
-        if (VehicleTicker.serverDriven(player, player.getVehicleData()) || driverSwitchRider) {
+        final VehicleData ride = player.getVehicleData();
+        final boolean driverSwitchRider = ride != null && ride.isDriverSwitchRiderTick(player.tick);
+        if (ride != null && !VehicleTicker.clientSimulates(ride) || driverSwitchRider) {
             // The server places the rider. Do not correct the rider's client view. Do not use that view as the position or velocity after the ride.
             player.getTeleportUtil().updateLastKnownValid(body.nativePosition());
             player.getMovementTrace().log(driverSwitchRider ? "post: boat driver switch rider, kept acknowledged seat"
@@ -102,7 +103,7 @@ final class MovementJudge {
 
         final var vehicle = player.getVehicleData();
         if (vehicle != null && vehicle.type == VehicleType.HORSE) {
-            vehicle.finishSlidingClear(acceptPosition && player.claim.vehicle() && vehicle.isMountedEntity(player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId)));
+            vehicle.finishSlidingClear(acceptPosition && player.claim.vehicle());
         }
 
         if (player.disableMitigations()) {
@@ -142,7 +143,7 @@ final class MovementJudge {
             final boolean repairVelocityMatches = velocity.x == claimed.x && velocity.y == claimed.y && velocity.z == claimed.z;
 
             if (vehicle != null && vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.inputClaimsClientPrediction
-                    && vehicle.predictedVehicleUniqueId == vehicle.vehicleUniqueId && !vehicle.invalidVehicleInput && acceptPosition
+                    && vehicle.predictedVehicleUniqueId == vehicle.mountedEntity.getUniqueId() && !vehicle.invalidVehicleInput && acceptPosition
                     && repairVelocityMatches) {
                 // End the repair only after we accept the boat-format result. The input flag arriving is not enough.
                 vehicle.awaitingBoatFormatInput = false;

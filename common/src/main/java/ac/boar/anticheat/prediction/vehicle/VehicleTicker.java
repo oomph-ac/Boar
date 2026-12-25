@@ -15,26 +15,10 @@ import lombok.RequiredArgsConstructor;
 public abstract class VehicleTicker {
     protected final BoarPlayer player;
     protected final VehicleData vehicle;
-    private boolean held;
 
     public abstract void tick();
 
     public abstract String name();
-
-    // We have no vehicle entity to simulate (none cached), or cannot tell if the server drives a horse the client drove.
-    // Hold the vehicle still and let the offset check correct the client. needsVehicleRestart makes VehiclePredictionRunner
-    // start the ride again from the entity when it is back.
-    // Not seen in in-game testing: there the vehicle arrived before the link, and removing a ridden vehicle ended the ride first.
-    // Not tested: servers that do this in another order.
-    protected final void holdWithoutVehicle(final String reason) {
-        this.held = true;
-        this.vehicle.needsVehicleRestart = true;
-        this.vehicle.yawVelocity = 0;
-        this.vehicle.setOnGround(false);
-        this.vehicle.setBox(null);
-        this.player.mover().setVelocity(Vec3.ZERO.clone());
-        this.player.getMovementTrace().log("vehicle: held still, " + reason);
-    }
 
     // No horse travel this tick: drop a pending forced move (logged with reason), clear horseGroundFromTravel, and the stand state becomes unknown.
     // groundActor: the horse whose ground state becomes unknown too, or null to keep it.
@@ -54,19 +38,12 @@ public abstract class VehicleTicker {
         }
     }
 
-    // Whether this tick held the vehicle still instead of simulating it.
-    public final boolean held() {
-        return this.held;
-    }
-
     // Stores the tick's result as the pose of the tracked vehicle.
     protected final void publishActor(final EntityCache cache, final Vec3 previousPosition) {
-        if (this.vehicle.isLiveMount(this.player, cache) && cache.getCurrent() != null) {
-            cache.getCurrent().setSimulatedState(previousPosition, this.vehicle.body.position(), this.vehicle.box());
-            cache.setActorPitch(this.vehicle.actorRotation.pitch);
-            cache.setActorYaw(this.vehicle.actorRotation.yaw);
-            cache.setActorOnGround(this.vehicle.isOnGround());
-        }
+        cache.getCurrent().setSimulatedState(previousPosition, this.vehicle.body.position(), this.vehicle.box());
+        cache.setActorPitch(this.vehicle.actorRotation.pitch);
+        cache.setActorYaw(this.vehicle.actorRotation.yaw);
+        cache.setActorOnGround(this.vehicle.isOnGround());
     }
 
     // A block the vehicle is inside sets the slowdown for its next move (VehicleData.slowdown).
@@ -115,50 +92,15 @@ public abstract class VehicleTicker {
     // True when the client simulates the vehicle and sends its position. Corrections then go to the vehicle.
     // Based on the server link and the vehicle flags, not on which ticker we run (SetShouldBeSimulatedSystem).
     // This is the driver of a boat, or of a tamed and saddled horse.
-    public static boolean clientSimulates(final BoarPlayer player, final VehicleData vehicle) {
-        if (!vehicle.driver) {
-            return false;
-        }
-
-        if (vehicle.type == VehicleType.BOAT) {
-            return true;
-        }
-
-        final EntityCache cache = player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
-        if (vehicle.type != VehicleType.HORSE || cache == null) {
-            return false;
-        }
-
-        return cache.isTamedAndSaddled();
-    }
-
-    // The server link and control state say who is in charge. A missing horse cache means we do not know.
-    // It does not give the client permission to skip prediction.
-    public static boolean serverDriven(final BoarPlayer player, final VehicleData vehicle) {
-        if (vehicle == null) {
-            return false;
-        }
-        if (!vehicle.driver) {
-            return true;
-        }
-        if (vehicle.type == VehicleType.BOAT) {
-            return false;
-        }
-        if (vehicle.type != VehicleType.HORSE) {
-            return true;
-        }
-        final EntityCache cache = player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
-        if (!vehicle.isMountedEntity(cache) || cache.getMetadata().getFlags() == null) {
-            return false;
-        }
-        return !cache.isTamedAndSaddled();
+    public static boolean clientSimulates(final VehicleData vehicle) {
+        return vehicle.driver && (vehicle.type == VehicleType.BOAT || vehicle.type == VehicleType.HORSE && vehicle.mountedEntity.isTamedAndSaddled());
     }
 
     public static VehicleTicker forVehicle(final BoarPlayer player, final VehicleData vehicle) {
         return switch (vehicle.type) {
             case BOAT -> vehicle.driver ? new BoatTicker(player, vehicle) : new FollowVehicleTicker(player, vehicle);
             // The client simulates a tamed and saddled horse it steers. Any other horse ride is server driven.
-            case HORSE -> clientSimulates(player, vehicle) ? new HorseTicker(player, vehicle) : new FollowVehicleTicker(player, vehicle);
+            case HORSE -> clientSimulates(vehicle) ? new HorseTicker(player, vehicle) : new FollowVehicleTicker(player, vehicle);
             // Server driven: the rider follows the vehicle.
             case CAMEL, PIG, STRIDER, MINECART, LLAMA, HAPPY_GHAST, OTHER -> new FollowVehicleTicker(player, vehicle);
         };

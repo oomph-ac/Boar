@@ -262,19 +262,12 @@ public class BlockBreak extends BaseCheck {
         return false;
     }
 
-    // Keeps this action, which Boar drops as out of reach, to report at the end of the input: outside creative, and unless Boar holds the player as a rider with no
-    // vehicle to move it. The creative pick range is 12.0 (GameMode::getPickRange 0x1093574e4), as far as RANGE, which leaves no margin for eyes of Boar's that differ
-    // from the client's; the survival one is at most 6.7. A rider Boar holds where it was may be wherever its vehicle took it.
+    // Keeps this action, which Boar drops as out of reach, to report at the end of the input, outside creative. The creative pick range is 12.0 (GameMode::getPickRange 0x1093574e4), as far as RANGE, which leaves no margin for eyes of Boar's that differ from the client's; the survival one is at most 6.7.
     private void dropsOutOfReach(final Vector3i position, final String message) {
         this.outOfReachBlock = position;
-        if (player.actorGameType.gameType != GameType.CREATIVE && !this.holdsRider()) {
+        if (player.actorGameType.gameType != GameType.CREATIVE) {
             this.outOfReach.add(new OutOfReach(position, message));
         }
-    }
-
-    // Whether Boar holds a rider where it was, with no vehicle to move it
-    private boolean holdsRider() {
-        return player.getVehicleData() != null && player.getVehicleData().needsVehicleRestart;
     }
 
     // Keeps this block as one whose break the client may have where Boar has none, with this progress and fastest rate from a start this many ticks ago. Another drop
@@ -672,11 +665,9 @@ public class BlockBreak extends BaseCheck {
     // move too. The client may have picked a block from where the move took it.
     public void endInput() {
         this.inputEndEyes = this.eyes();
-        if (!this.holdsRider()) {
-            for (final OutOfReach action : this.outOfReach) {
-                if (!inRange(action.block(), this.inputEndEyes)) {
-                    this.fail(action.message());
-                }
+        for (final OutOfReach action : this.outOfReach) {
+            if (!inRange(action.block(), this.inputEndEyes)) {
+                this.fail(action.message());
             }
         }
         this.outOfReach.clear();

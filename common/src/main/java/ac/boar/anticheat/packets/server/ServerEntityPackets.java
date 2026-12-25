@@ -54,7 +54,7 @@ public class ServerEntityPackets {
         if (player.serverVehicleId != null && player.serverVehicleId == packet.getUniqueEntityId()) {
             player.serverVehicleId = null;
         }
-        player.sendLatencyStack(new EntityRemoveAck(packet.getUniqueEntityId(), entity));
+        player.sendLatencyStack(new EntityRemoveAck(entity));
     }
 
     public void onAdd(final BoarPlayer player, final BoarPacketContext context, final AddEntityPacket packet) {
@@ -229,7 +229,6 @@ public class ServerEntityPackets {
     // Returns the new actor, or null when Boar does not track it.
     private EntityCache handleEntityAdd(final BoarPlayer player, final String identifier, final long runtimeId, final long uniqueId, final Vector3f rawPosition,
                                         final EntityDataMap metadata, final float pitch, final float yaw, final float headYaw) {
-        final EntityCache previous = player.compensatedWorld.getTrackedEntity(runtimeId);
         final CompensatedWorld.ReplacedEntity replaced = player.compensatedWorld.replacedByAdd(runtimeId, uniqueId);
         final EntityCache entity = player.compensatedWorld.addToCache(player, identifier, runtimeId, uniqueId);
         if (entity == null) {
@@ -253,12 +252,6 @@ public class ServerEntityPackets {
         if (entity.getVehicleType() == VehicleType.HORSE) {
             entity.getHorseJumpEffect().trackSpawn();
             entity.getHorseGround().spawnOnGround();
-            if (previous == null || previous.getUniqueId() != uniqueId || previous.isRemovalSent()) {
-                entity.getHorseImmobility().prepareFreshSpawn();
-            } else {
-                // AddActor came again for an entity that is still alive. Keep its old immobility state, so its pending requests and cleanups are not lost.
-                entity.setHorseImmobility(previous.getHorseImmobility());
-            }
         }
 
         // The entity stays hidden from checks and prediction until the client acknowledges the
@@ -330,28 +323,33 @@ public class ServerEntityPackets {
     }
 
     public static void applyAddEntity(final BoarPlayer player, final AddEntityAck ack) {
-        // ack.entity() is never null: ServerEntityPackets.handleEntityAdd returns before it sends this ack when addToCache gives null.
-        ack.entity().getHorseImmobility().acceptSpawn();
+        // The client first removes an actor that it already has under the same unique ID (ClientActorManagerProxy::validate 10975cc3c). Boar has one actor for each runtime ID too.
+        remove(player, player.compensatedWorld.getEntityByUniqueId(ack.entity().getUniqueId()));
+        remove(player, player.compensatedWorld.getEntity(ack.entity().getRuntimeId()));
         player.compensatedWorld.promoteEntity(ack.entity());
     }
 
     public static void applyEntityRemove(final BoarPlayer player, final EntityRemoveAck ack) {
-        final VehicleData vehicle = player.getVehicleData();
-        if (ack.entity() != null && vehicle != null && vehicle.vehicleUniqueId == ack.uniqueEntityId()
-                && player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId) == ack.entity()) {
-            player.horseJumpInput.invalidate();
-            endRide(player, vehicle, true, false);
+        remove(player, ack.entity());
+    }
+
+    private static void remove(final BoarPlayer player, final EntityCache entity) {
+        if (entity == null) {
+            return;
         }
-        if (ack.entity() != null) {
-            // The riders of a removed vehicle are on foot, also without a link that says so.
-            for (final EntityCache.Passenger passenger : ack.entity().getPassengers()) {
-                final EntityCache rider = player.compensatedWorld.getTrackedEntityByUniqueId(passenger.riderUniqueId());
-                if (rider != null) {
-                    rider.leaveVehicle(ack.uniqueEntityId());
-                }
+        final VehicleData ride = player.getVehicleData();
+        if (ride != null && ride.mountedEntity == entity) {
+            player.horseJumpInput.invalidate();
+            endRide(player, ride, true, false);
+        }
+        // The riders of a removed vehicle are on foot, also without a link that says so.
+        for (final EntityCache.Passenger passenger : entity.getPassengers()) {
+            final EntityCache rider = player.compensatedWorld.getTrackedEntityByUniqueId(passenger.riderUniqueId());
+            if (rider != null) {
+                rider.leaveVehicle(entity.getUniqueId());
             }
         }
-        player.compensatedWorld.removeEntity(ack.uniqueEntityId(), ack.entity());
+        player.compensatedWorld.removeEntity(entity);
     }
 
     // An ordinary move (not a teleport or forced move) of the vehicle that the client drives.
@@ -394,13 +392,13 @@ public class ServerEntityPackets {
             entity.interpolate(posX, posY, posZ, lerp, !ignored);
             // These fields keep the server rotation the client acknowledged. The rotation of the driven actor lives in VehicleData.
             entity.applyRotation(ack.pitch(), ack.yaw(), ack.headYaw());
-            if (ack.fromMoveActorPacket() && ack.horse() == entity && vehicle != null && vehicle.isMountedEntity(entity)) {
+            if (ack.fromMoveActorPacket() && ack.horse() == entity && vehicle != null && vehicle.mountedEntity == entity) {
                 if (ack.forceCompletion()) {
                     vehicle.horseForcedCompletionSeen = true;
                     vehicle.horseForcedMove = null;
                     player.getMovementTrace().log("horse forced move: declined force-completion for this ride");
                 } else if (!ack.ordinaryActorMove()) {
-                    if (vehicle.horseForcedCompletionSeen || vehicle.ticks <= 0 || !VehicleTicker.clientSimulates(player, vehicle)
+                    if (vehicle.horseForcedCompletionSeen || vehicle.ticks <= 0 || !VehicleTicker.clientSimulates(vehicle)
                             || !entity.hasFirstPlayerPassenger(player.uniqueEntityId)) {
                         vehicle.horseForcedMove = null;
                         player.getMovementTrace().log("horse forced move: declined control, mount phase or completion");

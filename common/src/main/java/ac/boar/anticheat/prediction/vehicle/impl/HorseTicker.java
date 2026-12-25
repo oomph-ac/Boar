@@ -30,9 +30,6 @@ import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 // climb out of liquid, then the blocks the horse is inside.
 // If we cannot tell how strong a charged jump was, we try each possible launch and keep the closest. The normal collision and offset checks still run.
 // Not simulated: a horse whose minecraft:movement attribute is missing (see notSimulated).
-// Only VehicleTicker.forVehicle builds this ticker, and only when clientSimulates is true. So for the whole tick(): the rider is the driver,
-// the horse entity is cached (never null), and it is TAMED and SADDLED. VehiclePredictionRunner.run also sets needsVehicleRestart to false
-// before tick() when the entity is cached. Nothing in tick() changes these.
 public class HorseTicker extends VehicleTicker {
 
     private static final float STRAFE_SCALE = 0.5F;
@@ -67,8 +64,8 @@ public class HorseTicker extends VehicleTicker {
     // The horse took a step towards a server move in this tick.
     private boolean serverStepApplied;
     // For a grounded horse with the NO_AI flag (see noAiMode): which client outcomes we try. NORMAL: travel only. IMMOBILE: the horse stays still.
-    // INPUT_AND_IMMOBILE: travel with the rider input, or still. ALL_AND_IMMOBILE: travel with or without the input, or still.
-    private enum NoAiMode { NORMAL, IMMOBILE, INPUT_AND_IMMOBILE, ALL_AND_IMMOBILE }
+    // INPUT_AND_IMMOBILE: travel with the rider input, or still.
+    private enum NoAiMode { NORMAL, IMMOBILE, INPUT_AND_IMMOBILE }
     private NoAiMode noAiMode = NoAiMode.NORMAL;
     private Immobile immobileTrial;
     private float travelYaw, travelPitch;
@@ -84,7 +81,7 @@ public class HorseTicker extends VehicleTicker {
 
     @Override
     public void tick() {
-        final EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
+        final EntityCache cache = this.vehicle.mountedEntity;
         this.firstTick = this.vehicle.ticks == 0 || !this.vehicle.clientSimulatesRide;
         if (this.firstTick) {
             this.start(cache);
@@ -207,7 +204,7 @@ public class HorseTicker extends VehicleTicker {
         if (this.noAiMode != NoAiMode.NORMAL) {
             this.immobileTrial = new Immobile();
         }
-        final boolean controls = steered && !this.vehicle.pendingLeave && this.vehicle.isMountedEntity(cache) && cache.isControlledBy(this.player.uniqueEntityId)
+        final boolean controls = steered && !this.vehicle.pendingLeave
                 && HorseJumpPhysics.hasControlFlag(cache) && cache.hasFlag(EntityFlag.CAN_POWER_JUMP)
                 && cache.getAttributes().containsKey("minecraft:horse.jump_strength");
         final boolean unknownRelease = unknownJump && release && this.vehicle.isOnGround() && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
@@ -263,9 +260,7 @@ public class HorseTicker extends VehicleTicker {
         if (move == null) {
             return;
         }
-        // clientSimulates is true for the whole tick (see the class comment).
-        if (!this.vehicle.isMountedEntity(cache) || this.vehicle.horseForcedCompletionSeen
-                || !cache.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
+        if (this.vehicle.horseForcedCompletionSeen || !cache.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
             VehicleTicker.dropHorseForcedMove(this.player, this.vehicle, "ride or control changed");
             return;
         }
@@ -355,14 +350,10 @@ public class HorseTicker extends VehicleTicker {
         if (!cache.hasFlag(EntityFlag.NO_AI) || !provenGround) {
             return NoAiMode.NORMAL;
         }
-        final var history = cache.getHorseImmobility();
-        if (!history.slidingPossible() && !history.mobJumpingPossible()) {
+        if (!cache.isHorseSlidingPossible()) {
             return NoAiMode.IMMOBILE;
         }
-        if (Boolean.TRUE.equals(this.vehicle.horseStandSliding)) {
-            return NoAiMode.NORMAL;
-        }
-        return history.mobJumpingPossible() ? NoAiMode.ALL_AND_IMMOBILE : NoAiMode.INPUT_AND_IMMOBILE;
+        return Boolean.TRUE.equals(this.vehicle.horseStandSliding) ? NoAiMode.NORMAL : NoAiMode.INPUT_AND_IMMOBILE;
     }
 
     private float distanceSquared(final Outcome prediction) {
@@ -522,8 +513,7 @@ public class HorseTicker extends VehicleTicker {
             this.vehicle.body.setVelocity(Vec3.ZERO.clone());
             this.vehicle.horseGroundFromTravel = true;
             endStandSliding();
-            this.player.getMovementTrace().log("horse noai: immobile=true slidingPossible=" + cache.getHorseImmobility().slidingPossible()
-                    + " mobJumpingPossible=" + cache.getHorseImmobility().mobJumpingPossible());
+            this.player.getMovementTrace().log("horse noai: immobile=true slidingPossible=" + cache.isHorseSlidingPossible());
             return;
         }
         if (this.invalidateJumpOnTravel) {
@@ -572,7 +562,7 @@ public class HorseTicker extends VehicleTicker {
         final boolean landed = cache.getHorseGround().travel(result.requestedMovement().y, moved.y, simulation.collisionKnown());
         endStandSliding();
         // driver, TAMED and SADDLED hold for the whole tick (see the class comment).
-        if (landed && this.vehicle.isMountedEntity(cache) && cache.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
+        if (landed && cache.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
             this.vehicle.horseLanded();
         }
 
