@@ -1,6 +1,5 @@
 package ac.boar.anticheat.prediction.ticker.base;
 
-import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.VerticalCollisionFlagComponent;
@@ -9,23 +8,13 @@ import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.collision.Collider;
 import ac.boar.anticheat.collision.MovementCollision;
+import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
-import ac.boar.anticheat.data.Fluid;
-import ac.boar.anticheat.data.FluidState;
-import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.player.BoarPlayer;
-import ac.boar.anticheat.util.math.Box;
-import ac.boar.anticheat.util.math.Direction;
 import ac.boar.anticheat.util.math.Vec3;
-import ac.boar.mappings.block.Blocks;
-import ac.boar.mappings.block.Properties;
 import lombok.RequiredArgsConstructor;
 
-import java.util.ArrayList;
-import java.util.List;
-import org.cloudburstmc.math.GenericMath;
-import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.codec.v975.Bedrock_v975;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -45,239 +34,14 @@ public class EntityTicker {
     public void baseTick() {
         player.inBlockState = null;
 
-        this.updateHeadInWater(this.updateWaterState());
+        LiquidPhysicsSystem.senseEyes(player, LiquidPhysicsSystem.senseWater(player));
         this.updateSwimming();
-    }
-
-    protected void updateHeadInWater(final boolean waterFound) {
-        player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, false);
-        // ref from LiquidPhysicsSystem::_liquidBlockFetch and UnderWaterSensingSystem::doUnderWaterSensing
-        if (!waterFound) {
-            player.getMovementTrace().log("head water: body contact=false, headInWater=false");
-            return;
-        }
-
-        final float headY = this.headY();
-        final Vector3i cell = this.headCell();
-        final BoarBlockState block = player.compensatedWorld.getLiquidBlockState(cell.getX(), cell.getY(), cell.getZ());
-        if (!block.is(Blocks.WATER)) {
-            player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
-                    + "] cell=" + cell + " layer=" + block.getLayer()
-                    + " block=" + block.block() + " sampleOffset=" + player.headSampleOffsetY + " headInWater=false");
-            return;
-        }
-
-        // UnderWaterSensingSystem::doUnderWaterSensing
-        final int rawDepth = block.get(Properties.LEVEL);
-        final int n = rawDepth < 8 ? rawDepth + 1 : 1;
-        final float surfaceY = (float) (cell.getY() + 1) - ((float) n / 9.0F - 0.11111111F);
-        player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, headY < surfaceY);
-        player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
-                + "] cell=" + cell + " layer=" + block.getLayer()
-                + " rawDepth=" + rawDepth + " surfaceY=" + surfaceY + " sampleOffset=" + player.headSampleOffsetY
-                + " currentOffset=" + player.vanillaOffset.vanillaOffsetY + " previousOffset=" + player.vanillaOffset.previousVanillaOffsetY
-                + " headInWater=" + player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE));
-    }
-
-    // The height of the client's eyes
-    private float headY() {
-        return player.nativeOriginY - player.headSampleOffsetY;
-    }
-
-    // The cell of the client's eyes
-    protected final Vector3i headCell() {
-        return Vector3i.from(GenericMath.floor(player.stateVector.position.x), GenericMath.floor(this.headY()), GenericMath.floor(player.stateVector.position.z));
     }
 
     private void updateSwimming() {
         if (player.actorDataFlag.has(EntityFlag.SWIMMING)) {
             player.actorDataFlag.set(EntityFlag.SWIMMING, player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && player.getVehicleData() == null);
         }
-    }
-
-    private record FluidFlowEntry(FluidState state, Vector3i position, int boundaryFaces) {
-    }
-
-    private record FluidContact(boolean found, float height) {
-    }
-
-    // Returns whether water was found, with lava or not. With lava in the box too the player is only in lava (InWaterSensingSystem::doInWaterSensing 104a53828), but its eyes can still be in the water.
-    private boolean updateWaterState() {
-        player.fluidHeight.clear();
-        player.selectedFluid = Fluid.EMPTY;
-        player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, false);
-        if (player.isRegionUnloaded()) {
-            return false;
-        }
-
-        // LiquidPhysicsSystem::_liquidBlockFetch
-        final List<FluidFlowEntry> entries = new ArrayList<>();
-        final FluidContact lava = this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.LAVA, entries, true);
-        final FluidContact water = this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.WATER, lava.found() ? null : entries, true);
-        player.fluidHeight.put(Fluid.LAVA, lava.height());
-        player.fluidHeight.put(Fluid.WATER, water.height());
-        player.selectedFluid = lava.found() ? Fluid.LAVA : water.found() ? Fluid.WATER : Fluid.EMPTY;
-        player.entityContext.addOrRemoveComponent(WasInWaterFlagComponent.TYPE, player.selectedFluid == Fluid.WATER);
-        if (player.selectedFluid == Fluid.WATER) {
-            player.fallDistance.fallDistance = 0;
-        } else if (player.selectedFluid == Fluid.LAVA) {
-            // LavaResetFallDistanceSystem (104acb4e4)
-            player.fallDistance.fallDistance *= 0.5F;
-        }
-        this.applyFluidPush(entries);
-        return water.found();
-    }
-
-    // Returns false when the push is skipped since the fluid state is not updated in that case
-    public boolean applyWaterPushAfterTeleport() {
-        if (this.player.getVehicleData() != null || this.player.isRegionUnloaded()
-                || this.gatherFluid(this.player.aabbShape.boundingBox, Fluid.LAVA, null, true).found()) {
-            return false;
-        }
-        this.updateWaterState();
-        return true;
-    }
-
-    private FluidContact gatherFluid(final Box bounds, final Fluid tag, final List<FluidFlowEntry> entries, final boolean trace) {
-        // LiquidPhysicsSystem::_liquidBlockFetch
-        final Box box = tag == Fluid.LAVA ? contractForFluidScan(bounds, 0.1F, 0.4F, 0.1F) : contractForFluidScan(bounds, 0.001F, 0.401F, 0.001F);
-        final int minX = GenericMath.floor(box.minX), endX = GenericMath.floor(box.maxX + 1.0F);
-        final int minY = GenericMath.floor(box.minY), endY = GenericMath.floor(box.maxY + 1.0F);
-        final int minZ = GenericMath.floor(box.minZ), endZ = GenericMath.floor(box.maxZ + 1.0F);
-        boolean found = false;
-        float height = Float.MIN_VALUE;
-        final StringBuilder hits = trace && Boar.getConfig().debugMode() ? new StringBuilder() : null;
-
-        for (int y = minY; y < endY; y++) {
-            for (int z = minZ; z < endZ; z++) {
-                for (int x = minX; x < endX; x++) {
-                    final FluidState state = player.compensatedWorld.getLiquidBlockState(x, y, z).getFluidState(0);
-                    if (state.fluid() != tag) {
-                        continue;
-                    }
-                    if (entries != null) {
-                        int faces = 0;
-                        if (z == minZ) faces |= 1 << Direction.NORTH.ordinal();
-                        if (z == endZ - 1) faces |= 1 << Direction.SOUTH.ordinal();
-                        if (x == minX) faces |= 1 << Direction.WEST.ordinal();
-                        if (x == endX - 1) faces |= 1 << Direction.EAST.ordinal();
-                        entries.add(new FluidFlowEntry(state, Vector3i.from(x, y, z), faces)); // (??????)::LiquidPhysicsSystemAnon::_gatherInAABB
-                    }
-
-                    final boolean contact = (float) x <= box.maxX && (float) y <= box.maxY && (float) z <= box.maxZ;
-                    if (contact) {
-                        found = true;
-                        height = Math.max(height, y + 1 - state.height());
-                    }
-                    if (hits != null) {
-                        final BoarBlockState extra = player.compensatedWorld.getBlockState(x, y, z, 1);
-                        hits.append(" [").append(x).append(',').append(y).append(',').append(z)
-                                .append(" layer=").append(extra.isAir() ? 0 : 1)
-                                .append(" usedLevel=").append(state.level()).append(" height=").append(state.height())
-                                .append(" accepted=").append(contact).append(']');
-                    }
-                }
-            }
-        }
-        if (hits != null) {
-            player.getMovementTrace().log("fluid scan: " + tag + " box=[" + box.minX + "," + box.minY + "," + box.minZ
-                    + " -> " + box.maxX + "," + box.maxY + "," + box.maxZ + "] found=" + found
-                    + " collectFlow=" + (entries != null) + " hits=" + (hits.length() == 0 ? "none" : hits));
-        }
-        return new FluidContact(found, found ? height : 0);
-    }
-
-    /**
-     * The client's WasInWaterFlag for a box (LiquidPhysicsSystem::_liquidBlockFetch 0x104aa22d8 -> doInWaterSensing 0x104a53828), with the same contact scan as updateWaterState.
-     * A box touching lava is never in water. Read-only: no fluid state change, no push.
-     */
-    public boolean touchesWater(final Box bounds) {
-        if (this.player.isRegionUnloaded(bounds) || gatherFluid(bounds, Fluid.LAVA, null, false).found()) {
-            return false;
-        }
-        return gatherFluid(bounds, Fluid.WATER, null, false).found();
-    }
-
-    private void applyFluidPush(final List<FluidFlowEntry> entries) {
-        final Vec3 push = this.fluidPush(this.player.selectedFluid, entries, true);
-        if (push.lengthSquared() > 0) {
-            this.player.stateVector.velocity = this.player.stateVector.velocity.add(push);
-        }
-    }
-
-    /**
-     * The flow push that LiquidPhysicsSystem::_liquidBlockFetch (0x104aa22d8) gives a box, or zero. Read-only.
-     * Used for a driven boat (BoatTicker.simulate) and a steered horse (HorseTicker).
-     * The client pushes them with the same code and speed as a player, at the start of their tick.
-     */
-    public Vec3 fluidPushFor(final Box bounds) {
-        if (this.player.isRegionUnloaded(bounds)) {
-            return new Vec3(0, 0, 0);
-        }
-        final List<FluidFlowEntry> entries = new ArrayList<>();
-        final FluidContact lava = this.gatherFluid(bounds, Fluid.LAVA, entries, false);
-        final FluidContact water = this.gatherFluid(bounds, Fluid.WATER, lava.found() ? null : entries, false);
-        return this.fluidPush(lava.found() ? Fluid.LAVA : water.found() ? Fluid.WATER : Fluid.EMPTY, entries, false);
-    }
-
-    private Vec3 fluidPush(final Fluid selected, final List<FluidFlowEntry> entries, final boolean trace) {
-        if (selected == Fluid.EMPTY) {
-            return new Vec3(0, 0, 0);
-        }
-        boolean insideFlowing = false;
-        for (FluidFlowEntry entry : entries) {
-            insideFlowing |= entry.state().level() > 0;
-        }
-        boolean sideFlowing = false;
-        if (!insideFlowing) {
-            for (FluidFlowEntry entry : entries) {
-                for (Direction direction : Direction.HORIZONTAL) {
-                    if ((entry.boundaryFaces() & (1 << direction.ordinal())) == 0) {
-                        continue;
-                    }
-                    final Vector3i side = entry.position().add(direction.getUnitVector());
-                    final FluidState state = player.compensatedWorld.getLiquidBlockState(side.getX(), side.getY(), side.getZ()).getFluidState(0);
-                    // LiquidPhysicsSystem::_liquidBlockFetch
-                    sideFlowing |= state.fluid() == selected && state.level() > 0;
-                }
-            }
-        }
-
-        Vec3 flowSum = new Vec3(0, 0, 0);
-        Vec3 push = new Vec3(0, 0, 0);
-        if (insideFlowing || sideFlowing) {
-            // LiquidPhysicsSystem::_liquidBlockFetch
-            for (FluidFlowEntry entry : entries) {
-                flowSum = flowSum.add(entry.state().getFlow(player, entry.position()));
-            }
-            if (flowSum.length() > 0.0F) {
-                final float speed = selected == Fluid.LAVA ? 0.0035F : 0.014F;
-                push = FluidState.normalizeFlow(flowSum).multiply(speed);
-            }
-        }
-        if (trace) {
-            this.player.getMovementTrace().log("liquid push: selected=" + selected + " entries=" + entries.size()
-                    + " flowNeeded=" + (insideFlowing || sideFlowing) + " insideFlowing=" + insideFlowing
-                    + " sideFlowing=" + sideFlowing + " flowSum=" + flowSum + " push=" + push);
-        }
-        return push;
-    }
-
-    // LiquidPhysicsSystem::_liquidBlockFetch
-    private static Box contractForFluidScan(final Box box, final float x, final float y, final float z) {
-        float minX = box.minX + x, maxX = box.maxX - x;
-        float minY = box.minY + y, maxY = box.maxY - y;
-        float minZ = box.minZ + z, maxZ = box.maxZ - z;
-        if (minX > maxX) {
-            minX = maxX = (box.minX + box.maxX) * 0.5F;
-        }
-        if (minY > maxY) {
-            minY = maxY = (box.minY + box.maxY) * 0.5F;
-        }
-        if (minZ > maxZ) {
-            minZ = maxZ = (box.minZ + box.maxZ) * 0.5F;
-        }
-        return new Box(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     public final BounceGravityCorrection doSelfMove(Vec3 vec3) {

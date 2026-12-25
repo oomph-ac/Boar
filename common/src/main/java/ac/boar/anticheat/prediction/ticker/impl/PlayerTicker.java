@@ -4,6 +4,7 @@ import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.data.Fluid;
 import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.mappings.block.Blocks;
@@ -88,7 +89,7 @@ public class PlayerTicker extends LivingTicker {
         }
         final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK);
         if (jumping && (player.selectedFluid == Fluid.WATER || player.ascends() || player.climbs(player.stateVector.position))) {
-            this.updateHeadInWater(player.selectedFluid == Fluid.WATER);
+            LiquidPhysicsSystem.senseEyes(player, player.selectedFluid == Fluid.WATER);
             player.stateVector.velocity = player.jump(player.stateVector.velocity);
             player.getMovementTrace().log("teleport: jump, vel=" + player.stateVector.velocity);
         } else {
@@ -103,7 +104,7 @@ public class PlayerTicker extends LivingTicker {
             return;
         }
         final float up = MathUtil.getRotationVector(player.actorRotation.pitch, player.actorRotation.yaw).y;
-        final Vector3i head = this.headCell();
+        final Vector3i head = LiquidPhysicsSystem.headCell(player);
         final BoarBlockState block = player.compensatedWorld.getBlockState(head, 0);
         if (up <= 0 || block.is(Blocks.WATER) || block.is(Blocks.LAVA) || block.is(Blocks.BUBBLE_COLUMN)) {
             final float pull = up < -0.2F ? 0.085F : 0.06F;

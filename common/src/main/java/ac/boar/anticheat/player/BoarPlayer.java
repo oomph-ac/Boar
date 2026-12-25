@@ -32,7 +32,7 @@ import ac.boar.anticheat.player.data.PlayerBody;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
-import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
+import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.teleport.TeleportUtil;
@@ -484,7 +484,7 @@ public final class BoarPlayer extends PlayerData {
 
     // Boar keeps the WasInWaterFlag only on foot. The client's rider has it when its box at the seat touches water, and never in a boat (InWaterSensingSystem::doInWaterSensing, 0x104a53828).
     private boolean riderInWater(final VehicleData vehicle) {
-        return vehicle.type != VehicleType.BOAT && new EntityTicker(this).touchesWater(this.aabbShape.boundingBox);
+        return vehicle.type != VehicleType.BOAT && LiquidPhysicsSystem.touchesWater(this, this.aabbShape.boundingBox);
     }
 
     // Weather::isPrecipitatingAt (0x109d79fa8) at the block the box height over the actor's position, which is where Actor::isInWaterOrRain asks it.
