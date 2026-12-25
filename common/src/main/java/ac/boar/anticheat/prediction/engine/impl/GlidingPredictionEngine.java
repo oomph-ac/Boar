@@ -2,6 +2,7 @@ package ac.boar.anticheat.prediction.engine.impl;
 
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
+import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.anticheat.util.MathUtil;
 import org.cloudburstmc.math.GenericMath;
@@ -14,6 +15,11 @@ public class GlidingPredictionEngine extends PredictionEngine {
 
     @Override
     public Vec3 travel(Vec3 movement) {
+        // GlideMoveSystem (1051ce3fc)
+        if (movement.y > -0.5F) {
+            player.fallDistance.fallDistance = 1;
+        }
+
         final Vec3 lookAngle = MathUtil.getRotationVector(player.actorRotation.pitch, player.actorRotation.yaw);
 
         // Based off https://mcsrc.dev/1/26.1.2/net/minecraft/world/entity/LivingEntity#L2536
@@ -52,7 +58,7 @@ public class GlidingPredictionEngine extends PredictionEngine {
     }
 
     @Override
-    public void finalizeMovement() {
+    public void finalizeMovement(final BounceGravityCorrection correction) {
         this.levitate();
     }
 }

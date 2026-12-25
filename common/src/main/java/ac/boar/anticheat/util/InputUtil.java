@@ -6,6 +6,9 @@ import org.cloudburstmc.math.vector.Vector2f;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
 public class InputUtil {
+    // The client scales the move keys of a mob on foot by this (104af7760).
+    public static final float WALKING_INPUT = 0.98F;
+
     public static Vec3 moveVector(final BoarPlayer player, final PlayerAuthInputPacket packet) {
         Vec3 input = Vec3.ZERO.clone();
 

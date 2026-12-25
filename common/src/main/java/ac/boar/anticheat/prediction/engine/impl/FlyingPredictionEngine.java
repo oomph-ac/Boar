@@ -4,6 +4,7 @@ import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
+import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.math.GenericMath;
 
@@ -36,7 +37,7 @@ public class FlyingPredictionEngine extends PredictionEngine {
     }
 
     @Override
-    public void finalizeMovement() {
+    public void finalizeMovement(final BounceGravityCorrection correction) {
         final Vec3 velocity = player.stateVector.velocity;
         // MobMovementDrag::tickApplyPlayerFlyingVerticalDrag (105b6c028)
         velocity.y *= player.getAirDrag(0.6F);

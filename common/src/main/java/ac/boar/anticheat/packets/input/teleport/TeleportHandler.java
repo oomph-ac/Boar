@@ -12,9 +12,9 @@ import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.prediction.GeyserBoost;
 import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.engine.data.Vector;
+import ac.boar.anticheat.prediction.ScaffoldingActionSystem;
 import ac.boar.anticheat.prediction.SpinAttackSystem;
-import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
-import ac.boar.anticheat.prediction.ticker.impl.PlayerTicker;
+import ac.boar.anticheat.prediction.SwimControlSystem;
 import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.MathUtil;
@@ -72,7 +72,7 @@ public class TeleportHandler {
             }
             if (!standsForLoadingScreen(player)) {
                 if (applyInput && LiquidPhysicsSystem.pushAfterTeleport(player)) {
-                    new PlayerTicker(player).applyInputAfterTeleport();
+                    applyInputAfterTeleport(player);
                 }
                 GeyserBoost.push(player, player.aabbShape.boundingBox);
             }
@@ -81,6 +81,21 @@ public class TeleportHandler {
             teleports.updateLastKnownValid(player.nativePosition());
         }
         return skipTravel;
+    }
+
+    private static void applyInputAfterTeleport(final BoarPlayer player) {
+        ScaffoldingActionSystem.tick(player);
+        if (player.abilities.travelsFlying()) {
+            return;
+        }
+        final boolean jumping = player.input.has(PlayerAuthInputData.JUMPING) || player.input.has(PlayerAuthInputData.AUTO_JUMPING_IN_WATER) || player.input.has(PlayerAuthInputData.ASCEND_BLOCK);
+        if (jumping && (player.selectedFluid == Fluid.WATER || player.ascends() || player.climbs(player.stateVector.position))) {
+            LiquidPhysicsSystem.senseEyes(player, player.selectedFluid == Fluid.WATER);
+            player.stateVector.velocity = player.jump(player.stateVector.velocity);
+            player.getMovementTrace().log("teleport: jump, vel=" + player.stateVector.velocity);
+        } else {
+            SwimControlSystem.tick(player);
+        }
     }
 
     // The client has no movement tick on a loading screen (SkipMovementTickOnEntitiesWithComponentSystem 101670280), and names the same place and velocity in each input from the end of the screen to its first movement tick.
@@ -145,7 +160,7 @@ public class TeleportHandler {
 
     // An exempt input writes the claimed position into the player's state, and the claimed velocity, which Boar never checked, only within what the client can reach this tick.
     protected void processExempted(BoarPlayer player) {
-        LivingTicker.descend(player);
+        ScaffoldingActionSystem.tick(player);
         final Vec3 velocity = boundExemptVelocity(player, null);
         player.setPos(player.claim.position().clone());
         player.nativeOriginY = player.claim.nativeOriginY();

@@ -4,6 +4,8 @@ import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.data.vanilla.StatusEffect;
+import org.cloudburstmc.protocol.bedrock.data.Ability;
+import org.cloudburstmc.protocol.bedrock.data.GameType;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import ac.boar.anticheat.ack.types.DimensionSwitchAck;
@@ -26,11 +28,11 @@ import ac.boar.anticheat.prediction.EarlyVelocityRetry;
 import ac.boar.anticheat.prediction.EntityInsideSystem;
 import ac.boar.anticheat.prediction.MoveTowardsClosestSpaceSystem;
 import ac.boar.anticheat.prediction.PredictionRunner;
+import ac.boar.anticheat.prediction.ScaffoldingActionSystem;
 import ac.boar.anticheat.prediction.SpinHitRetry;
 import ac.boar.anticheat.prediction.TickSystems;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.SpinAttackSystem;
-import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
 import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.prediction.vehicle.VehiclePredictionRunner;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
@@ -147,24 +149,51 @@ public class AuthInputPackets extends TeleportHandler {
             .register("VehicleManagementSystems", this::vehicleManagementSystems)
             .register("Boar: follower histories, then DolphinBoostSystem", this::tickFollowerHistories)
             .register("Boar: path of the input", this::path)
-            .register("Boar: start velocity", this::startVelocity, TickSystems.Category.RERUN_BY_RETRY)
-            .register("ActorNormalTickSystems", this::actorNormalTick, TickSystems.Category.RERUN_BY_RETRY)
+            .register("Boar: start velocity", predicted(tick -> tick.runner.findBestTickStartVelocity()), TickSystems.Category.RERUN_BY_RETRY)
+            .register("LiquidBlocksFetch, InWaterSensingSystem", predicted(PlayerMoveSystems::senseWater), TickSystems.Category.RERUN_BY_RETRY)
+            .register("UnderWaterSensingSystem", predicted(PlayerMoveSystems::senseEyes), TickSystems.Category.RERUN_BY_RETRY)
+            .register("Boar: the end of a swim out of the water", predicted(PlayerMoveSystems::endSwimOutOfWater), TickSystems.Category.RERUN_BY_RETRY)
+            .register("SpinAttackSystem, the launch and the end", this::spinAttack, TickSystems.Category.RERUN_BY_RETRY)
+            .register("ClientInputUpdateSystem, the move vector", predicted(PlayerMoveSystems::slowInput), TickSystems.Category.RERUN_BY_RETRY)
+            .register("ItemUseSlowdownApplySystem", predicted(PlayerMoveSystems::slowInputByItemUse), TickSystems.Category.RERUN_BY_RETRY)
+            .register("VerticalFlySpeedControlSystem", predicted(PlayerMoveSystems::controlVerticalFlySpeed), TickSystems.Category.RERUN_BY_RETRY)
+            .register("WaterSinkInputSystem", predicted(PlayerMoveSystems::sinkInWater), TickSystems.Category.RERUN_BY_RETRY)
+            .register("ScaffoldingActionSystem", predicted(tick -> ScaffoldingActionSystem.tick(tick.player)), TickSystems.Category.RERUN_BY_RETRY)
+            .register("MobJumpSystem", predicted(PlayerMoveSystems::jump), TickSystems.Category.RERUN_BY_RETRY)
+            .register("UpdateOnewayCollisionsSystem", predicted(PlayerMoveSystems::updateOnewayCollisions), TickSystems.Category.RERUN_BY_RETRY)
+            .register("SwimControlSystem", predicted(PlayerMoveSystems::controlSwim), TickSystems.Category.RERUN_BY_RETRY)
+            .register("ActorTravelSystems", predicted(PlayerMoveSystems::travel), TickSystems.Category.RERUN_BY_RETRY)
+            .register("ActorMoveSystem", predicted(PlayerMoveSystems::move), TickSystems.Category.RERUN_BY_RETRY)
+            .register("MobMovementClimb to MobMovementFriction", predicted(PlayerMoveSystems::applyDragAndGravity), TickSystems.Category.RERUN_BY_RETRY)
+            .register("MobMovementClimbOutOfLiquid", predicted(PlayerMoveSystems::climbOutOfLiquid), TickSystems.Category.RERUN_BY_RETRY)
+            .register("GeyserBoostSystem", predicted(PlayerMoveSystems::boostByGeyser), TickSystems.Category.RERUN_BY_RETRY)
+            .register("Boar: the drawn place of an exit", predicted(tick -> ExitVehicleSystem.takeDrawnPlace(tick.player)), TickSystems.Category.RERUN_BY_RETRY)
             .register("EntityInsideSystem", this::entityInside, TickSystems.Category.RERUN_BY_RETRY)
             .register("MoveTowardsClosestSpaceSystem", this::moveTowardsClosestSpace, TickSystems.Category.RERUN_BY_RETRY)
             .register("BlockClimberSystem", this::blockClimber, TickSystems.Category.RERUN_BY_RETRY)
             .register("BlockPosNotificationSystem", this::blockPosNotification, TickSystems.Category.RERUN_BY_RETRY)
-            .register("Boar: prediction result", this::predictionResult, TickSystems.Category.RERUN_BY_RETRY)
-            .register("Boar: SpinHitRetry", this::spinHitRetry)
-            .register("Boar: DolphinBoost.retry", this::dolphinBoostRetry)
-            .register("Boar: CollisionRetry", this::collisionRetry)
-            .register("Boar: BoatTopRetry", this::boatTopRetry)
-            .register("Boar: EarlyVelocityRetry", this::earlyVelocityRetry)
+            .register("Boar: prediction result", predicted(tick -> tick.runner.storeResult()), TickSystems.Category.RERUN_BY_RETRY)
+            .register("Boar: SpinHitRetry", predicted(tick -> SpinHitRetry.attempt(tick.player, tick.start, tick.rerun)))
+            .register("Boar: DolphinBoost.retry", predicted(tick -> DolphinBoost.retry(tick.player, tick.start, tick.rerun)))
+            .register("Boar: CollisionRetry", predicted(tick -> CollisionRetry.attempt(tick.player, tick.start, tick.rerun)))
+            .register("Boar: BoatTopRetry", predicted(tick -> BoatTopRetry.attempt(tick.player, tick.start, tick.rerun)))
+            .register("Boar: EarlyVelocityRetry", predicted(tick -> EarlyVelocityRetry.attempt(tick.player, tick.start, tick.rerun)))
             .register("LocalPlayer::aiStep, the stop of a flight that landed", this::flightLanding)
             .register("Boar: Prediction.onPredictedInput", this::predictedInput)
             .register("Boar: chunks after the move", this::chunksAfterMove)
             .register("TickMovementEffectsSystem", this::tickMovementEffects)
             .register("Boar: MovementJudge.judge", this::judge)
             .register("TickMobEffectsSystem", this::tickMobEffects);
+
+    // A step that only an input on the prediction path runs.
+    private static TickSystems.Step<InputTick> predicted(final Consumer<InputTick> system) {
+        return tick -> {
+            if (tick.runner != null) {
+                system.accept(tick);
+            }
+            return true;
+        };
+    }
 
     private boolean itemInUsePreTick(final InputTick tick) {
         // Before the input data, whose sprint check reads the use the client may have stopped in this tick.
@@ -361,17 +390,9 @@ public class AuthInputPackets extends TeleportHandler {
         return true;
     }
 
-    private boolean startVelocity(final InputTick tick) {
+    private boolean spinAttack(final InputTick tick) {
         if (tick.runner != null) {
-            tick.runner.findBestTickStartVelocity();
-        }
-        return true;
-    }
-
-    private boolean actorNormalTick(final InputTick tick) {
-        if (tick.runner != null) {
-            tick.runner.tick();
-            ExitVehicleSystem.takeDrawnPlace(tick.player);
+            SpinAttackSystem.tick(tick.player);
         } else {
             SpinAttackSystem.tickUnpredicted(tick.player);
         }
@@ -416,55 +437,25 @@ public class AuthInputPackets extends TeleportHandler {
         return true;
     }
 
-    private boolean predictionResult(final InputTick tick) {
-        if (tick.runner != null) {
-            tick.runner.storeResult();
+    // LocalPlayer::aiStep (1037b74fc): a flight that ends the tick on the ground stops in the base layer, unless the player is in creative with MAY_FLY.
+    private static void stopFlightOnLanding(final BoarPlayer player, final boolean onGround) {
+        if (!onGround || player.abilities.layered(Ability.FLYING) != Boolean.TRUE) {
+            return;
         }
-        return true;
+        if (player.actorGameType.gameType == GameType.CREATIVE && player.abilities.layered(Ability.MAY_FLY) == Boolean.TRUE) {
+            return;
+        }
+        player.getMovementTrace().log("flying: landed, flight stopped");
+        player.abilities.setBase(Ability.FLYING, false);
     }
 
     private boolean flightLanding(final InputTick tick) {
         final BoarPlayer player = tick.player;
         if (tick.runner != null) {
-            LivingTicker.stopFlightOnLanding(player, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
+            stopFlightOnLanding(player, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
         } else if (!player.isPassenger()) {
             // Boar did not move the player, so the landing is the claim's: a vertical collision on a move down.
-            LivingTicker.stopFlightOnLanding(player, player.claim.verticalCollision() && player.claim.nativeOriginY() < player.prevClaim.nativeOriginY());
-        }
-        return true;
-    }
-
-    private boolean spinHitRetry(final InputTick tick) {
-        if (tick.runner != null) {
-            SpinHitRetry.attempt(tick.player, tick.start, tick.rerun);
-        }
-        return true;
-    }
-
-    private boolean dolphinBoostRetry(final InputTick tick) {
-        if (tick.runner != null) {
-            DolphinBoost.retry(tick.player, tick.start, tick.rerun);
-        }
-        return true;
-    }
-
-    private boolean collisionRetry(final InputTick tick) {
-        if (tick.runner != null) {
-            CollisionRetry.attempt(tick.player, tick.start, tick.rerun);
-        }
-        return true;
-    }
-
-    private boolean boatTopRetry(final InputTick tick) {
-        if (tick.runner != null) {
-            BoatTopRetry.attempt(tick.player, tick.start, tick.rerun);
-        }
-        return true;
-    }
-
-    private boolean earlyVelocityRetry(final InputTick tick) {
-        if (tick.runner != null) {
-            EarlyVelocityRetry.attempt(tick.player, tick.start, tick.rerun);
+            stopFlightOnLanding(player, player.claim.verticalCollision() && player.claim.nativeOriginY() < player.prevClaim.nativeOriginY());
         }
         return true;
     }

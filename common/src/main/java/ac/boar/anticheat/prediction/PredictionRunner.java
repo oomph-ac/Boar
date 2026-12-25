@@ -5,7 +5,6 @@ import ac.boar.anticheat.check.impl.velocity.Velocity;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.engine.data.VectorType;
-import ac.boar.anticheat.prediction.ticker.impl.PlayerTicker;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Objects;
@@ -13,10 +12,6 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class PredictionRunner {
     private final BoarPlayer player;
-
-    public void tick() {
-        new PlayerTicker(player).tick();
-    }
 
     public void storeResult() {
         player.lastTickFinalVelocity = player.stateVector.velocity.clone();

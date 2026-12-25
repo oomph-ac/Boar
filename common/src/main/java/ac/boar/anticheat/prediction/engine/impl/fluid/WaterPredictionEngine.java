@@ -44,11 +44,6 @@ public class WaterPredictionEngine extends PredictionEngine {
     }
 
     @Override
-    public void finalizeMovement() {
-        this.finalizeMovement(null);
-    }
-
-    @Override
     public void finalizeMovement(final BounceGravityCorrection correction) {
         boolean sprinting = player.actorDataFlag.has(EntityFlag.SPRINTING);
 
