@@ -7,6 +7,7 @@ import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.SpinAttackSystem;
 import ac.boar.anticheat.util.InputUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.protocol.bedrock.data.Ability;
@@ -85,7 +86,7 @@ final class MovementInputSystems {
     static boolean spinAttack(final InputTick tick) {
         final BoarPlayer player = tick.player;
         if (player.input.has(PlayerAuthInputData.START_SPIN_ATTACK)) {
-            player.falseSpinAttack = !player.startsSpinAttack();
+            player.falseSpinAttack = !SpinAttackSystem.starts(player);
             if (player.falseSpinAttack && !player.disableMitigations()) {
                 tick.refuse(PlayerAuthInputData.START_SPIN_ATTACK);
             } else {
@@ -296,7 +297,7 @@ final class MovementInputSystems {
         player.vanillaOffset.previousVanillaOffsetY = player.vanillaOffset.vanillaOffsetY;
 
         // UpdateHorizontalPoseSystem::update, which runs after the spin's start and stop of the same tick.
-        final boolean spinning = (player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS) || player.startsSpinAttack()) && !player.input.has(PlayerAuthInputData.STOP_SPIN_ATTACK);
+        final boolean spinning = (player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS) || SpinAttackSystem.starts(player)) && !player.input.has(PlayerAuthInputData.STOP_SPIN_ATTACK);
         final boolean horizontal = player.actorDataFlag.has(EntityFlag.GLIDING)
                 || spinning
                 || player.actorDataFlag.has(EntityFlag.SWIMMING)

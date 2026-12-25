@@ -17,7 +17,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | 3 | `Boar: the input of the packet` | `MovementInputSystems.readInput` | Boar | | |
 | 4 | `CurrentSwimAmountSystem` | `MovementInputSystems.currentSwimAmount` | `CurrentSwimAmountSystem` | `registerActorMovementTickSystems` 101612d14 | yes |
 | 5 | `ClientInputUpdateSystem` | `MovementInputSystems.sneaking` | `ClientInputUpdateSystem`, the sneak slowdown, and `SneakingSystem` for the multiplier of the next tick | `registerMovementInputSystems` 1015f4928 | yes |
-| 6 | `SpinAttackSystem` | `MovementInputSystems.spinAttack` | `SpinAttackSystem`, the start and the stop that the packet names. `LivingTicker.takeSpinAttack` moves the player | `registerMovementInputSystems` 1015f4928 | yes |
+| 6 | `SpinAttackSystem` | `MovementInputSystems.spinAttack` | `SpinAttackSystem`, the start and the stop that the packet names. Step 26 moves the player | `registerMovementInputSystems` 1015f4928 | yes |
 | 7 | `Boar: START_USING_ITEM` | `MovementInputSystems.itemUse` | Boar | | |
 | 8 | `SprintTriggerSystem` | `MovementInputSystems.sprintTrigger` | `SetRequestSprintTriggerSystem`, `IntentSprintTriggerSystem`, `ActionSprintTriggerSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | 9 | `Boar: the sprint after the server stopped it` | `MovementInputSystems.sprintAfterServerStop` | Boar | | |
@@ -55,7 +55,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | 41 | `Boar: MovementJudge.judge` | `MovementJudge.judge`, the offset, the checks and the accept | Boar | | |
 | 42 | `TickMobEffectsSystem` | `BoarPlayer.tickEffects` | `TickMobEffectsSystem` | `TickMobEffectsSystem::registerSystems` 1051dc17c | yes |
 
-Steps 25 to 36 and step 38 run only on the prediction path, but steps 27 and 30 run on every path with the player's column loaded, but not from the start of a loading screen to the client's first movement tick after it, step 29 on every path with that column loaded, and step 26 takes the start and the stop of a riptide spin on the other paths too (`LivingTicker.takeSpinAttack`). A step that ends the tick (the dismount teleport wait in step 22) skips the steps after it, but counts the effects itself. For a teleport that the client took on a held input, step 22 also runs steps 27, 29 and 30.
+Steps 25 to 36 and step 38 run only on the prediction path, but steps 27 and 30 run on every path with the player's column loaded, but not from the start of a loading screen to the client's first movement tick after it, step 29 on every path with that column loaded, and step 26 takes the start and the stop of a riptide spin on the other paths too (`SpinAttackSystem.tickUnpredicted`). A step that ends the tick (the dismount teleport wait in step 22) skips the steps after it, but counts the effects itself. For a teleport that the client took on a held input, step 22 also runs steps 27, 29 and 30.
 
 ## Inside step 26: PlayerTicker.tick
 
@@ -66,7 +66,7 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | `LiquidPhysicsSystem.senseWater` | `LiquidBlocksFetch`, `InWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
 | `LiquidPhysicsSystem.senseEyes` | `UnderWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
 | `EntityTicker.updateSwimming` | Boar. No client system found by name. | | |
-| `LivingTicker.tick`, the riptide start and end | `SpinAttackSystem` | `registerMovementInputSystems` 1015f4928 | mixed: yes for the start, after-damage and cleanup systems; no for fetching and damaging the nearby mobs |
+| `SpinAttackSystem.tick` | `SpinAttackSystem` | `registerMovementInputSystems` 1015f4928 | mixed: yes for the start, after-damage and cleanup systems; no for fetching and damaging the nearby mobs |
 | `PlayerTicker.aiStep`, the sink when sneaking in water | `WaterSinkInputSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | `PlayerTicker.applyInput`, the sneak slowdown | `ClientInputUpdateSystem`, then `SneakingSystem` for the multiplier of the next tick | `registerMovementInputSystems` 1015f4928 | yes |
 | `PlayerTicker.applyInput`, the item use slowdown | `ItemUseSlowdownApplySystem` | `registerMovementInputSystems` 1015f4928 | yes |
@@ -75,8 +75,8 @@ These are calls inside the tickers and the engines, in the order they run. They 
 | `DepenetrationComponent.removeSeparatedOneWayBoxes` | `UpdateOnewayCollisionsSystem` | `UpdateOnewayCollisionsSystem::registerSystems` 105b3b3b0 | yes |
 | `PlayerTicker.swimControl` | `PlayerBoundingBoxStateUpdateSystem` for the block at the eyes, `SwimControlSystem` | `registerMovementInputSystems` 1015f4928, `registerActorAiStepSystems` 1015fc6a4 | yes |
 | The engines' `travel` | `GroundTravelTypeSystem`, `WaterTravelSystem`, `LavaTravelSystem`, `GlideMoveSystem` | `registerActorTravelSystems` 1015ef09c | yes |
-| `EntityTicker.doSelfMove` and `Collider` | `SneakMovementSystem`, `ConfigureDepenetration`, `ActorMoveSystem`, `UpdateDepenetration`, `AutoStepFilterSystem`, `AutoStepSystem`, `FinalizeMoveSystem` | `registerActorMoveSystems` 1015eb900 | yes |
-| `EntityTicker.restituteMovementAfterCollisions` | `ComputeEntityRestitutionSystem`, `ComputeBlockRestitutionSystem`, `RequestGravityCorrectionSystem`, `ResetHorizontalVelocitySystem`, `ResetVerticalVelocitySystem`, `ApplyRestitutionSystem` | `registerActorMoveSystems` 1015eb900 | yes |
+| `ActorMoveSystem.move` and `Collider` | `SneakMovementSystem`, `ConfigureDepenetration`, `ActorMoveSystem`, `UpdateDepenetration`, `AutoStepFilterSystem`, `AutoStepSystem`, `FinalizeMoveSystem` | `registerActorMoveSystems` 1015eb900 | yes |
+| `ActorMoveSystem.restituteMovementAfterCollisions` | `ComputeEntityRestitutionSystem`, `ComputeBlockRestitutionSystem`, `RequestGravityCorrectionSystem`, `ResetHorizontalVelocitySystem`, `ResetVerticalVelocitySystem`, `ApplyRestitutionSystem` | `registerActorMoveSystems` 1015eb900 | yes |
 | `FallDistanceComponent.move` | `CheckFallDamageSystem` | `registerActorMoveSystems` 1015eb900 | no |
 | The engines' `finalizeMovement` | In this order: `MobMovementClimb`, the liquid drag of `MobMovementDrag`, `MobMovementLevitate`, `MobMovementGravity`, the other drags of `MobMovementDrag`, `MobMovementFriction`, `MobMovementClimbOutOfLiquid` | `registerActorTravelSystems` 1015ef09c | yes |
 | `GeyserBoost.push` | `LevelChunkTickingSystem` for the effect, `GeyserBoostSystem` | `registerVanillaClientTickingSystems` 10161835c, `registerActorTravelSystems` 1015ef09c | mixed: no for the effect, yes for the push |

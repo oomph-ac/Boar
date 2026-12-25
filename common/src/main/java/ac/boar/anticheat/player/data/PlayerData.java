@@ -40,7 +40,6 @@ import org.cloudburstmc.math.vector.Vector2f;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
 import org.cloudburstmc.protocol.bedrock.data.InputMode;
-import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeModifierData;
 import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
@@ -224,24 +223,6 @@ public class PlayerData {
 
         this.riptideItem = data;
         this.dirtyRiptide = true;
-    }
-
-    public boolean startsSpinAttack() {
-        return this.dirtyRiptide && this.input.has(PlayerAuthInputData.START_SPIN_ATTACK);
-    }
-
-    public void startRiptide() {
-        this.spinAttackTicks = 0;
-
-        this.actorDataFlag.set(EntityFlag.DAMAGE_NEARBY_MOBS, true);
-    }
-
-    public void stopRiptide() {
-        this.dirtyRiptide = false;
-        this.spinAttackTicks = 0;
-        this.riptideItem = ItemData.AIR;
-
-        this.actorDataFlag.set(EntityFlag.DAMAGE_NEARBY_MOBS, false);
     }
 
     // Prediction related
