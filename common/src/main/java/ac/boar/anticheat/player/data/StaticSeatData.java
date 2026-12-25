@@ -9,14 +9,13 @@ import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
-/** One acknowledged mount on a static seat: the seat actor, the ground state at mount, and the hold and exit state. */
+/** One acknowledged mount on a static seat: the seat actor, the ground state at mount, and the hold state. */
 public final class StaticSeatData {
     public final StaticSeatTracker.Actor actor;
     private final boolean mountGround;
-    public boolean leaveRequested, serverCleared;
+    public boolean leaveRequested;
     private long heldTick = Long.MIN_VALUE;
     private boolean heldMismatch;
-    private boolean declinedExit;
     private boolean renderedPoseObserved;
     private boolean holdUnrotated;
 
@@ -26,15 +25,9 @@ public final class StaticSeatData {
     }
 
     /**
-     * Returns true if the player stays seated for this input. Returns false if the seat is dropped. Normal movement then starts from
-     * the exit position if one was picked, else from the current position.
+     * Returns true if the player stays seated for this input. Returns false if the seat is dropped. Normal movement then starts from the current position.
      */
     public boolean prepare(BoarPlayer player, PlayerAuthInputPacket packet) {
-        if (this.declinedExit) {
-            player.staticSeat = null;
-            player.getMovementTrace().log("path: static seat, retired previously declined exit");
-            return false;
-        }
         if (this.actor.rotationChanged && StaticSeatTracker.hasHorizontalSeatOffset(player)) {
             player.staticSeat = null;
             player.getMovementTrace().log("path: static seat, retired angular interpolation");
@@ -45,25 +38,35 @@ public final class StaticSeatData {
                 || flags.contains(PlayerAuthInputData.SNEAKING) || flags.contains(PlayerAuthInputData.START_SNEAKING);
         final boolean atSeatPosition = atSeatPosition(player, packet.getPosition());
         hold(player);
-        if (this.serverCleared || this.leaveRequested && !atSeatPosition) {
-            final Vec3 seat = new Vec3(this.rotatedSeat(player));
-            final ExitVehicleSystem.Exit exit = ExitVehicleSystem.beside(player, new ExitVehicleSystem.Search(new Vec3(this.actor.origin), seat, ExitVehicleSystem.exit(player, seat.x, seat.y, seat.z, Vec3.ZERO), Vec3.ZERO));
-            if (exit != null) {
-                player.staticSeat = null;
-                exit.place(player);
-                player.getMovementTrace().log("path: static seat, " + exit);
-                return false;
-            }
-            // We cannot skip an unknown earlier candidate and use a later floor or the fallback.
-            // So correct this input against the trusted seat, then use up this mount on the next input.
-            // MovementCorrectionAck clears the correction queue, not the seat. So do not keep the seat forever.
-            this.declinedExit = true;
-            player.getMovementTrace().log("path: static seat, declined unknown exit geometry");
+        if (this.leaveRequested && !atSeatPosition) {
+            final ExitVehicleSystem.Search search = this.exitSearch(player);
+            this.leave(player, search, ExitVehicleSystem.beside(player, search));
+            return false;
         }
         this.heldTick = player.tick;
         this.heldMismatch = !atSeatPosition;
         player.getMovementTrace().log("path: static seat, held mismatch=" + this.heldMismatch);
         return true;
+    }
+
+    // The server took the player off. immediate, riderInitiated: the bits of the link's removal
+    public void end(BoarPlayer player, boolean immediate, boolean riderInitiated) {
+        final ExitVehicleSystem.Search search = this.exitSearch(player);
+        this.leave(player, search, ExitVehicleSystem.exit(player, search, immediate, riderInitiated));
+    }
+
+    // exit: null for a player that stays where the seat had it
+    private void leave(BoarPlayer player, ExitVehicleSystem.Search search, ExitVehicleSystem.Exit exit) {
+        final ExitVehicleSystem.Exit place = exit != null ? exit : search.onSeat();
+        player.staticSeat = null;
+        player.boxFromPosition = true;
+        place.place(player);
+        player.getMovementTrace().log("static seat: the player left it, " + place);
+    }
+
+    private ExitVehicleSystem.Search exitSearch(BoarPlayer player) {
+        final Vec3 held = new Vec3(this.seatOrigin(player));
+        return new ExitVehicleSystem.Search(new Vec3(this.actor.origin), new Vec3(this.rotatedSeat(player)), ExitVehicleSystem.exit(player, held.x, held.y, held.z, Vec3.ZERO), Vec3.ZERO);
     }
 
     // Callers call this on player.staticSeat, so this is always the current seat.
