@@ -26,7 +26,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | 12 | `FlyTriggerSystem` | `MovementInputSystems.flyTrigger` | `FlyTriggerIntentSystem`, `FlyTriggerActionSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | 13 | `GlideTriggerSystem` | `MovementInputSystems.glideTrigger` | `StartGlidingIntentSystem`, `StartGlidingActionClientSystem`, `StopGlidingActionClientSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | 14 | `StopGlidingIntentSystem` | `MovementInputSystems.stopGliding` | `StopGlidingIntentSystem` | `registerMovementInputSystems` 1015f4928 | yes |
-| 15 | `SneakTriggerSystem` | `MovementInputSystems.sneakTrigger` | `SwimTriggerSystem`, `SneakTriggerIntentSystem`, and `SneakTriggerActionSystem`, which sets the sneak, the swim and the crawl flag | `registerMovementInputSystems` 1015f4928 | yes |
+| 15 | `SneakTriggerSystem` | `MovementInputSystems.sneakTrigger` | The start of `SwimTriggerSystem`, `SneakTriggerIntentSystem`, and `SneakTriggerActionSystem`, which sets the sneak, the swim and the crawl flag | `registerMovementInputSystems` 1015f4928 | yes |
 | 16 | `UpdateHorizontalPoseSystem, VanillaOffsetSystem` | `MovementInputSystems.vanillaOffset` | `UpdateHorizontalPoseSystem`, `VanillaOffsetSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | 17 | `Boar: the claim of the packet` | `MovementInputSystems.takeClaim` | Boar | | |
 | 18 | `Boar: ack debug` | debug log | Boar | | |
@@ -40,7 +40,7 @@ R marks a step with Boar's category `RERUN_BY_RETRY`. `SpinHitRetry`, `DolphinBo
 | 26 R | `Boar: start velocity` | `PredictionRunner.findBestTickStartVelocity` | Boar | | |
 | 27 R | `LiquidBlocksFetch, InWaterSensingSystem` | `LiquidPhysicsSystem.senseWater` | `LiquidBlocksFetch`, `InWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
 | 28 R | `UnderWaterSensingSystem` | `LiquidPhysicsSystem.senseEyes` | `UnderWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
-| 29 R | `Boar: the end of a swim out of the water` | `PlayerMoveSystems.endSwimOutOfWater` | Boar. No client system found by name. | | |
+| 29 R | `Boar: the end of a swim out of the water` | `PlayerMoveSystems.endSwimOutOfWater` | The stop of `SwimTriggerSystem` | `registerMovementInputSystems` 1015f4928 | yes |
 | 30 R | `ClientInputUpdateSystem, the move vector` | `PlayerMoveSystems.slowInput` | `ClientInputUpdateSystem`, the slowdown of a player that sneaks or crawls | `registerMovementInputSystems` 1015f4928 | yes |
 | 31 R | `SpinAttackSystem, the launch and the end` | `SpinAttackSystem.tick` | `SpinAttackSystem` | `registerMovementInputSystems` 1015f4928 | mixed: yes for the start, after-damage and cleanup systems; no for fetching and damaging the nearby mobs |
 | 32 R | `ItemUseSlowdownApplySystem` | `PlayerMoveSystems.slowInputByItemUse` | `ItemUseSlowdownApplySystem` | `registerMovementInputSystems` 1015f4928 | yes |

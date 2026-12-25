@@ -69,12 +69,13 @@ public final class LiquidPhysicsSystem {
 
     // UnderWaterSensingSystem::doUnderWaterSensing
     public static void senseEyes(final BoarPlayer player, final boolean waterFound) {
-        player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, false);
+        player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, waterFound && eyesInWater(player));
         if (!waterFound) {
             player.getMovementTrace().log("head water: body contact=false, headInWater=false");
-            return;
         }
+    }
 
+    public static boolean eyesInWater(final BoarPlayer player) {
         final float headY = headY(player);
         final Vector3i cell = headCell(player);
         final BoarBlockState block = player.compensatedWorld.getLiquidBlockState(cell.getX(), cell.getY(), cell.getZ());
@@ -82,18 +83,18 @@ public final class LiquidPhysicsSystem {
             player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
                     + "] cell=" + cell + " layer=" + block.getLayer()
                     + " block=" + block.block() + " sampleOffset=" + player.headSampleOffsetY + " headInWater=false");
-            return;
+            return false;
         }
 
         final int rawDepth = block.get(Properties.LEVEL);
         final int n = rawDepth < 8 ? rawDepth + 1 : 1;
         final float surfaceY = (float) (cell.getY() + 1) - ((float) n / 9.0F - 0.11111111F);
-        player.entityContext.addOrRemoveComponent(ActorHeadInWaterFlagComponent.TYPE, headY < surfaceY);
         player.getMovementTrace().log("head water: sample=[" + player.stateVector.position.x + "," + headY + "," + player.stateVector.position.z
                 + "] cell=" + cell + " layer=" + block.getLayer()
                 + " rawDepth=" + rawDepth + " surfaceY=" + surfaceY + " sampleOffset=" + player.headSampleOffsetY
                 + " currentOffset=" + player.vanillaOffset.vanillaOffsetY + " previousOffset=" + player.vanillaOffset.previousVanillaOffsetY
-                + " headInWater=" + player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE));
+                + " headInWater=" + (headY < surfaceY));
+        return headY < surfaceY;
     }
 
     // The height of the client's eyes

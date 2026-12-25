@@ -1,12 +1,14 @@
 package ac.boar.anticheat.packets.input;
 
 import ac.boar.anticheat.Boar;
+import ac.boar.anticheat.collision.Collider;
 import ac.boar.anticheat.data.PlayerItemInUse;
 import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.UnknownItem;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.SpinAttackSystem;
 import ac.boar.anticheat.util.InputUtil;
 import ac.boar.anticheat.util.math.Vec3;
@@ -19,7 +21,7 @@ import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import java.util.EnumSet;
 import java.util.Set;
 
-// The client's systems that turn the keys of an input into the player's flags. The packet names the starts and stops that the client made. Boar follows them, and refuses those of a sprint, a flight, a glide, a riptide spin and the use of an item that the client could not make.
+// The client's systems that turn the keys of an input into the player's flags. The packet names the starts and stops that the client made. Boar follows them, and refuses those of a sprint, a swim, a flight, a glide, a riptide spin and the use of an item that the client could not make.
 final class MovementInputSystems {
     // The inputs that would move an immobile player up or down, which the client ignores while the player is immobile.
     private static final Set<PlayerAuthInputData> IMMOBILE_IGNORED = EnumSet.of(PlayerAuthInputData.JUMPING, PlayerAuthInputData.START_JUMPING,
@@ -275,11 +277,22 @@ final class MovementInputSystems {
 
     // SneakTriggerSystem::doActionTick (104c3aee4) sets all three flags, so the steps before this one see those of the last tick.
     static boolean sneakTrigger(final InputTick tick) {
-        followFlag(tick.player, EntityFlag.SNEAKING, PlayerAuthInputData.START_SNEAKING, PlayerAuthInputData.STOP_SNEAKING);
-        followFlag(tick.player, EntityFlag.SWIMMING, PlayerAuthInputData.START_SWIMMING, PlayerAuthInputData.STOP_SWIMMING);
+        final BoarPlayer player = tick.player;
+        followFlag(player, EntityFlag.SNEAKING, PlayerAuthInputData.START_SNEAKING, PlayerAuthInputData.STOP_SNEAKING);
+        followFlag(player, EntityFlag.SWIMMING, PlayerAuthInputData.START_SWIMMING, PlayerAuthInputData.STOP_SWIMMING);
+        if (player.input.has(PlayerAuthInputData.START_SWIMMING) && !canStartSwimming(player)) {
+            player.actorDataFlag.set(EntityFlag.SWIMMING, false);
+            tick.refuse(PlayerAuthInputData.START_SWIMMING);
+        }
         // Boar does not validate a crawl: it gives little advantage, since it is slow and easy to get into.
-        followFlag(tick.player, EntityFlag.CRAWLING, PlayerAuthInputData.START_CRAWLING, PlayerAuthInputData.STOP_CRAWLING);
+        followFlag(player, EntityFlag.CRAWLING, PlayerAuthInputData.START_CRAWLING, PlayerAuthInputData.STOP_CRAWLING);
         return true;
+    }
+
+    // SwimTriggerSystem::doTick (104c7ca00) starts a swim with the eyes in water. SneakTriggerSystem::doIntentTick (104c3aae8) starts one on foot in any water, with the room to crawl but not to sneak.
+    private static boolean canStartSwimming(final BoarPlayer player) {
+        return LiquidPhysicsSystem.eyesInWater(player)
+                || !player.isPassenger() && LiquidPhysicsSystem.touchesWater(player, player.aabbShape.boundingBox) && Collider.canCrawl(player) && !Collider.canSneak(player);
     }
 
     private static void followFlag(final BoarPlayer player, final EntityFlag flag, final PlayerAuthInputData start, final PlayerAuthInputData stop) {
@@ -301,7 +314,8 @@ final class MovementInputSystems {
         final boolean horizontal = player.actorDataFlag.has(EntityFlag.GLIDING)
                 || spinning
                 || player.actorDataFlag.has(EntityFlag.SWIMMING)
-                || player.actorDataFlag.has(EntityFlag.CRAWLING);
+                // The client stops a crawl as soon as it has the room to sneak (SneakTriggerSystem::doIntentTick 104c3aae8), so a crawl that Boar follows in the open does not lower the eyes.
+                || player.actorDataFlag.has(EntityFlag.CRAWLING) && !Collider.canSneak(player);
         float targetEyeHeight = 1.62001F;
         if (horizontal) {
             targetEyeHeight = 0.4F;
