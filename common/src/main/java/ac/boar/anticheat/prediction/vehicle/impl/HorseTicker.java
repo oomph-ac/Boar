@@ -264,7 +264,7 @@ public class HorseTicker extends VehicleTicker {
             return;
         }
         // clientSimulates is true for the whole tick (see the class comment).
-        if (!this.vehicle.matchesForcedHorseEntity(cache) || this.vehicle.horseForcedCompletionSeen
+        if (!this.vehicle.isMountedEntity(cache) || this.vehicle.horseForcedCompletionSeen
                 || !cache.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
             VehicleTicker.dropHorseForcedMove(this.player, this.vehicle, "ride or control changed");
             return;
