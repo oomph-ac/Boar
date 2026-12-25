@@ -100,6 +100,16 @@ public class CompensatedWorld {
         return this.entities.get(id);
     }
 
+    // The client's entity with this unique ID, or null when it has none
+    public EntityCache getEntityByUniqueId(final long uniqueId) {
+        for (final EntityCache entity : this.entities.values()) {
+            if (entity.getUniqueId() == uniqueId) {
+                return entity;
+            }
+        }
+        return null;
+    }
+
     public Optional<EntityCache> fetchEntity(long id) {
         EntityCache entity = this.entities.get(id);
         return entity == null ? Optional.empty() : Optional.of(entity);

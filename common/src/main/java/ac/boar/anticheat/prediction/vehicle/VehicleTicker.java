@@ -148,7 +148,7 @@ public abstract class VehicleTicker {
             return true;
         }
         final EntityCache cache = player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
-        if (!vehicle.matchesMountedEntity(cache) || cache.getMetadata().getFlags() == null) {
+        if (!vehicle.isMountedEntity(cache) || cache.getMetadata().getFlags() == null) {
             return false;
         }
         return !cache.isTamedAndSaddled();

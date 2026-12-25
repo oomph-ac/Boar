@@ -1,10 +1,9 @@
 package ac.boar.anticheat.packets.other;
 
 import ac.boar.anticheat.Boar;
-import ac.boar.anticheat.ack.types.PassengerLinkAck;
-import ac.boar.anticheat.ack.types.VehicleClearAck;
-import ac.boar.anticheat.ack.types.VehicleSetAck;
+import ac.boar.anticheat.ack.types.ActorLinkAck;
 import ac.boar.anticheat.compensated.cache.entity.EntityCache;
+import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.BoatTakeoverTransition;
 import ac.boar.anticheat.player.data.VehicleData;
@@ -28,18 +27,23 @@ public class VehiclePackets {
             if (player.staticSeat != null) {
                 player.staticSeat.leaveRequested = true;
             }
-            final VehicleData vehicle = player.getVehicleData();
-            ExitVehicleSystem.leave(player, packet.getMousePosition());
-            // From a vehicle that only the server dismounts the client does not get off: it sends this request and rides on (ClientInteractStopRidingServerAuthSystem 105114f14).
-            if (vehicle != null && !vehicle.onlyServerDismounts()) {
-                vehicle.pendingLeave = true;
-                vehicle.pendingLeaveNs = System.nanoTime();
-                player.horseJumpInput.localDismount();
-                EntityCache horse = player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
-                if (horse != null && horse.getVehicleType() == VehicleType.HORSE) {
-                    horse.getHorseGround().localLeave();
-                }
+            player.leaveRequest = new ExitVehicleSystem.LeaveRequest(packet.getRuntimeEntityId(), packet.getMousePosition());
+            if (player.getVehicleData() != null) {
+                requestLeave(player, player.getVehicleData());
             }
+        }
+    }
+
+    private static void requestLeave(final BoarPlayer player, final VehicleData vehicle) {
+        // From a vehicle that only the server dismounts the client does not get off: it sends this request and rides on (ClientInteractStopRidingServerAuthSystem 105114f14).
+        if (vehicle.onlyServerDismounts()) {
+            return;
+        }
+        vehicle.pendingLeave = true;
+        vehicle.pendingLeaveNs = System.nanoTime();
+        player.horseJumpInput.localDismount();
+        if (vehicle.type == VehicleType.HORSE) {
+            vehicle.mountedEntity.getHorseGround().localLeave();
         }
     }
 
@@ -68,24 +72,7 @@ public class VehiclePackets {
             return;
         }
 
-        // Both ids in the link are unique ids.
-        long vehicleUniqueId = link.getFrom();
-        long riderUniqueId = link.getTo();
-
-        final EntityCache cache = player.compensatedWorld.getTrackedEntityByUniqueId(vehicleUniqueId);
-        // Every link, ours or not, changes the passenger order, which decides who steers. Other players also ride vehicles that Boar does not track, such as a static seat.
-        player.queueAcknowledgment(new PassengerLinkAck(vehicleUniqueId, cache, riderUniqueId, link.getType() == EntityLinkData.Type.REMOVE, link.getVehicleAngularVelocity()));
-
-        if (riderUniqueId != player.uniqueEntityId || cache == null) {
-            return;
-        }
-
-        if (link.getType() == EntityLinkData.Type.REMOVE) {
-            player.queueAcknowledgment(new VehicleClearAck(vehicleUniqueId, link.isImmediate(), link.isRiderInitiated()));
-            return;
-        }
-
-        player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, System.nanoTime()));
+        player.queueAcknowledgment(new ActorLinkAck(link.getFrom(), link.getTo(), link.getType() == EntityLinkData.Type.REMOVE, link.isImmediate(), link.isRiderInitiated(), link.getVehicleAngularVelocity(), System.nanoTime()));
     }
 
     private static void followServerRide(final BoarPlayer player, final EntityLinkData link) {
@@ -99,32 +86,27 @@ public class VehiclePackets {
         }
     }
 
-    // Ends the ride. The rider stays on its seat until the client looks for its exit.
-    // immediate, riderInitiated: the bits of the link's removal. A rider that loses its vehicle in another way is off as by the immediate bit.
+    // Ends the ride and puts the rider where the client does.
+    // immediate, riderInitiated: the bits of the link's removal. Without one the client leaves the rider on its seat. A rider that loses its vehicle in another way is off as by the immediate bit.
     // Callers reset the jump input first. Each caller has its own rule for that.
     public static void endRide(final BoarPlayer player, final VehicleData vehicle, final boolean immediate, final boolean riderInitiated) {
-        final ExitVehicleSystem.Exit onSeat = ExitVehicleSystem.onSeat(player, vehicle);
         final ExitVehicleSystem.Search search = exitSearch(player, vehicle);
+        final ExitVehicleSystem.Exit onSeat = ExitVehicleSystem.onSeat(player, vehicle);
+        final ExitVehicleSystem.Exit exit = search == null ? null : ExitVehicleSystem.exit(player, search, immediate, riderInitiated);
         player.setVehicleData(null);
-        player.pendingExit = null;
         player.boxFromPosition = true;
-        // Behind a link in the same batch the client stands on the seat for one more input, so its speed from before the ride does not move it in that one (measured on a real client).
-        if (vehicle.seatedAtLink) {
-            player.clearMovementForImmobileInput();
+        player.drawnMove = onSeat.drawnMove();
+        if (exit != null) {
+            exit.place(player);
         }
-
-        if (onSeat != null) {
-            player.drawnMove = onSeat.drawnMove();
-            player.pendingExit = search == null ? null : new ExitVehicleSystem.PendingExit(vehicle.mountedEntity, search, immediate, riderInitiated);
-            player.getMovementTrace().log("ride: the server ended it with the rider on its seat, " + onSeat);
-        }
+        player.getMovementTrace().log("ride: the server ended it, " + (exit == null ? onSeat : exit));
     }
 
     // What the client searches the rider's place from at the end of this ride. Null when it looks for none, or when Boar does not know the place.
     public static ExitVehicleSystem.Search exitSearch(final BoarPlayer player, final VehicleData vehicle) {
         final EntityCache mount = vehicle.mountedEntity;
         // The client looks for no place for a rider of a vehicle that only the server dismounts (DoesServerAuthOnlyDismountFlagComponent).
-        if (vehicle.riderSeat == null || mount == null || vehicle.onlyServerDismounts()) {
+        if (vehicle.onlyServerDismounts()) {
             return null;
         }
         // The place that the client searches from, and the vehicle's move in its last tick
@@ -152,8 +134,28 @@ public class VehiclePackets {
         return new ExitVehicleSystem.Search(actor, MathUtil.seatPosition(actor, yaw, player.seatOffset), ExitVehicleSystem.onSeat(player, vehicle), move);
     }
 
-    public static void applyPassengerLink(final BoarPlayer player, final PassengerLinkAck ack) {
-        // The client runs a link in its next tick (ActorLinkSystem 10506da90), when it also has a rider that spawns later in the same batch.
+    // The client runs a link at the start of its next tick (ActorLinkSystem 10506da90), when it also has an actor that spawns later in the same batch. While it is dead, no input tells Boar of its ticks, so the link runs at once.
+    public static void queueLink(final BoarPlayer player, final Runnable link) {
+        player.actorLinks.add(link);
+        if (player.isDead()) {
+            runLinks(player);
+        }
+    }
+
+    public static void runLinks(final BoarPlayer player) {
+        Runnable link;
+        while ((link = player.actorLinks.poll()) != null) {
+            try {
+                link.run();
+            } catch (Throwable t) {
+                player.fault("actor link", null, t, Fault.Action.STATE_LOST, true);
+            }
+        }
+        player.leaveRequest = null;
+    }
+
+    // The client drops a link whose vehicle it does not have.
+    public static void applyLink(final BoarPlayer player, final ActorLinkAck ack) {
         final EntityCache rider = player.compensatedWorld.getTrackedEntityByUniqueId(ack.riderUniqueId());
         if (rider != null) {
             if (ack.remove()) {
@@ -163,8 +165,8 @@ public class VehiclePackets {
             }
         }
 
-        final EntityCache cache = ack.vehicle();
-        if (cache == null || player.compensatedWorld.getEntity(cache.getRuntimeId()) != cache) {
+        final EntityCache cache = player.compensatedWorld.getEntityByUniqueId(ack.vehicleUniqueId());
+        if (cache == null) {
             return;
         }
 
@@ -189,6 +191,14 @@ public class VehiclePackets {
         // A back seat rider moves to the front when the rider in front leaves, without a new link. Not for the player's own removal: a driver change restarts the tick count, and the exit needs the vehicle's last move.
         if (!ack.remove() || ack.riderUniqueId() != player.uniqueEntityId) {
             updateDriver(player, cache);
+        }
+
+        if (ack.riderUniqueId() == player.uniqueEntityId) {
+            if (ack.remove()) {
+                getOff(player, cache, ack);
+            } else {
+                getOn(player, cache, ack.sentNs());
+            }
         }
     }
 
@@ -219,33 +229,29 @@ public class VehiclePackets {
         }
     }
 
-    public static void applyVehicleClear(final BoarPlayer player, final VehicleClearAck ack) {
-        final VehicleData vehicle = player.getVehicleData();
-        // The ride can be over already, by a teleport or because the client got off by itself. ActorLinkSystem (10506da90) ends a ride only for the vehicle the rider is on.
-        if (vehicle == null || vehicle.vehicleUniqueId != ack.vehicleUniqueId()) {
+    private static void getOff(final BoarPlayer player, final EntityCache vehicle, final ActorLinkAck link) {
+        final VehicleData ride = player.getVehicleData();
+        // The ride can be over already, by a teleport or because the client got off by itself. The client ends a ride only for the vehicle the rider is on.
+        if (ride == null || ride.mountedEntity != vehicle) {
             return;
         }
-        vehicle.invalidateJumpInputUnlessLeaving(player);
+        ride.invalidateJumpInputUnlessLeaving(player);
         // Without the rider-initiated or the immediate bit, Actor::stopRiding (0x108cd32c4) gives the rider no exit flag, as with Geyser's link removal, and the rider stays where its last tick seated it, also when it drove the vehicle.
-        endRide(player, vehicle, ack.immediate(), ack.riderInitiated());
+        endRide(player, ride, link.immediate(), link.riderInitiated());
     }
 
-    public static void applyVehicleSet(final BoarPlayer player, final VehicleSetAck ack) {
-        final EntityCache cache = player.compensatedWorld.getEntity(ack.vehicleRuntimeId());
-        // This acknowledged link replaces the older static seat (staticSeat). Clear it even if the vehicle is not in the cache.
-        // Otherwise the static seat stays active while this link starts a ride for a player who was not seated.
+    private static void getOn(final BoarPlayer player, final EntityCache vehicle, final long sentNs) {
         player.staticSeat = null;
         final VehicleData current = player.getVehicleData();
         // A repeat link to the same actor does not restart the ride. A change in passenger order updates control elsewhere.
-        if (current != null && current.vehicleRuntimeId == ack.vehicleRuntimeId() && current.vehicleUniqueId == ack.vehicleUniqueId() && cache != null
-                && current.mountedEntity == cache) {
+        if (current != null && current.mountedEntity == vehicle) {
             // The server sent this link after it got our leave request, so it refused the leave.
             // A link sent before the request says nothing about the leave.
-            if (current.pendingLeave && ack.sentNs() - current.pendingLeaveNs > 0) {
+            if (current.pendingLeave && sentNs - current.pendingLeaveNs > 0) {
                 current.pendingLeave = false;
-                cache.getHorseGround().remount();
+                vehicle.getHorseGround().remount();
                 Boar.debug(player.getSession().name() + ": [movement-debug] ride: leave refused, the server linked the same vehicle again runtime="
-                        + ack.vehicleRuntimeId(), Boar.DebugMessage.INFO);
+                        + vehicle.getRuntimeId(), Boar.DebugMessage.INFO);
             }
             return;
         }
@@ -253,39 +259,23 @@ public class VehiclePackets {
         if (current != null) {
             player.horseJumpInput.invalidate();
         }
-        if (cache != null) {
-            // A link after the client got off by itself starts a new ride here, like the client's own new mount.
-            cache.getHorseGround().remount();
-        }
-        final VehicleData data = new VehicleData(player);
-        data.vehicleRuntimeId = ack.vehicleRuntimeId();
-        data.vehicleUniqueId = ack.vehicleUniqueId();
-        data.mountedEntity = cache;
+        // A link after the client got off by itself starts a new ride here, like the client's own new mount.
+        vehicle.getHorseGround().remount();
+        final VehicleData ride = new VehicleData(player, vehicle);
         // The client does not forget a held jump key at the link, so letting it go on a horse is a jump.
-        data.jumping = player.input.has(PlayerAuthInputData.JUMPING);
+        ride.jumping = player.input.has(PlayerAuthInputData.JUMPING);
+        ride.driver = vehicle.isControlledBy(player.uniqueEntityId);
 
-        if (cache != null) {
-            data.type = cache.getVehicleType();
-            data.driver = cache.isControlledBy(player.uniqueEntityId);
-            data.lastKnownEntity = cache;
-        } else {
-            // The vehicle's removal was acked before this link. Filled in if an actor with the same IDs arrives (attachLateVehicle).
-            Boar.debug(player.getSession().name() + ": [movement-debug] ride: mounted after the vehicle's removal was acked, runtime="
-                    + ack.vehicleRuntimeId(), Boar.DebugMessage.INFO);
+        player.setVehicleData(ride);
+        player.linkTick = player.tick;
+        // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
+        player.abilities.setBase(Ability.FLYING, false);
+        // Actor::addPassenger (0x108cd0a34) seats the rider through positionPassenger (0x108ccf82c), as on every tick of the ride. The vehicle has not moved yet in this tick.
+        PositionPassenger.holdOnShownVehicle(player, vehicle, player.tick - 1);
+        ride.boatTakeover = BoatTakeoverTransition.arm(player, ride, vehicle);
+        // The client runs its links at the start of the tick, so it can already have asked to leave this ride.
+        if (player.leaveRequest != null && player.leaveRequest.vehicleRuntimeId() == vehicle.getRuntimeId()) {
+            requestLeave(player, ride);
         }
-
-        final Vec3 feetBefore = PositionPassenger.feet(player).clone();
-        final boolean waterBefore = player.hasWaterFlag();
-        player.setVehicleData(data);
-        // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer. Without the actor the client rides nothing and flies on.
-        if (cache != null) {
-            player.abilities.setBase(Ability.FLYING, false);
-            // The client runs the link in its next tick (ActorLinkSystem, 0x10506da90), where Actor::addPassenger (0x108cd0a34) seats the rider through positionPassenger (0x108ccf82c), as on every tick of the ride.
-            PositionPassenger.holdOnShownVehicle(player, cache);
-            data.riderPrevFeet = feetBefore;
-            data.waterFlagBeforeLink = waterBefore;
-            data.seatedAtLink = true;
-        }
-        data.boatTakeover = BoatTakeoverTransition.arm(player, data, cache);
     }
 }
