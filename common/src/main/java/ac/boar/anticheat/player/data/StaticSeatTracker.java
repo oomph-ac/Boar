@@ -70,7 +70,7 @@ public final class StaticSeatTracker {
             return false;
         }
         final StaticSeatAck.Kind kind = link.getType() == EntityLinkData.Type.REMOVE ? StaticSeatAck.Kind.UNLINK : StaticSeatAck.Kind.LINK;
-        player.queueAcknowledgment(new StaticSeatAck(actor, kind));
+        player.queueAcknowledgment(new StaticSeatAck(actor, kind, actor.epoch, link.isImmediate(), link.isRiderInitiated()));
         return true;
     }
 
@@ -143,7 +143,7 @@ public final class StaticSeatTracker {
     public void resetSent(BoarPlayer player) {
         this.sentUnique.clear();
         this.sentRuntime.clear();
-        player.queueAcknowledgment(new StaticSeatAck(null, StaticSeatAck.Kind.RESET, ++this.sentEpoch));
+        player.queueAcknowledgment(new StaticSeatAck(null, StaticSeatAck.Kind.RESET, ++this.sentEpoch, false, false));
     }
 
     // Takes back what a spawn or a removal of a dropped packet did to the sent seats. A seat sent since keeps its IDs.
@@ -208,7 +208,7 @@ public final class StaticSeatTracker {
             case UNLINK -> {
                 actor.linked = false;
                 if (player.staticSeat != null && player.staticSeat.actor == actor) {
-                    player.staticSeat.serverCleared = true;
+                    player.staticSeat.end(player, ack.immediate(), ack.riderInitiated());
                 }
             }
             case REMOVE -> retireVisible(player, actor);
@@ -241,7 +241,8 @@ public final class StaticSeatTracker {
         this.visibleUnique.remove(actor.uniqueId, actor);
         this.visibleRuntime.remove(actor.runtimeId, actor);
         if (player.staticSeat != null && player.staticSeat.actor == actor) {
-            player.staticSeat.serverCleared = true;
+            // A rider that loses its vehicle is off as by the immediate bit.
+            player.staticSeat.end(player, true, false);
         }
     }
 

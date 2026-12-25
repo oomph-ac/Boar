@@ -5,12 +5,12 @@ import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.StaticSeatTracker;
 
-// epoch is StaticSeatTracker's sent epoch: the actor's epoch, or the new epoch for RESET. Acks from an older epoch are dropped.
-public record StaticSeatAck(StaticSeatTracker.Actor actor, Kind kind, long epoch) implements Acknowledgment {
+// epoch is StaticSeatTracker's sent epoch: the actor's epoch, or the new epoch for RESET. Acks from an older epoch are dropped. immediate, riderInitiated: the bits of an UNLINK
+public record StaticSeatAck(StaticSeatTracker.Actor actor, Kind kind, long epoch, boolean immediate, boolean riderInitiated) implements Acknowledgment {
     public enum Kind { SPAWN, LINK, UNLINK, REMOVE, MOVE, ROTATE, RESET }
 
     public StaticSeatAck(StaticSeatTracker.Actor actor, Kind kind) {
-        this(actor, kind, actor.epoch);
+        this(actor, kind, actor.epoch, false, false);
     }
 
     @Override
