@@ -28,17 +28,21 @@ public class VehicleData {
     private final AABBShapeComponent aabbShape = new AABBShapeComponent();
     public final VehicleBody body;
 
-    public VehicleData(final BoarPlayer player) {
+    public VehicleData(final BoarPlayer player, final EntityCache mount) {
+        this.mountedEntity = this.lastKnownEntity = mount;
+        this.vehicleRuntimeId = mount.getRuntimeId();
+        this.vehicleUniqueId = mount.getUniqueId();
+        this.type = mount.getVehicleType();
         this.entity = player.entityRegistry.createEntity();
         this.body = new VehicleBody(this);
         this.actorRotation = this.entity.addComponent(ActorRotationComponent.TYPE, new ActorRotationComponent());
         this.jumpPendingScale = this.entity.addComponent(JumpPendingScaleComponent.TYPE, new JumpPendingScaleComponent());
     }
 
-    public long vehicleRuntimeId;
-    public long vehicleUniqueId;
-    // The actor we got an ack for on this ride. Unlike lastKnownEntity, it does not follow a runtime ID being replaced.
-    public EntityCache mountedEntity;
+    public final long vehicleRuntimeId;
+    public final long vehicleUniqueId;
+    // The actor of the ride's link. Unlike lastKnownEntity, it does not follow a runtime ID being replaced.
+    public final EntityCache mountedEntity;
 
     // Kept on the ride, so a new ride cannot inherit an old interpolation target or old completion state.
     public HorseForcedMove horseForcedMove;
@@ -47,17 +51,12 @@ public class VehicleData {
     public record HorseForcedMove(Vec3 position, float yaw, boolean onGround) {}
 
     public boolean onlyServerDismounts() {
-        return this.mountedEntity != null && this.mountedEntity.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT);
+        return this.mountedEntity.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT);
     }
 
-    // An actor we already got an ack for cannot be swapped for another actor that just reuses the same runtime ID.
-    public boolean matchesMountedEntity(final EntityCache entity) {
-        return entity != null && (this.mountedEntity == null || isMountedEntity(entity));
-    }
-
-    // The ride's own actor: the one we got an ack for, with the ride's runtime ID and unique ID.
+    // The ride's own actor, not another one that has the same IDs.
     public boolean isMountedEntity(final EntityCache entity) {
-        return entity != null && entity == this.mountedEntity && entity.getRuntimeId() == this.vehicleRuntimeId && entity.getUniqueId() == this.vehicleUniqueId;
+        return entity == this.mountedEntity;
     }
 
     // The ride's own actor (isMountedEntity) that is also still the visible actor for the ride's runtime ID.
@@ -73,9 +72,9 @@ public class VehicleData {
         return ride.type == VehicleType.BOAT ? entity.hasFirstPlayerPassenger(player.uniqueEntityId) : ride.type == VehicleType.HORSE && ride.clientSimulatesRide;
     }
 
-    public VehicleType type = VehicleType.OTHER;
+    public final VehicleType type;
     // True when the player is the rider in the controlling seat (EntityCache.isControlledBy). No link type is read.
-    // Set at the mount (applyVehicleSet, attachLateVehicle), then by the passenger-link and metadata acks (VehiclePackets.updateDriver).
+    // Set at the link, then by other links and the vehicle's metadata (VehiclePackets.updateDriver).
     public boolean driver;
     public BoatTakeoverTransition boatTakeover;
 
@@ -103,14 +102,10 @@ public class VehicleData {
     public BoatRenderPose firstControlRenderPose;
     // True while Boar simulates the vehicle's body, for a vehicle the client drives. It stays true on ticks that only hold the body still.
     public boolean boarSimulatesRide;
-    // The rider's last seat, null until the ride first seats the rider.
+    // The rider's last seat
     public Vec3 riderSeat;
-    // The rider's feet when the last ride input began, and before the ride's first input the player's feet before the mount.
+    // The rider's feet when the last ride input began
     public Vec3 riderPrevFeet;
-    // Boar seated the rider at the link or the late attach, and no ride input has run since.
-    public boolean seatedAtLink;
-    // The client's WasInWaterFlag at the link or the late attach, on foot or at the seat of the ride before.
-    public boolean waterFlagBeforeLink;
     private boolean driverSwitchTickAvailable;
     private long driverSwitchDecisionTick = Long.MIN_VALUE, driverSwitchTick = Long.MIN_VALUE;
 
@@ -196,7 +191,7 @@ public class VehicleData {
 
     // accepted says that Boar took the client's position of the mounted actor.
     public void finishSlidingClear(boolean accepted) {
-        if (accepted && this.pendingSlidingClear && this.mountedEntity != null) {
+        if (accepted && this.pendingSlidingClear) {
             this.mountedEntity.getHorseImmobility().clearSlidingAfterTravel();
         }
         this.pendingSlidingClear = false;
@@ -249,11 +244,9 @@ public class VehicleData {
 
     // Boat state, see BoatPaddleInputSystem and BoatMoveControlSystem on the client.
     public float yawVelocity;
-    // Block slowdown for the vehicle's next move (client BlockMovementSlowdownMultiplierComponent). null = none. Only BoatTicker and HorseTicker
-    // use it. They never share it: a ride's type does not change once it is BOAT or HORSE (attachLateVehicle only fills a ride with no mountedEntity).
-    // - Boat: set by a cobweb or powder snow the boat was inside after its last move, used up by the next move (BoatTicker.simulate).
-    // - Steered horse: set by a cobweb, powder snow or sweet berry bush the horse was inside after its last move, scales the next move
-    //   (HorseTicker.predictSimulation) and is cleared after it (HorseTicker.applySimulation).
+    // Block slowdown for the vehicle's next move (client BlockMovementSlowdownMultiplierComponent), null for none.
+    // - Boat: set by a cobweb or powder snow the boat was inside after its last move.
+    // - Steered horse: set by a cobweb, powder snow or sweet berry bush the horse was inside after its last move.
     public Vec3 slowdown;
 
     // The client gives only a boat a BoatPaddleComponent, and its constructor sets it to zero. The ride gets one the first time Boar steers it as a boat.

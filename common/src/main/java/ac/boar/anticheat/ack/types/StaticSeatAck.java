@@ -1,6 +1,7 @@
 package ac.boar.anticheat.ack.types;
 
 import ac.boar.anticheat.ack.Acknowledgment;
+import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.StaticSeatTracker;
 
@@ -14,7 +15,11 @@ public record StaticSeatAck(StaticSeatTracker.Actor actor, Kind kind, long epoch
 
     @Override
     public void apply(BoarPlayer player) {
-        player.staticSeatTracker.acknowledge(player, this);
+        if (this.kind == Kind.LINK || this.kind == Kind.UNLINK) {
+            VehiclePackets.queueLink(player, () -> player.staticSeatTracker.acknowledge(player, this));
+        } else {
+            player.staticSeatTracker.acknowledge(player, this);
+        }
     }
 
     @Override
