@@ -1,15 +1,12 @@
 package ac.boar.anticheat.prediction.ticker.impl;
 
-import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
-import ac.boar.anticheat.entity.component.WasInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.HorizontalCollisionFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
-import ac.boar.anticheat.compensated.CompensatedInventory;
-import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.data.Fluid;
-import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.ActorMoveSystem;
 import ac.boar.anticheat.prediction.GeyserBoost;
+import ac.boar.anticheat.prediction.SpinAttackSystem;
 import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
 import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
 import ac.boar.anticheat.prediction.engine.impl.FlyingPredictionEngine;
@@ -65,99 +62,12 @@ public class LivingTicker extends EntityTicker {
         }
     }
 
-    // SpinAttackSystem::_tickSpinAttackAction: the length of the riptide launch.
-    public static float riptideStrength(final BoarPlayer player) {
-        final int level = CompensatedInventory.getEnchantments(player.riptideItem).get(Enchantment.RIPTIDE);
-        return ((float) level + 1.0F) * 0.25F * 3.0F;
-    }
-
     @Override
     public void tick() {
         super.tick();
 
-        if (player.startsSpinAttack()) {
-            player.startRiptide();
-
-            // SpinAttackSystem::_tickSpinAttackAction
-            final float yawIndex = player.actorRotation.yaw * MathUtil.DEGREE_TO_RAD * 10430.378F;
-            final float pitchIndex = player.actorRotation.pitch * MathUtil.DEGREE_TO_RAD * 10430.378F;
-            final float cosPitch = MathUtil.sin(pitchIndex + 16384.0F);
-            final float x = -(MathUtil.sin(yawIndex) * cosPitch);
-            final float sinPitch = MathUtil.sin(pitchIndex);
-            final float z = cosPitch * MathUtil.sin(yawIndex + 16384.0F);
-            final float length = (float) Math.sqrt(x * x + sinPitch * sinPitch + z * z);
-
-            float dirX = 0, dirY = 0, dirZ = 0;
-            if (length >= 1.0E-4F) {
-                dirX = x / length;
-                dirY = -sinPitch / length;
-                dirZ = z / length;
-            }
-
-            final float strength = riptideStrength(player);
-            float pushY = strength * dirY;
-            // No 1.2 block lift like Java. On the ground the client only changes the Y push.
-            if (player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
-                if (player.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) && !player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE)) {
-                    pushY = (pushY / 0.8F) * 0.98F;
-                } else {
-                    pushY = pushY + 0.08F;
-                }
-            }
-
-            player.stateVector.velocity = player.stateVector.velocity.add(strength * dirX, pushY, strength * dirZ);
-            player.getMovementTrace().log("riptide: vel=" + player.stateVector.velocity + " onGround=" + player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
-            player.thisTickSpinAttack = true;
-        }
-
-        this.tickSpinAttack();
+        SpinAttackSystem.tick(player);
         this.aiStep();
-    }
-
-    // The start and the stop of a spin in an input that gets no prediction
-    public static void takeSpinAttack(final BoarPlayer player) {
-        if (player.startsSpinAttack()) {
-            player.startRiptide();
-        }
-        if (player.input.has(PlayerAuthInputData.STOP_SPIN_ATTACK)) {
-            player.stopRiptide();
-        }
-        player.spinAttackTicks = player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS) ? player.spinAttackTicks + 1 : 0;
-    }
-
-    // SpinAttackSystem::_tickPostDamageNearbyMobs (104c912cc): the spin ends on a hit mob, at a wall the last move ran into, on the ground from its 6th tick, or at its 20th.
-    private void tickSpinAttack() {
-        if (!player.actorDataFlag.has(EntityFlag.DAMAGE_NEARBY_MOBS)) {
-            player.spinAttackTicks = 0;
-            return;
-        }
-
-        final int ticks = player.spinAttackTicks++;
-        if (player.input.has(PlayerAuthInputData.STOP_SPIN_ATTACK)) {
-            this.takeSpinHits();
-            player.stopRiptide();
-        } else if (player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) || ticks >= 19 || ticks >= 5 && player.entityContext.hasComponent(OnGroundFlagComponent.TYPE)) {
-            player.stopRiptide();
-        }
-    }
-
-    // Each mob within 1 block of the player's box multiplies the velocity by -0.2 (SpinAttackSystem::_fetchEntitiesForSpinAttack 104c7592c).
-    private void takeSpinHits() {
-        if (player.falseSpinAttack) {
-            return;
-        }
-        if (player.spinHits < 0) {
-            final Box reach = player.aabbShape.boundingBox.expand(1);
-            player.spinHits = (int) player.compensatedWorld.getEntities().values().stream().filter(entity -> entity.isMob() && entity.getCurrent() != null
-                    && entity.getCurrent().getBoundingBox(0).union(entity.getCurrent().getBoundingBox()).intersects(reach)).count();
-        }
-        for (int i = 0; i < player.spinHits; i++) {
-            player.stateVector.velocity = player.stateVector.velocity.multiply(-0.2F);
-        }
-        if (player.spinHits > 0) {
-            player.fallDistance.fallDistance = 0;
-        }
-        player.getMovementTrace().log("riptide: ended, hits=" + player.spinHits + " vel=" + player.stateVector.velocity);
     }
 
     public void aiStep() {
@@ -226,7 +136,7 @@ public class LivingTicker extends EntityTicker {
             final GlidingPredictionEngine engine = new GlidingPredictionEngine(player, input);
             player.stateVector.velocity = engine.travel(player.stateVector.velocity);
             player.getMovementTrace().log("engine: Gliding, velAfterTravel=" + player.stateVector.velocity);
-            this.doSelfMove(player.stateVector.velocity.clone()); // this.move(MoverType.SELF, this.getDeltaMovement());
+            ActorMoveSystem.move(player, player.stateVector.velocity.clone()); // this.move(MoverType.SELF, this.getDeltaMovement());
             engine.finalizeMovement();
             player.getMovementTrace().log("engine: Gliding, velAfterFinalize=" + player.stateVector.velocity);
         } else {
@@ -238,7 +148,7 @@ public class LivingTicker extends EntityTicker {
         final FlyingPredictionEngine engine = new FlyingPredictionEngine(player, input, this.frictionOverride);
         player.getMovementTrace().log("engine: Flying, velIn=" + player.stateVector.velocity);
         player.stateVector.velocity = engine.travel(player.stateVector.velocity);
-        this.doSelfMove(player.stateVector.velocity.clone());
+        ActorMoveSystem.move(player, player.stateVector.velocity.clone());
         engine.finalizeMovement();
         player.getMovementTrace().log("engine: Flying, velAfterFinalize=" + player.stateVector.velocity);
     }
@@ -280,7 +190,7 @@ public class LivingTicker extends EntityTicker {
         player.getMovementTrace().log("engine: GroundAndAir, velIn=" + player.stateVector.velocity);
         player.stateVector.velocity = engine.travel(player.stateVector.velocity);
         player.getMovementTrace().log("engine: GroundAndAir, velAfterTravel=" + player.stateVector.velocity);
-        final BounceGravityCorrection correction = this.doSelfMove(player.stateVector.velocity.clone());
+        final BounceGravityCorrection correction = ActorMoveSystem.move(player, player.stateVector.velocity.clone());
         engine.finalizeMovement(correction);
         player.getMovementTrace().log("engine: GroundAndAir, velAfterFinalize=" + player.stateVector.velocity);
     }
@@ -297,7 +207,7 @@ public class LivingTicker extends EntityTicker {
         player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velIn=" + player.stateVector.velocity);
         player.stateVector.velocity = engine.travel(player.stateVector.velocity);
         player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velAfterTravel=" + player.stateVector.velocity);
-        final BounceGravityCorrection correction = this.doSelfMove(player.stateVector.velocity.clone());
+        final BounceGravityCorrection correction = ActorMoveSystem.move(player, player.stateVector.velocity.clone());
         engine.finalizeMovement(correction);
         player.getMovementTrace().log("engine: " + engine.getClass().getSimpleName() + ", velAfterFinalize=" + player.stateVector.velocity);
 

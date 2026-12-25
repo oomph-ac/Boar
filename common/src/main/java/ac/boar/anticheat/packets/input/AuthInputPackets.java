@@ -29,6 +29,7 @@ import ac.boar.anticheat.prediction.PredictionRunner;
 import ac.boar.anticheat.prediction.SpinHitRetry;
 import ac.boar.anticheat.prediction.TickSystems;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
+import ac.boar.anticheat.prediction.SpinAttackSystem;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
 import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.prediction.vehicle.VehiclePredictionRunner;
@@ -372,7 +373,7 @@ public class AuthInputPackets extends TeleportHandler {
             tick.runner.tick();
             ExitVehicleSystem.takeDrawnPlace(tick.player);
         } else {
-            LivingTicker.takeSpinAttack(tick.player);
+            SpinAttackSystem.tickUnpredicted(tick.player);
         }
         return true;
     }
