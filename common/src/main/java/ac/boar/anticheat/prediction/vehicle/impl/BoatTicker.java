@@ -78,20 +78,7 @@ public class BoatTicker extends VehicleTicker {
         if (!this.vehicle.awaitingBoatFormatInput || this.inputHasPitchForThisBoat()) {
             this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
         }
-        EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
-        if (!this.vehicle.isMountedEntity(cache)) {
-            cache = null;
-        }
-        if (cache == null && this.vehicle.awaitingBoatFormatInput && this.vehicle.isMountedEntity(this.vehicle.lastKnownEntity)) {
-            // The boat is missing from the entity cache for now. Keep simulating the last known boat.
-            // Never use the rider's position to restart it.
-            cache = this.vehicle.lastKnownEntity;
-            this.vehicle.needsVehicleRestart = true;
-        }
-        if (cache == null) {
-            this.holdWithoutVehicle("no boat entity");
-            return;
-        }
+        final EntityCache cache = this.vehicle.mountedEntity;
 
         // The rider is always the driver here: VehicleTicker.forVehicle builds a BoatTicker only for the driver,
         // and only acks change driver, never during a tick. So there is no driver test and no back-seat case in this class.
@@ -135,7 +122,7 @@ public class BoatTicker extends VehicleTicker {
 
     // True when this input claims client prediction for this boat and has a finite pitch.
     private boolean inputHasPitchForThisBoat() {
-        final boolean claimsThisBoat = this.vehicle.inputClaimsClientPrediction && this.vehicle.predictedVehicleUniqueId == this.vehicle.vehicleUniqueId;
+        final boolean claimsThisBoat = this.vehicle.inputClaimsClientPrediction && this.vehicle.predictedVehicleUniqueId == this.vehicle.mountedEntity.getUniqueId();
         return claimsThisBoat && this.vehicle.vehicleRotationPresent && Float.isFinite(this.vehicle.vehicleRotation.getX());
     }
 

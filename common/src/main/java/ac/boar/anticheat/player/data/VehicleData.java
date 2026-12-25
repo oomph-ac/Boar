@@ -29,9 +29,7 @@ public class VehicleData {
     public final VehicleBody body;
 
     public VehicleData(final BoarPlayer player, final EntityCache mount) {
-        this.mountedEntity = this.lastKnownEntity = mount;
-        this.vehicleRuntimeId = mount.getRuntimeId();
-        this.vehicleUniqueId = mount.getUniqueId();
+        this.mountedEntity = mount;
         this.type = mount.getVehicleType();
         this.entity = player.entityRegistry.createEntity();
         this.body = new VehicleBody(this);
@@ -39,9 +37,6 @@ public class VehicleData {
         this.jumpPendingScale = this.entity.addComponent(JumpPendingScaleComponent.TYPE, new JumpPendingScaleComponent());
     }
 
-    public final long vehicleRuntimeId;
-    public final long vehicleUniqueId;
-    // The actor of the ride's link. Unlike lastKnownEntity, it does not follow a runtime ID being replaced.
     public final EntityCache mountedEntity;
 
     // Kept on the ride, so a new ride cannot inherit an old interpolation target or old completion state.
@@ -54,19 +49,9 @@ public class VehicleData {
         return this.mountedEntity.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT);
     }
 
-    // The ride's own actor, not another one that has the same IDs.
-    public boolean isMountedEntity(final EntityCache entity) {
-        return entity == this.mountedEntity;
-    }
-
-    // The ride's own actor (isMountedEntity) that is also still the visible actor for the ride's runtime ID.
-    public boolean isLiveMount(final BoarPlayer player, final EntityCache entity) {
-        return isMountedEntity(entity) && player.compensatedWorld.getEntity(this.vehicleRuntimeId) == entity;
-    }
-
     // Whether the client ignores the server's ordinary moves of this vehicle, because it drives it (SpatialActorNetworkData::handleServerData 1052a27d8).
     public static boolean ignoresServerMoves(final BoarPlayer player, final VehicleData ride, final EntityCache entity) {
-        if (ride == null || !ride.isMountedEntity(entity)) {
+        if (ride == null || ride.mountedEntity != entity) {
             return false;
         }
         return ride.type == VehicleType.BOAT ? entity.hasFirstPlayerPassenger(player.uniqueEntityId) : ride.type == VehicleType.HORSE && ride.clientSimulatesRide;
@@ -192,7 +177,7 @@ public class VehicleData {
     // accepted says that Boar took the client's position of the mounted actor.
     public void finishSlidingClear(boolean accepted) {
         if (accepted && this.pendingSlidingClear) {
-            this.mountedEntity.getHorseImmobility().clearSlidingAfterTravel();
+            this.mountedEntity.setHorseSlidingPossible(false);
         }
         this.pendingSlidingClear = false;
     }
@@ -221,9 +206,6 @@ public class VehicleData {
         this.horseJumpKnown = true;
     }
 
-    // The last actor we got an ack for. Kept for a short gap in the cache. Never replaced with a spawn we have no ack for.
-    public EntityCache lastKnownEntity;
-    public boolean needsVehicleRestart;
     // A server motion accepted for this tick only. The runner clears it after prediction.
     public Vec3 motionOverride;
     // An acked server push (SetActorMotion) may still be moving the vehicle.
@@ -234,7 +216,7 @@ public class VehicleData {
     // (inputClaimsClientPrediction). Set by VehiclePredictionRunner after each vehicle tick.
     public boolean clientSimulatesRide;
 
-    // Vehicle ticks since the mount was acknowledged. A restart (needsVehicleRestart) or a seat-change ack sets it back to 0.
+    // Vehicle ticks since the link. A change of the driver sets it back to 0.
     public int ticks;
 
     public void moveTo(final Vec3 position) {

@@ -6,7 +6,6 @@ import ac.boar.anticheat.compensated.cache.entity.state.CachedEntityState;
 import ac.boar.anticheat.data.EntityDimensions;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.HorseGround;
-import ac.boar.anticheat.player.data.HorseImmobility;
 import ac.boar.anticheat.player.data.HorseJumpEffect;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
@@ -46,7 +45,8 @@ public final class EntityCache {
     // Set when we sent the removal packet. We still wait for its ack.
     private boolean removalSent;
     private final HorseJumpEffect horseJumpEffect = new HorseJumpEffect();
-    private HorseImmobility horseImmobility = new HorseImmobility();
+    // Whether the client can have this horse sliding, which starts when the rider lets go of the jump key
+    private boolean horseSlidingPossible;
     private final HorseGround horseGround = new HorseGround(this);
     private Vec3 acknowledgedMotion;
     private long acknowledgedMotionTick;
@@ -158,7 +158,7 @@ public final class EntityCache {
     // Boat physics uses the rider in the steering seat. Packet checks use the first passenger instead.
     public boolean isLocallySimulatedBoat() {
         final var vehicle = this.player.getVehicleData();
-        return this.getVehicleType() == VehicleType.BOAT && vehicle != null && vehicle.isMountedEntity(this) && this.isControlledBy(this.player.uniqueEntityId);
+        return this.getVehicleType() == VehicleType.BOAT && vehicle != null && vehicle.mountedEntity == this && this.isControlledBy(this.player.uniqueEntityId);
     }
 
     public ControlledBoatStep takeControlledBoatStep() {
@@ -301,7 +301,7 @@ public final class EntityCache {
 
     private Shown shown(final boolean sets) {
         final PredictedMovementComponent movement = this.predictedMovement;
-        final boolean ridden = this.player.getVehicleData() != null && this.player.getVehicleData().vehicleRuntimeId == this.runtimeId;
+        final boolean ridden = this.player.getVehicleData() != null && this.player.getVehicleData().mountedEntity == this;
         if (movement == null || ridden || this.followerHistory != null && this.followerHistory.isLocallyPredicted()) {
             return null;
         }
