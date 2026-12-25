@@ -446,7 +446,8 @@ public class ServerEntityPackets {
             return;
         }
 
-        cache.setActorOnGround(ack.onGround());
+        // A new actor counts as on the ground for the client until its first move (measured on a real client).
+        cache.setActorOnGround(ack.addedActor() || ack.onGround());
 
         final LatencyUtil latency = player.getLatencyUtil();
         final long now = latency.estimatedHandleNs();

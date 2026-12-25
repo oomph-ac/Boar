@@ -106,6 +106,7 @@ public class BoatTicker extends VehicleTicker {
                 this.vehicle.setBox(step.box());
                 this.vehicle.actorRotation.pitch = step.pitch();
                 this.vehicle.actorRotation.yaw = step.yaw();
+                this.vehicle.setOnGround(cache.isActorOnGround());
                 this.player.getMovementTrace().log("boat: applied server interpolation step position=" + this.vehicle.body.position()
                         + " velocity=" + this.vehicle.body.velocity() + " pitch=" + this.vehicle.actorRotation.pitch + " yaw=" + this.vehicle.actorRotation.yaw);
                 this.serverStepApplied = true;
@@ -351,7 +352,7 @@ public class BoatTicker extends VehicleTicker {
         vx = stopped.x;
         vy = stopped.y;
         vz = stopped.z;
-        this.vehicle.setOnGround(moved.y != movement.y && movement.y < 0);
+        this.vehicle.setOnGround(moved.y != movement.y && movement.y < 0 || this.vehicle.isOnGround() && movement.y == 0 && moved.y == 0);
 
         this.vehicle.setBox(result.finalBox());
         this.vehicle.body.setPosition(VehicleData.boxPosition(this.vehicle.box()));
