@@ -87,8 +87,13 @@ public class AuthInputPackets extends TeleportHandler {
                 player.compensatedWorld.getEntities().values().forEach(entity -> entity.getHorseJumpEffect().invalidateClock());
                 // The client still ran this tick, so it stands where it got off, and a later seat offset must not seat the rider as at a link.
                 ExitVehicleSystem.endPendingExit(player);
-                if (player.getVehicleData() != null) {
-                    player.getVehicleData().seatedAtLink = false;
+                final VehicleData ride = player.getVehicleData();
+                if (ride != null) {
+                    // It also used up the rider's own velocity, unless the ride began or ended with it.
+                    if (!ride.seatedAtLink && !ride.pendingLeave) {
+                        player.clearMovementForImmobileInput();
+                    }
+                    ride.seatedAtLink = false;
                 }
                 if (reach != null) {
                     reach.invalidatePending();

@@ -5,6 +5,7 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
+import ac.boar.anticheat.prediction.engine.data.Vector;
 import ac.boar.anticheat.prediction.vehicle.impl.BoatTicker;
 import ac.boar.anticheat.prediction.vehicle.impl.HorseTicker;
 import ac.boar.anticheat.util.MathUtil;
@@ -19,8 +20,12 @@ public class VehiclePredictionRunner {
 
     public void run() {
         final VehicleData vehicle = this.player.getVehicleData();
-        // A knock-back and the push of the blocks around a rider last for one tick of the ride, so only those of the last one or later reach the first step on foot.
-        this.player.clearMovementForImmobileInput();
+        // Each tick of the ride uses up the rider's own velocity, with a knock-back and the push of the blocks around it. In the tick of its link the rider still counts as on foot and keeps it (measured on a real client).
+        if (vehicle.seatedAtLink) {
+            this.player.bestPossibility = Vector.NONE;
+        } else {
+            this.player.clearMovementForImmobileInput();
+        }
         vehicle.riderPrevFeet = vehicle.riderSeat == null ? null : PositionPassenger.feet(this.player);
         // A sliding clear is proposed for one input only (VehicleData.pendingSlidingClear). Start this input without one.
         vehicle.pendingSlidingClear = false;
