@@ -12,7 +12,6 @@ import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
-import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Vec3;
 import ac.boar.protocol.BoarPacketContext;
@@ -82,13 +81,11 @@ public class VehiclePackets {
         }
 
         if (link.getType() == EntityLinkData.Type.REMOVE) {
-            // A dismount teleport, if any, was sent during this ride, before the link was removed.
-            final VehicleData vehicle = player.getVehicleData();
-            player.queueAcknowledgment(new VehicleClearAck(vehicleUniqueId, vehicle == null ? null : player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick), link.isImmediate(), link.isRiderInitiated()));
+            player.queueAcknowledgment(new VehicleClearAck(vehicleUniqueId, link.isImmediate(), link.isRiderInitiated()));
             return;
         }
 
-        player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, player.tick, System.nanoTime()));
+        player.queueAcknowledgment(new VehicleSetAck(cache.getRuntimeId(), vehicleUniqueId, System.nanoTime()));
     }
 
     private static void followServerRide(final BoarPlayer player, final EntityLinkData link) {
@@ -102,10 +99,10 @@ public class VehiclePackets {
         }
     }
 
-    // Ends the ride and applies its dismount teleport, if there is one. Without it, the rider stays on its seat until the client looks for its exit.
+    // Ends the ride. The rider stays on its seat until the client looks for its exit.
     // immediate, riderInitiated: the bits of the link's removal. A rider that loses its vehicle in another way is off as by the immediate bit.
     // Callers reset the jump input first. Each caller has its own rule for that.
-    public static void endRide(final BoarPlayer player, final VehicleData vehicle, final TeleportData lastTeleport, final boolean immediate, final boolean riderInitiated) {
+    public static void endRide(final BoarPlayer player, final VehicleData vehicle, final boolean immediate, final boolean riderInitiated) {
         final ExitVehicleSystem.Exit onSeat = ExitVehicleSystem.onSeat(player, vehicle);
         final ExitVehicleSystem.Search search = exitSearch(player, vehicle);
         player.setVehicleData(null);
@@ -116,12 +113,7 @@ public class VehiclePackets {
             player.clearMovementForImmobileInput();
         }
 
-        // A teleport accepted while riding only counts if it is the one the server sent right before the dismount.
-        final TeleportData accepted = player.getTeleportUtil().takeAcceptedTeleport();
-        final TeleportData candidate = accepted != null ? accepted : vehicle.parkedTeleport;
-        if (candidate != null && candidate == lastTeleport) {
-            player.getTeleportUtil().apply(candidate);
-        } else if (onSeat != null) {
+        if (onSeat != null) {
             player.drawnMove = onSeat.drawnMove();
             player.pendingExit = search == null ? null : new ExitVehicleSystem.PendingExit(vehicle.mountedEntity, search, immediate, riderInitiated);
             player.getMovementTrace().log("ride: the server ended it with the rider on its seat, " + onSeat);
@@ -217,17 +209,7 @@ public class VehiclePackets {
             vehicle.driver = driver;
             vehicle.boatTakeover = BoatTakeoverTransition.arm(player, vehicle, cache);
             vehicle.invalidateHorseStand();
-            final boolean boatDriver = driver && vehicle.type == VehicleType.BOAT;
-            vehicle.awaitingBoatFormatInput = boatDriver;
-            if (boatDriver) {
-                // Use ACK order, not input ticks, to tell the old passenger teleport from one accepted after the player became driver.
-                // An input may not have parked it yet.
-                final TeleportData accepted = player.getTeleportUtil().takeAcceptedTeleport();
-                if (accepted != null) {
-                    vehicle.parkedTeleport = accepted;
-                }
-                vehicle.preDriverSwitchTeleport = vehicle.parkedTeleport;
-            }
+            vehicle.awaitingBoatFormatInput = driver && vehicle.type == VehicleType.BOAT;
             vehicle.armDriverSwitchTick(vehicle.awaitingBoatFormatInput);
             // The client switches between steering the vehicle and following it: start the other way like a mount.
             vehicle.ticks = 0;
@@ -239,13 +221,13 @@ public class VehiclePackets {
 
     public static void applyVehicleClear(final BoarPlayer player, final VehicleClearAck ack) {
         final VehicleData vehicle = player.getVehicleData();
-        // We already ended this ride when the client left with the dismount teleport. ActorLinkSystem (10506da90) ends a ride only for the vehicle the rider is on.
+        // The ride can be over already, by a teleport or because the client got off by itself. ActorLinkSystem (10506da90) ends a ride only for the vehicle the rider is on.
         if (vehicle == null || vehicle.vehicleUniqueId != ack.vehicleUniqueId()) {
             return;
         }
         vehicle.invalidateJumpInputUnlessLeaving(player);
         // Without the rider-initiated or the immediate bit, Actor::stopRiding (0x108cd32c4) gives the rider no exit flag, as with Geyser's link removal, and the rider stays where its last tick seated it, also when it drove the vehicle.
-        endRide(player, vehicle, ack.lastTeleport(), ack.immediate(), ack.riderInitiated());
+        endRide(player, vehicle, ack.immediate(), ack.riderInitiated());
     }
 
     public static void applyVehicleSet(final BoarPlayer player, final VehicleSetAck ack) {
@@ -279,7 +261,6 @@ public class VehiclePackets {
         data.vehicleRuntimeId = ack.vehicleRuntimeId();
         data.vehicleUniqueId = ack.vehicleUniqueId();
         data.mountedEntity = cache;
-        data.mountTick = ack.sentTick();
         // The client does not forget a held jump key at the link, so letting it go on a horse is a jump.
         data.jumping = player.input.has(PlayerAuthInputData.JUMPING);
 

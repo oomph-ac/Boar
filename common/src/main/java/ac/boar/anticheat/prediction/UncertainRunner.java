@@ -104,7 +104,7 @@ public class UncertainRunner {
         if (this.player.getTeleportUtil().isCorrectionCooldown()) {
             return "correction-cooldown";
         }
-        if (this.player.getTeleportUtil().getLastTeleportSince(Long.MIN_VALUE) != transition.teleportAtArm) {
+        if (this.player.getTeleportUtil().getLastQueuedTeleport() != transition.teleportAtArm) {
             return "changed-teleport";
         }
         // A server push at mount (SetEntityMotion on this boat, acked this tick or the last) does not block the takeover.
