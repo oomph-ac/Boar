@@ -42,7 +42,7 @@ public class PostAuthInputPackets {
     // After the input, so that a packet that comes before the next one finds the player on foot.
     public static void leaveDeadMount(final BoarPlayer player, final BoarPacketContext context, final PlayerAuthInputPacket packet) {
         final VehicleData vehicle = player.getVehicleData();
-        if (vehicle != null && vehicle.mountedEntity != null && vehicle.mountedEntity.dropsRiders()) {
+        if (vehicle != null && vehicle.mountedEntity.dropsRiders()) {
             player.getMovementTrace().log("ride: the mount died");
             vehicle.invalidateJumpInputUnlessLeaving(player);
             VehiclePackets.endRide(player, vehicle, true, false);

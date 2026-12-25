@@ -207,7 +207,7 @@ public class HorseTicker extends VehicleTicker {
         if (this.noAiMode != NoAiMode.NORMAL) {
             this.immobileTrial = new Immobile();
         }
-        final boolean controls = steered && !this.vehicle.pendingLeave && this.vehicle.matchesMountedEntity(cache) && cache.isControlledBy(this.player.uniqueEntityId)
+        final boolean controls = steered && !this.vehicle.pendingLeave && this.vehicle.isMountedEntity(cache) && cache.isControlledBy(this.player.uniqueEntityId)
                 && HorseJumpPhysics.hasControlFlag(cache) && cache.hasFlag(EntityFlag.CAN_POWER_JUMP)
                 && cache.getAttributes().containsKey("minecraft:horse.jump_strength");
         final boolean unknownRelease = unknownJump && release && this.vehicle.isOnGround() && !cache.hasFlag(EntityFlag.HAS_DASH_COOLDOWN);
@@ -427,7 +427,7 @@ public class HorseTicker extends VehicleTicker {
         final float speed = cache.getAttribute("minecraft:movement", 0);
 
         // In the tick of its link the rider still counts as on foot.
-        final float input = this.vehicle.seatedAtLink ? InputUtil.WALKING_INPUT : 1;
+        final float input = this.player.linkTick == this.player.tick ? InputUtil.WALKING_INPUT : 1;
         float x = zeroInput ? 0 : this.vehicle.motion.getX() * STRAFE_SCALE * input;
         float z = zeroInput ? 0 : (this.vehicle.motion.getY() <= 0 ? this.vehicle.motion.getY() * BACKWARD_SCALE : this.vehicle.motion.getY()) * input;
 
@@ -572,7 +572,7 @@ public class HorseTicker extends VehicleTicker {
         final boolean landed = cache.getHorseGround().travel(result.requestedMovement().y, moved.y, simulation.collisionKnown());
         endStandSliding();
         // driver, TAMED and SADDLED hold for the whole tick (see the class comment).
-        if (landed && this.vehicle.matchesMountedEntity(cache) && cache.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
+        if (landed && this.vehicle.isMountedEntity(cache) && cache.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
             this.vehicle.horseLanded();
         }
 

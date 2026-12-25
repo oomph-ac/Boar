@@ -19,14 +19,8 @@ public record FollowerMoveAck(
         boolean onGround,
         boolean addedActor,
         boolean ordinaryActorMove,
-        boolean teleport,
-        boolean afterRideClearedInList
+        boolean teleport
 ) implements Acknowledgment {
-    public FollowerMoveAck withRideClearedInList() {
-        return new FollowerMoveAck(this.entity, this.sentNs, this.x, this.y, this.z, this.pitch, this.yaw, this.headYaw, this.onGround, this.addedActor,
-                this.ordinaryActorMove, this.teleport, true);
-    }
-
     // The entity when it is a boat, else null. The vehicle type comes from the entity's fixed definition.
     public EntityCache boat() {
         return this.entity.getVehicleType() == VehicleType.BOAT ? this.entity : null;
