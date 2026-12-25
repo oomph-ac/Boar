@@ -351,7 +351,8 @@ public class BoatTicker extends VehicleTicker {
         vx = stopped.x;
         vy = stopped.y;
         vz = stopped.z;
-        this.vehicle.setOnGround(moved.y != movement.y && movement.y < 0);
+        // The ground flag stays in a tick without a move up or down, as in the first one of a ride.
+        this.vehicle.setOnGround(movement.y == 0 ? this.vehicle.isOnGround() : moved.y != movement.y && movement.y < 0);
 
         this.vehicle.setBox(result.finalBox());
         this.vehicle.body.setPosition(VehicleData.boxPosition(this.vehicle.box()));
