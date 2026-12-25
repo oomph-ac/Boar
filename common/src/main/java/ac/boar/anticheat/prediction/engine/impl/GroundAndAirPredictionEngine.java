@@ -29,11 +29,6 @@ public class GroundAndAirPredictionEngine extends PredictionEngine {
     }
 
     @Override
-    public void finalizeMovement() {
-        this.finalizeMovement(null);
-    }
-
-    @Override
     public void finalizeMovement(final BounceGravityCorrection correction) {
         // MobMovementClimb::tickAutoClimbingMob (105b3bc3c). A climb has no gravity and no drag.
         final boolean climbing = player.entityContext.hasComponent(HorizontalCollisionFlagComponent.TYPE) && player.climbs(player.stateVector.position);

@@ -9,13 +9,13 @@ import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.HorseGround;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
-import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
 import ac.boar.anticheat.prediction.vehicle.FollowerEnvelope;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.HorseJumpBlocks;
 import ac.boar.anticheat.prediction.vehicle.HorseJumpPhysics;
 import ac.boar.anticheat.prediction.vehicle.PositionSet;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
+import ac.boar.anticheat.util.InputUtil;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
 import ac.boar.anticheat.util.math.Vec3;
@@ -427,7 +427,7 @@ public class HorseTicker extends VehicleTicker {
         final float speed = cache.getAttribute("minecraft:movement", 0);
 
         // In the tick of its link the rider still counts as on foot.
-        final float input = this.vehicle.seatedAtLink ? LivingTicker.WALKING_INPUT : 1;
+        final float input = this.vehicle.seatedAtLink ? InputUtil.WALKING_INPUT : 1;
         float x = zeroInput ? 0 : this.vehicle.motion.getX() * STRAFE_SCALE * input;
         float z = zeroInput ? 0 : (this.vehicle.motion.getY() <= 0 ? this.vehicle.motion.getY() * BACKWARD_SCALE : this.vehicle.motion.getY()) * input;
 

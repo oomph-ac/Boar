@@ -19,11 +19,8 @@ public abstract class PredictionEngine {
     }
 
     public abstract Vec3 travel(Vec3 vec3);
-    public abstract void finalizeMovement();
-
-    public void finalizeMovement(final BounceGravityCorrection correction) {
-        this.finalizeMovement();
-    }
+    // The climb, drag, levitation, gravity and friction after the move
+    public abstract void finalizeMovement(BounceGravityCorrection correction);
 
     protected final Vec3 moveRelative(Vec3 delta, float f) {
         return delta.add(MathUtil.getInputVector(this.input, f, player.actorRotation.yaw));
