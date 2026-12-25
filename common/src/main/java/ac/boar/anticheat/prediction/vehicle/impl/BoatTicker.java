@@ -37,7 +37,7 @@ import java.util.List;
 // Client sources: BoatMoveFrictionSystem, BoatPaddleInputSystem, BoatMoveControlSystem, block slowdown, and the blocks the boat is inside
 // (bubble columns, cobweb, powder snow, honey, lily pads).
 // Not simulated: liquid auto-step, which vanilla boats do not have; in-game testing showed this.
-// A leash only changes the air friction (see friction). Its pull runs on the server and skips a boat a player rides.
+// A leash only changes the air friction and how fast the boat floats up. Its pull runs on the server and skips a boat a player rides.
 public class BoatTicker extends VehicleTicker {
     // Lily pads the last simulate() run broke (see insideBlocks). Applied to the world once, for the run we keep, at the end of tick().
     private List<Vector3i> lilyBreaks = new ArrayList<>();
@@ -369,7 +369,7 @@ public class BoatTicker extends VehicleTicker {
             vy = (vy - GRAVITY) * GRAVITY_DRAG;
         }
         if (floating.resurface() || floating.canFloat()) {
-            vy = this.floatVelocity(buoyancy, floating, vy);
+            vy = this.floatVelocity(buoyancy, floating, vy, cache.hasFlag(EntityFlag.LEASHED));
         }
         this.vehicle.body.setVelocity(new Vec3(vx, vy, vz));
 
@@ -500,7 +500,7 @@ public class BoatTicker extends VehicleTicker {
         return block.isAir() && this.player.compensatedWorld.isLoadedAt(new Vec3(x, y, z)) ? AIR_BLOCK_FRICTION : block.getFriction();
     }
 
-    private float floatVelocity(final BoatBuoyancy buoyancy, final BoatBuoyancy.Probe floating, final float velocity) {
+    private float floatVelocity(final BoatBuoyancy buoyancy, final BoatBuoyancy.Probe floating, final float velocity, final boolean leashed) {
         float submerged = 1.0F;
         if (floating.canFloat()) {
             final float fraction = this.vehicle.body.nativeOriginY() - (float) Math.floor(this.vehicle.body.nativeOriginY());
@@ -515,14 +515,14 @@ public class BoatTicker extends VehicleTicker {
 
         // Under the surface nothing moves the boat up and down. On it, only the client knows its wave, whose time jumps ahead at random (BuoyancySystem::increaseBuoyancyTimerSystem 1050adf48), so its claim picks one.
         final BoatBuoyancy.Movement movement = floating.canFloat() ? buoyancy.movement() : BoatBuoyancy.Movement.NONE;
-        final float limit = velocity * 0.7F + 0.05F;
-        final float fastest = floatVelocity(submerged - movement.lowest, limit);
-        return this.player.claim.vehicle() ? MathUtil.clamp(this.player.claim.delta().y, floatVelocity(submerged - movement.highest, limit), fastest) : fastest;
+        final float fastest = floatVelocity(submerged - movement.lowest, velocity, leashed);
+        return this.player.claim.vehicle() ? MathUtil.clamp(this.player.claim.delta().y, floatVelocity(submerged - movement.highest, velocity, leashed), fastest) : fastest;
     }
 
-    private static float floatVelocity(final float submerged, final float limit) {
+    private static float floatVelocity(final float submerged, final float velocity, final boolean leashed) {
         final float target = (submerged + -0.1F) * 0.15F;
-        return target < limit ? target : limit;
+        // A leashed boat that moves up takes the speed at once (BuoyancySystem::tickBuoyancyFloatSystem 1050e6490, when the level's base game version is 1.21.90 or later, or "*")
+        return leashed && velocity > 0 ? Math.max(target, velocity * 0.7F * 0.05F) : Math.min(target, velocity * 0.7F + 0.05F);
     }
 
     private static boolean hasVolume(final BoarBlockState state) {
