@@ -201,6 +201,7 @@ public final class StaticSeatTracker {
                 }
                 player.setVehicleData(null);
                 player.staticSeat = new StaticSeatData(actor, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
+                player.staticSeat.leaveRequested = player.leaveRequest != null && player.leaveRequest.vehicleRuntimeId() == actor.runtimeId;
                 // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
                 player.abilities.setBase(Ability.FLYING, false);
             }

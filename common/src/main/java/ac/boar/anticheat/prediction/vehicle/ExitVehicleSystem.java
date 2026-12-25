@@ -38,42 +38,22 @@ public final class ExitVehicleSystem {
     public record Search(Vec3 vehicle, Vec3 seat, Exit onSeat, Vec3 lastMove) {
     }
 
-    // A ride that the server ended, with the bits of the link's removal
-    public record PendingExit(EntityCache vehicle, Search search, boolean immediate, boolean riderInitiated) {
+    // The client's request to leave a vehicle, with the place it goes to. The client sends one when the player gets off by itself, and when the server ends the ride.
+    public record LeaveRequest(long vehicleRuntimeId, Vector3f place) {
     }
 
-    // The client runs a link's removal in its next tick, so it looks for the place with the blocks it has then. Without a bit it leaves the rider on its seat.
-    public static void endPendingExit(final BoarPlayer player) {
-        final PendingExit pending = player.pendingExit;
-        if (pending != null) {
-            place(player, pending.riderInitiated ? beside(player, pending.search) : pending.immediate ? over(player, pending.search) : null);
+    // Where the end of the ride puts the rider. Null when it stays on its seat.
+    public static Exit exit(final BoarPlayer player, final Search search, final boolean immediate, final boolean riderInitiated) {
+        // The player can get off by itself in the tick that runs the link's removal, and that comes first. Its request to leave then names the place where it goes.
+        // After a removal without a bit the client also sends a request when the player stays on its seat, and that one names the seat (measured on a real client).
+        if (player.leaveRequest != null && player.leaveRequest.place != null) {
+            final Vec3 named = new Vec3(player.leaveRequest.place);
+            final Exit own = beside(player, search);
+            if (own != null && own.squaredDistance(named) < search.onSeat.squaredDistance(named)) {
+                return own;
+            }
         }
-    }
-
-    // The rider of a vehicle that goes away is off at once, also when the link's removal came before it in the same batch (measured on a real client).
-    public static void loseVehicle(final BoarPlayer player, final EntityCache vehicle) {
-        final PendingExit pending = player.pendingExit;
-        if (pending != null && pending.vehicle == vehicle) {
-            place(player, over(player, pending.search));
-        }
-    }
-
-    // The player can get off by itself in the tick that runs the link's removal, and that comes first. Its request to leave then names the place where it goes.
-    // After a removal without a bit the client also sends a request when the player stays on its seat, and that one names the seat (measured on a real client).
-    public static void leave(final BoarPlayer player, final Vector3f named) {
-        final PendingExit pending = player.pendingExit;
-        final Exit exit = pending == null || named == null ? null : beside(player, pending.search);
-        if (exit != null && exit.squaredDistance(new Vec3(named)) < pending.search.onSeat.squaredDistance(new Vec3(named))) {
-            place(player, exit);
-        }
-    }
-
-    private static void place(final BoarPlayer player, final Exit exit) {
-        player.pendingExit = null;
-        if (exit != null && !player.isPassenger()) {
-            exit.place(player);
-            player.getMovementTrace().log("ride: the client left it, " + exit);
-        }
+        return riderInitiated ? beside(player, search) : immediate ? over(player, search) : null;
     }
 
     // A rider that the client leaves on its seat stands where the last frame drew it: anywhere on the seat's last move (Actor::getInterpolatedRidingPosition).

@@ -25,6 +25,7 @@ import ac.boar.anticheat.data.enchantment.Enchantment;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.mappings.block.Blocks;
 import ac.boar.anticheat.data.vanilla.Attribute;
+import ac.boar.anticheat.packets.other.VehiclePackets;
 import ac.boar.anticheat.player.accessor.InventoryAccessor;
 import ac.boar.anticheat.player.data.HorseJumpInput;
 import ac.boar.anticheat.player.data.MovingBody;
@@ -380,6 +381,8 @@ public final class BoarPlayer extends PlayerData {
     public void die() {
         this.sleep.stop();
         this.requestBox(0.2F, 0.2F);
+        // No input tells Boar of a dead client's next tick.
+        VehiclePackets.runLinks(this);
     }
 
     // A box the client sets by itself. A size of the server from the same tick wins over it, also one that came before it.
@@ -391,9 +394,9 @@ public final class BoarPlayer extends PlayerData {
         }
     }
 
-    // The client's PassengerComponent: a ride of an actor the client has, or a static seat. A link to an actor the client does not have makes no passenger.
+    // The client's PassengerComponent: a ride, or a static seat.
     public boolean isPassenger() {
-        return this.staticSeat != null || this.getVehicleData() != null && this.getVehicleData().mountedEntity != null;
+        return this.staticSeat != null || this.getVehicleData() != null;
     }
 
     public boolean isMovementExempted() {
@@ -461,23 +464,15 @@ public final class BoarPlayer extends PlayerData {
         if (this.hasWaterFlag()) {
             return true;
         }
-        final boolean rain = this.rainLevel > 0.2F && this.compensatedWorld.getDimension() == Dimension.OVERWORLD;
-        // The client runs a new link in its next tick, so until its first ride input it may still be where it was, with the water flag it had there.
-        if (vehicle != null && vehicle.seatedAtLink && vehicle.riderPrevFeet != null) {
-            final Vec3 before = vehicle.riderPrevFeet.up(this.getPlayerYOffset());
-            if (vehicle.waterFlagBeforeLink || rain && this.openToTheSky(before.x, before.y, before.z)) {
-                return true;
-            }
-        }
-        if (!rain) {
+        if (!(this.rainLevel > 0.2F) || this.compensatedWorld.getDimension() != Dimension.OVERWORLD) {
             return false;
         }
-        final Vec3 eyes = vehicle != null && vehicle.riderSeat != null ? vehicle.riderSeat : this.stateVector.position.up(this.getPlayerYOffset());
+        final Vec3 eyes = vehicle != null ? vehicle.riderSeat : this.stateVector.position.up(this.getPlayerYOffset());
         return this.openToTheSky(eyes.x, eyes.y, eyes.z);
     }
 
     // Whether the client has the WasInWaterFlag now, on foot or riding.
-    public boolean hasWaterFlag() {
+    private boolean hasWaterFlag() {
         final VehicleData vehicle = this.getVehicleData();
         return vehicle == null ? this.entityContext.hasComponent(WasInWaterFlagComponent.TYPE) : this.riderInWater(vehicle);
     }

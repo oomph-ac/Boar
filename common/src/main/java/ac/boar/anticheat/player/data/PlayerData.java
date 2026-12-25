@@ -45,7 +45,9 @@ import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -79,8 +81,12 @@ public class PlayerData {
     public boolean inLoadingScreen;
     // The seat's move in the last tick of a ride that ended since the last input with the rider on its seat, else zero
     public Vec3 drawnMove = Vec3.ZERO;
-    // A ride that the server ended since the last input, with the rider still on its seat until the client's next tick. Else null
-    public ExitVehicleSystem.PendingExit pendingExit;
+    // The links that wait for the client's next tick
+    public final Deque<Runnable> actorLinks = new ArrayDeque<>();
+    // The tick that ran the link of the player's last ride
+    public long linkTick = Long.MIN_VALUE;
+    // The client's last request to leave its vehicle since the last input, else null
+    public ExitVehicleSystem.LeaveRequest leaveRequest;
     // How many more inputs the client may stand after its last loading screen
     public int standingInputs;
     // The client changes its dimension and has not said yet that it is done.
@@ -272,6 +278,10 @@ public class PlayerData {
         this.vehicleData = vehicle;
         if (previous != null && previous != vehicle) {
             this.entityRegistry.destroyEntity(previous.entity);
+            // The request is for the ride that ends here, not for a new one on the same vehicle.
+            if (this.leaveRequest != null && this.leaveRequest.vehicleRuntimeId() == previous.mountedEntity.getRuntimeId()) {
+                this.leaveRequest = null;
+            }
         }
     }
 
