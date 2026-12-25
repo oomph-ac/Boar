@@ -83,11 +83,8 @@ public class CompensatedWorld {
     private boolean loggedTooManyEntities;
 
     // The ack removes only the spawn it was made for. A later spawn may reuse the same unique or runtime id before this reply arrives.
-    public void removeEntity(final long uniqueId, final EntityCache entity) {
-        if (entity == null) {
-            return;
-        }
-        final long runtimeId = entity.getRuntimeId();
+    public void removeEntity(final EntityCache entity) {
+        final long runtimeId = entity.getRuntimeId(), uniqueId = entity.getUniqueId();
         this.entities.remove(runtimeId, entity);
         this.pendingEntities.remove(runtimeId, entity);
         final EntityCache latest = this.getTrackedEntity(runtimeId);

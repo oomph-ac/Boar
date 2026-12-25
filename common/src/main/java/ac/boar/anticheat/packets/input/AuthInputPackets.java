@@ -291,7 +291,7 @@ public class AuthInputPackets extends TeleportHandler {
             leaveRide(player, localExit);
             player.getMovementTrace().log("path: vehicle, the client left it on its own before the server answered, " + localExit);
         } else if (player.isPassenger()) {
-            if (player.getTeleportUtil().takenBeforeAnswer(handlesTeleport, ride != null && VehicleTicker.clientSimulates(player, ride) && !ride.inputClaimsClientPrediction)) {
+            if (player.getTeleportUtil().takenBeforeAnswer(handlesTeleport, ride != null && VehicleTicker.clientSimulates(ride) && !ride.inputClaimsClientPrediction)) {
                 player.tickFollowerHistories(true);
                 player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
                 player.compensatedWorld.cleanChunksAtPlayerPosition();

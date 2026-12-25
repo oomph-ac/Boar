@@ -355,10 +355,7 @@ public class TeleportUtil {
         if (this.player.getVehicleData() != null && this.player.getVehicleData().type == VehicleType.HORSE) {
             this.player.getVehicleData().invalidateHorseJump();
             this.player.getVehicleData().invalidateHorseStand();
-            var horse = this.player.compensatedWorld.getEntity(this.player.getVehicleData().vehicleRuntimeId);
-            if (horse != null) {
-                horse.getHorseGround().markUnknown();
-            }
+            this.player.getVehicleData().mountedEntity.getHorseGround().markUnknown();
             if (!vehicleCorrection) {
                 this.player.horseJumpInput.invalidate();
             }
