@@ -313,7 +313,7 @@ public class ServerDataPackets {
             final var flags = ack.metadata().getFlags();
             final VehicleData vehicle = player.getVehicleData();
             // After a local landing, only an incoming flag word that contains Standing can set it again.
-            if (vehicle != null && vehicle.type == VehicleType.HORSE && vehicle.isMountedEntity(cache) && flags != null
+            if (vehicle != null && vehicle.type == VehicleType.HORSE && vehicle.mountedEntity == cache && flags != null
                     && flags.containsKey(EntityFlag.STANDING)) {
                 vehicle.horseStanding = vehicle.horseStandFlag = flags.get(EntityFlag.STANDING);
                 if (Boolean.TRUE.equals(vehicle.horseStanding) && vehicle.horseStandCounter < 0) {

@@ -37,35 +37,16 @@ public class VehiclePredictionRunner {
         if (invalidInput) {
             this.player.getMovementTrace().log("boat: invalid predicted vehicle identity or payload, kept server actor prediction");
         }
-        final EntityCache lookedUp = this.player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
-        final EntityCache cache = vehicle.type == VehicleType.BOAT && !vehicle.isMountedEntity(lookedUp) ? null : lookedUp;
-        if (cache != null) {
-            vehicle.lastKnownEntity = cache;
-            if (vehicle.needsVehicleRestart) {
-                vehicle.needsVehicleRestart = false;
-                vehicle.ticks = 0;
-                vehicle.setBox(null);
-                vehicle.yawVelocity = 0;
-                vehicle.setOnGround(false);
-                vehicle.setMobJumping(false);
-                vehicle.horseGroundFromTravel = false;
-                vehicle.invalidateHorseJump();
-                vehicle.invalidateHorseStand();
-                cache.getHorseGround().markUnknown();
-                vehicle.serverMotionActive = false;
-            }
-            final Vec3 motion = cache.getAcknowledgedMotion();
-            cache.setAcknowledgedMotion(null);
-            if (motion != null && this.player.tick - cache.getAcknowledgedMotionTick() <= 1 && VehicleTicker.clientSimulates(this.player, vehicle)
-                    && MathUtil.finite(motion)) {
-                vehicle.motionOverride = motion.clone();
-                vehicle.serverMotionActive = true;
-                vehicle.body.setVelocity(motion.clone());
-            }
+        final EntityCache cache = vehicle.mountedEntity;
+        final Vec3 motion = cache.getAcknowledgedMotion();
+        cache.setAcknowledgedMotion(null);
+        if (motion != null && this.player.tick - cache.getAcknowledgedMotionTick() <= 1 && VehicleTicker.clientSimulates(vehicle) && MathUtil.finite(motion)) {
+            vehicle.motionOverride = motion.clone();
+            vehicle.serverMotionActive = true;
+            vehicle.body.setVelocity(motion.clone());
         }
-        final EntityCache switchCache = cache != null ? cache : vehicle.isMountedEntity(vehicle.lastKnownEntity) ? vehicle.lastKnownEntity : null;
-        if (awaitingBoatInput && vehicle.useDriverSwitchTick(this.player.tick) && switchCache != null && switchCache.getCurrent() != null) {
-            this.runDriverSwitchTick(switchCache);
+        if (awaitingBoatInput && vehicle.useDriverSwitchTick(this.player.tick)) {
+            this.runDriverSwitchTick(cache);
             return;
         }
         final Vec3 actorStart = vehicle.ticks > 0 ? this.player.mover().position().clone() : null;
@@ -87,7 +68,7 @@ public class VehiclePredictionRunner {
         } finally {
             vehicle.motionOverride = null;
         }
-        vehicle.clientSimulatesRide = VehicleTicker.clientSimulates(this.player, vehicle);
+        vehicle.clientSimulatesRide = VehicleTicker.clientSimulates(vehicle);
 
         if (vehicle.firstControlRenderPose != null) {
             // The first tick moves the vehicle from the place where the client drew it.
@@ -96,17 +77,17 @@ public class VehiclePredictionRunner {
         vehicle.moveTo(this.player.mover().position().clone());
         vehicle.ticks++;
 
-        if (vehicle.type == VehicleType.BOAT && vehicle.driver && cache != null) {
+        if (vehicle.type == VehicleType.BOAT && vehicle.driver) {
             cache.setBoatVelocity(this.player.mover().velocity().clone());
         }
         // The rider sits on the vehicle as it was at the start of the tick.
-        if ((ticker instanceof BoatTicker || ticker instanceof HorseTicker) && !ticker.held() && switchCache != null) {
+        if (ticker instanceof BoatTicker || ticker instanceof HorseTicker) {
             final VehicleData.BoatRenderPose start = this.startPose(actorStart, actorStartYaw);
-            PositionPassenger.seat(this.player, start.position().up(switchCache.getYOffset()), start.yaw());
+            PositionPassenger.seat(this.player, start.position().up(cache.getYOffset()), start.yaw());
         }
         // After the travel, which can land the horse and end its STANDING, and after the seat, which uses the stand amount from before this tick (FollowVehicleTicker seats in its tick).
         if (vehicle.type == VehicleType.HORSE) {
-            vehicle.stepHorseStand(switchCache != null && switchCache.hasFlag(EntityFlag.STANDING), ticker instanceof HorseTicker);
+            vehicle.stepHorseStand(cache.hasFlag(EntityFlag.STANDING), ticker instanceof HorseTicker);
         }
         if (invalidInput) {
             this.player.getTeleportUtil().correct();
@@ -128,7 +109,7 @@ public class VehiclePredictionRunner {
         if (!vehicle.inputClaimsClientPrediction) {
             return false;
         }
-        final boolean claimsThisVehicle = vehicle.predictedVehicleUniqueId == vehicle.vehicleUniqueId;
+        final boolean claimsThisVehicle = vehicle.predictedVehicleUniqueId == vehicle.mountedEntity.getUniqueId();
         return !claimsThisVehicle
                 || !vehicle.vehicleRotationPresent
                 || !Float.isFinite(vehicle.vehicleRotation.getX())
@@ -153,7 +134,7 @@ public class VehiclePredictionRunner {
         vehicle.setOnGround(actor.onGround());
         vehicle.moveTo(position.clone());
         vehicle.body.start(position, switchState.velocity().clone());
-        vehicle.clientSimulatesRide = VehicleTicker.clientSimulates(this.player, vehicle);
+        vehicle.clientSimulatesRide = VehicleTicker.clientSimulates(vehicle);
         vehicle.motionOverride = null;
         final var before = switchState.before();
         PositionPassenger.seat(this.player, new Vec3(before.x(), before.y(), before.z()), before.yaw());

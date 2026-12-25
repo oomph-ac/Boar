@@ -33,9 +33,8 @@ public class VehiclePackets {
                 vehicle.pendingLeave = true;
                 vehicle.pendingLeaveNs = System.nanoTime();
                 player.horseJumpInput.localDismount();
-                EntityCache horse = player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
-                if (horse != null && horse.getVehicleType() == VehicleType.HORSE) {
-                    horse.getHorseGround().localLeave();
+                if (vehicle.type == VehicleType.HORSE) {
+                    vehicle.mountedEntity.getHorseGround().localLeave();
                 }
             }
         }
@@ -154,7 +153,7 @@ public class VehiclePackets {
                 // In-game testing showed the driver's next turn step was this tick's torque on a zero angular velocity, not the old turn speed.
                 // Only tested for a rider getting on.
                 final VehicleData ride = player.getVehicleData();
-                if (ride != null && ride.vehicleRuntimeId == cache.getRuntimeId() && ride.driver && ride.type == VehicleType.BOAT
+                if (ride != null && ride.mountedEntity == cache && ride.driver && ride.type == VehicleType.BOAT
                         && ack.riderUniqueId() != player.uniqueEntityId) {
                     ride.yawVelocity = ack.angularVelocity();
                 }
@@ -178,7 +177,7 @@ public class VehiclePackets {
 
     public static void updateDriver(BoarPlayer player, EntityCache cache) {
         final VehicleData vehicle = player.getVehicleData();
-        if (vehicle == null || vehicle.vehicleRuntimeId != cache.getRuntimeId()) {
+        if (vehicle == null || vehicle.mountedEntity != cache) {
             return;
         }
 

@@ -39,7 +39,6 @@ public class UncertainRunner {
         final BoatTakeoverTransition transition = ride.boatTakeover;
         final String reason = boatTakeoverStartDecline(ride, transition, entity);
         if (reason != null) {
-            // entity is never null: BoatTicker.tick returns before this when it has no boat.
             takeoverLog("declined-start reason=" + reason + " inputCount=" + this.player.acceptedInputCount
                     + " lastAcceptedBoatTakeoverInput=" + this.player.lastAcceptedBoatTakeoverInput + " motionOverride=" + ride.motionOverride
                     + " serverMotionActive=" + ride.serverMotionActive + " motionAckTick=" + entity.getAcknowledgedMotionTick());
@@ -53,7 +52,7 @@ public class UncertainRunner {
         if (!ride.inputClaimsClientPrediction) {
             return "not-vehicle-format";
         }
-        if (ride.predictedVehicleUniqueId != ride.vehicleUniqueId) {
+        if (ride.predictedVehicleUniqueId != entity.getUniqueId()) {
             return "predicted-identity";
         }
         if (!ride.vehicleRotationPresent) {
@@ -67,15 +66,6 @@ public class UncertainRunner {
         }
         if (ride.pendingLeave) {
             return "pending-leave";
-        }
-        if (ride.needsVehicleRestart) {
-            return "restart";
-        }
-        if (entity != this.player.compensatedWorld.getEntity(ride.vehicleRuntimeId)) {
-            return "cached-actor";
-        }
-        if (entity.getUniqueId() != ride.vehicleUniqueId) {
-            return "actor-identity";
         }
         if (!entity.hasFirstPlayerPassenger(this.player.uniqueEntityId)) {
             return "first-passenger";
