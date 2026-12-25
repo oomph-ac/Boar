@@ -33,7 +33,8 @@ public class VehiclePredictionRunner {
         final boolean invalidInput = awaitingBoatInput && this.hasInvalidBoatInput(vehicle);
         vehicle.invalidVehicleInput = invalidInput;
         // Without IN_CLIENT_PREDICTED_IN_VEHICLE the client does not steer the vehicle, so its keys do not move it.
-        if (invalidInput || !this.player.claim.vehicle()) {
+        // BoatPaddleInputSystem::doPassengerTick (1050d8664) takes the keys of a passenger, and in the tick of its link the rider still counts as on foot (measured on a real client).
+        if (invalidInput || !this.player.claim.vehicle() || vehicle.type == VehicleType.BOAT && this.player.linkTick == this.player.tick) {
             vehicle.motion = Vector2f.ZERO;
             vehicle.up = vehicle.paddleLeft = vehicle.paddleRight = false;
         }
