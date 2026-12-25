@@ -30,7 +30,8 @@ public class VehiclePredictionRunner {
         final boolean invalidInput = awaitingBoatInput && this.hasInvalidBoatInput(vehicle);
         vehicle.invalidVehicleInput = invalidInput;
         // Without IN_CLIENT_PREDICTED_IN_VEHICLE the client does not steer the vehicle, so its keys do not move it.
-        if (invalidInput || !this.player.claim.vehicle()) {
+        // A boat takes the keys only of the driver that its VehicleInputIntentComponent names (BoatPaddleInputSystem::doPassengerTick 1050d8664), and in the first tick of a drive that is not the player yet (measured on a real client).
+        if (invalidInput || !this.player.claim.vehicle() || vehicle.type == VehicleType.BOAT && vehicle.ticks == 0) {
             vehicle.motion = Vector2f.ZERO;
             vehicle.up = vehicle.paddleLeft = vehicle.paddleRight = false;
         }
