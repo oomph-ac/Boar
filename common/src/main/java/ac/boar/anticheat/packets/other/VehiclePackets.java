@@ -111,6 +111,10 @@ public class VehiclePackets {
         player.setVehicleData(null);
         player.pendingExit = null;
         player.boxFromPosition = true;
+        // Behind a link in the same batch the client stands on the seat for one more input, so its speed from before the ride does not move it in that one (measured on a real client).
+        if (vehicle.seatedAtLink) {
+            player.clearMovementForImmobileInput();
+        }
 
         // A teleport accepted while riding only counts if it is the one the server sent right before the dismount.
         final TeleportData accepted = player.getTeleportUtil().takeAcceptedTeleport();
