@@ -36,7 +36,7 @@ import java.util.List;
 // Order per tick (simulate): liquid push, friction, paddles, turn and thrust, move and collide, blocks inside, gravity, float.
 // Client sources: BoatMoveFrictionSystem, BoatPaddleInputSystem, BoatMoveControlSystem, block slowdown, and the blocks the boat is inside
 // (bubble columns, cobweb, powder snow, honey, lily pads).
-// Not simulated: wave (bobbing) phase and liquid auto-step. Vanilla boats use movement_type none and no auto-step; in-game testing showed this.
+// Not simulated: liquid auto-step, which vanilla boats do not have.
 // A leash only changes the air friction (see friction). Its pull runs on the server and skips a boat a player rides.
 public class BoatTicker extends VehicleTicker {
     // Lily pads the last simulate() run broke (see insideBlocks). Applied to the world once, for the run we keep, at the end of tick().
@@ -46,6 +46,7 @@ public class BoatTicker extends VehicleTicker {
     // Start position of the last takeover run that moved the boat (set by rerun). takeover() returns it when that run is kept.
     private Vec3 chosenStart;
     private static final float WATER_FRICTION = 0.9F;
+    private static final float DEPTH_PER_BLOCK = 0.9F, FLOAT_SPEED_PER_DEPTH = 0.15F;
     private static final float AIR_FRICTION = 1.0F;
     // Air friction of a leashed boat (Boat::reloadHardcodedClient 0x1093e9604: 0.91 when the level's base game version is 1.21.90 or later, or "*").
     // Not covered: levels with an older base game version. We always use 0.91.
@@ -368,7 +369,7 @@ public class BoatTicker extends VehicleTicker {
         if (buoyancy.appliesGravity()) {
             vy = (vy - GRAVITY) * GRAVITY_DRAG;
         }
-        if (floating.resurface() || (floating.canFloat() && buoyancy.movement() == BoatBuoyancy.Movement.NONE)) {
+        if (floating.resurface() || floating.canFloat()) {
             vy = this.floatVelocity(buoyancy, floating, vy);
         }
         this.vehicle.body.setVelocity(new Vec3(vx, vy, vz));
@@ -504,7 +505,7 @@ public class BoatTicker extends VehicleTicker {
         float submerged = 1.0F;
         if (floating.canFloat()) {
             final float fraction = this.vehicle.body.nativeOriginY() - (float) Math.floor(this.vehicle.body.nativeOriginY());
-            submerged = (buoyancy.base() - fraction) * 0.9F + 0.1F;
+            submerged = (buoyancy.base() - fraction) * DEPTH_PER_BLOCK + 0.1F;
             // The client's clamp treats NaN (not a number) as zero.
             submerged = submerged > 0 ? submerged : 0;
             submerged = submerged > 1 ? 1 : submerged;
@@ -513,9 +514,20 @@ public class BoatTicker extends VehicleTicker {
             }
         }
 
-        // movement_type none has no wave offset. Resurfacing ignores waves too.
-        final float target = (submerged + -0.1F) * 0.15F;
+        // A boat that resurfaces has no wave. For one on the surface only the client knows it (BuoyancySystem::increaseBuoyancyTimerSystem 1050adf48), so the claimed speed picks it.
+        final BoatBuoyancy.Movement movement = floating.canFloat() ? buoyancy.movement() : BoatBuoyancy.Movement.NONE;
         final float limit = velocity * 0.7F + 0.05F;
+        final float fastest = velocityAtDepth(submerged - movement.leastWave, limit);
+        if (!this.player.claim.vehicle()) {
+            return fastest;
+        }
+        // The client has the claimed speed at its own height, which differs from Boar's until it takes a correction.
+        final float claimed = this.player.claim.delta().y + (this.player.claim.nativeOriginY() - this.vehicle.body.nativeOriginY()) * DEPTH_PER_BLOCK * FLOAT_SPEED_PER_DEPTH;
+        return MathUtil.clamp(claimed, velocityAtDepth(submerged - movement.mostWave, limit), fastest);
+    }
+
+    private static float velocityAtDepth(final float submerged, final float limit) {
+        final float target = (submerged + -0.1F) * FLOAT_SPEED_PER_DEPTH;
         return target < limit ? target : limit;
     }
 
