@@ -435,7 +435,7 @@ public class ServerEntityPackets {
             entity.interpolate(posX, posY, posZ, lerp, !ignored);
             // These fields keep the server rotation the client acknowledged. The rotation of the driven actor lives in VehicleData.
             entity.applyRotation(ack.pitch(), ack.yaw(), ack.headYaw());
-            if (ack.fromMoveActorPacket() && ack.horse() == entity && vehicle != null && vehicle.matchesForcedHorseEntity(entity)) {
+            if (ack.fromMoveActorPacket() && ack.horse() == entity && vehicle != null && vehicle.isMountedEntity(entity)) {
                 if (ack.forceCompletion()) {
                     vehicle.horseForcedCompletionSeen = true;
                     vehicle.horseForcedMove = null;

@@ -44,12 +44,8 @@ public class VehicleData {
     // Kept on the ride, so a new ride cannot inherit an old interpolation target or old completion state.
     public HorseForcedMove horseForcedMove;
     public boolean horseForcedCompletionSeen;
-    // Made only for this ride's horse (matchesForcedHorseEntity), so it does not keep the actor.
+    // Made only for this ride's own horse, so it does not keep the actor.
     public record HorseForcedMove(Vec3 position, float yaw, boolean onGround) {}
-
-    public boolean matchesForcedHorseEntity(final EntityCache entity) {
-        return this.type == VehicleType.HORSE && isMountedEntity(entity) && "minecraft:horse".equals(entity.getDefinition().identifier());
-    }
 
     public boolean onlyServerDismounts() {
         return this.mountedEntity != null && this.mountedEntity.hasFlag(EntityFlag.DOES_SERVER_AUTH_ONLY_DISMOUNT);
@@ -61,8 +57,6 @@ public class VehicleData {
     }
 
     // The ride's own actor: the one we got an ack for, with the ride's runtime ID and unique ID.
-    // An EntityCache always has a definition (the field is final, and CompensatedWorld.addToCache returns null without one).
-    // So callers read it without a null check.
     public boolean isMountedEntity(final EntityCache entity) {
         return entity != null && entity == this.mountedEntity && entity.getRuntimeId() == this.vehicleRuntimeId && entity.getUniqueId() == this.vehicleUniqueId;
     }
