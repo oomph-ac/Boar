@@ -440,10 +440,7 @@ public class ServerEntityPackets {
                     vehicle.horseForcedCompletionSeen = true;
                     vehicle.horseForcedMove = null;
                     player.getMovementTrace().log("horse forced move: declined force-completion for this ride");
-                } else if (ack.forceMoveLocal() && !ack.teleport()) {
-                    vehicle.horseForcedMove = null;
-                    player.getMovementTrace().log("horse forced move: declined non-teleport local move");
-                } else if (ack.teleport()) {
+                } else if (!ack.ordinaryActorMove()) {
                     if (vehicle.horseForcedCompletionSeen || vehicle.ticks <= 0 || !VehicleTicker.clientSimulates(player, vehicle)
                             || !entity.hasFirstPlayerPassenger(player.uniqueEntityId)) {
                         vehicle.horseForcedMove = null;
