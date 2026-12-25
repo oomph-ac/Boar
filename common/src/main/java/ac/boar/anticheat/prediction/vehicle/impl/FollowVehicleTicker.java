@@ -18,26 +18,8 @@ public class FollowVehicleTicker extends VehicleTicker {
     public void tick() {
         // The vehicle has no box of its own while the server moves it.
         this.vehicle.setActorBox(null, null);
-        // Missing horse metadata does not prove the server drives a horse the client used to drive. In that case, hold still.
-        if (!VehicleTicker.serverDriven(this.player, this.vehicle)) {
-            this.holdWithoutVehicle("cannot tell if the server drives this vehicle");
-            return;
-        }
-
-        EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
-        if (!this.vehicle.isMountedEntity(cache)) {
-            this.vehicle.needsVehicleRestart = true;
-            cache = this.vehicle.isMountedEntity(this.vehicle.lastKnownEntity) ? this.vehicle.lastKnownEntity : null;
-        }
         this.vehicle.boarSimulatesRide = false;
-
-        if (cache == null || cache.getCurrent() == null) {
-            this.vehicle.needsVehicleRestart = true;
-            this.player.getMovementTrace().log("follow: server-driven, missing acknowledged actor; retained position=" + this.player.mover().position());
-            return;
-        }
-
-        this.vehicle.actorRotation.yaw = PositionPassenger.holdOnShownVehicle(this.player, cache, this.player.tick);
+        this.vehicle.actorRotation.yaw = PositionPassenger.holdOnShownVehicle(this.player, this.vehicle.mountedEntity, this.player.tick);
         this.player.getMovementTrace().log("follow: server-driven seat=" + this.vehicle.riderSeat + " client=" + this.player.claim.position());
     }
 

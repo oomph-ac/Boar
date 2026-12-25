@@ -290,7 +290,7 @@ public class AuthInputPackets extends TeleportHandler {
                 // horseJumpInput already has the client's reset from the leave request (VehiclePackets), so keep it.
                 leaveRide(player, localExit);
                 player.getMovementTrace().log("path: vehicle, the client left it on its own before the server answered, " + localExit);
-            } else if (player.getTeleportUtil().takenBeforeAnswer(handlesTeleport, VehicleTicker.clientSimulates(player, player.getVehicleData()) && !player.getVehicleData().inputClaimsClientPrediction)) {
+            } else if (player.getTeleportUtil().takenBeforeAnswer(handlesTeleport, VehicleTicker.clientSimulates(player.getVehicleData()) && !player.getVehicleData().inputClaimsClientPrediction)) {
                 player.tickFollowerHistories(true);
                 player.getMovementTrace().log("path: vehicle, left it before the dismount teleport arrived, held");
                 player.compensatedWorld.cleanChunksAtPlayerPosition();
