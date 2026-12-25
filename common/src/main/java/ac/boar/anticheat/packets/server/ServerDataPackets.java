@@ -18,7 +18,6 @@ import ac.boar.anticheat.entity.component.ActorDataFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
-import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.DimensionUtil;
 import ac.boar.anticheat.util.VanillaOffsetUtil;
@@ -306,12 +305,6 @@ public class ServerDataPackets {
 
     public static void applySeatOffset(final BoarPlayer player, final SeatOffsetAck ack) {
         player.seatOffset = ack.seatOffset();
-        // The client seats the rider only when it runs the link in its next tick, and Geyser sends the offset after the link, so until the ride's first input the rider takes this offset.
-        // After that, the client moves the rider to a new seat only in its next tick, so the next input does it.
-        final VehicleData ride = player.getVehicleData();
-        if (ride != null && ride.seatedAtLink) {
-            PositionPassenger.holdOnShownVehicle(player, ride.mountedEntity);
-        }
     }
 
     public static void applyEntityMetadata(final BoarPlayer player, final EntityMetadataAck ack) {
@@ -320,7 +313,7 @@ public class ServerDataPackets {
             final var flags = ack.metadata().getFlags();
             final VehicleData vehicle = player.getVehicleData();
             // After a local landing, only an incoming flag word that contains Standing can set it again.
-            if (vehicle != null && vehicle.type == VehicleType.HORSE && vehicle.matchesMountedEntity(cache) && flags != null
+            if (vehicle != null && vehicle.type == VehicleType.HORSE && vehicle.isMountedEntity(cache) && flags != null
                     && flags.containsKey(EntityFlag.STANDING)) {
                 vehicle.horseStanding = vehicle.horseStandFlag = flags.get(EntityFlag.STANDING);
                 if (Boolean.TRUE.equals(vehicle.horseStanding) && vehicle.horseStandCounter < 0) {

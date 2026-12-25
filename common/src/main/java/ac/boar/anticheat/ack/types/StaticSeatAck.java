@@ -14,7 +14,11 @@ public record StaticSeatAck(StaticSeatTracker.Actor actor, Kind kind, long epoch
 
     @Override
     public void apply(BoarPlayer player) {
-        player.staticSeatTracker.acknowledge(player, this);
+        if (this.kind == Kind.LINK || this.kind == Kind.UNLINK) {
+            player.actorLinks.add(() -> player.staticSeatTracker.acknowledge(player, this));
+        } else {
+            player.staticSeatTracker.acknowledge(player, this);
+        }
     }
 
     @Override

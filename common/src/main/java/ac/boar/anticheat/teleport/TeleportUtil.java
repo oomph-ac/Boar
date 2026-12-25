@@ -131,8 +131,8 @@ public class TeleportUtil {
 
         final VehicleData ride = this.player.getVehicleData();
         if (ride != null && data.getSource() != TeleportData.Source.MOVE_PLAYER_NORMAL) {
-            // The client takes a link in its next tick, which seats the player wherever a teleport put it. A move of mode RESPAWN does not end a ride either. Of both, only the lost speed stays (measured on a real client).
-            if (data.getSource() == TeleportData.Source.MOVE_PLAYER_RESPAWN || data.getSource() == TeleportData.Source.MOVE_PLAYER_TELEPORT && ride.seatedAtLink) {
+            // A move of mode RESPAWN does not end a ride, and the ride's next tick seats the player again, so only the lost speed stays (measured on a real client).
+            if (data.getSource() == TeleportData.Source.MOVE_PLAYER_RESPAWN) {
                 this.player.clearMovementForImmobileInput();
                 return;
             }
@@ -222,8 +222,6 @@ public class TeleportUtil {
         this.player.setPos(position.down(this.player.getPlayerYOffset()));
         player.nativeOriginY = position.y;
         player.boxFromPosition = true;
-        // A place from the server wins over the search for the rider's place.
-        player.pendingExit = null;
         player.drawnMove = Vec3.ZERO;
         player.insideUnloadedChunk = !player.compensatedWorld.isLoadedAt(player.nativePosition());
     }

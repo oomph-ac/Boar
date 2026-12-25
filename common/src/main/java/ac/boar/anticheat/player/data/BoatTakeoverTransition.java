@@ -28,14 +28,10 @@ public final class BoatTakeoverTransition {
     }
 
     public static BoatTakeoverTransition arm(final BoarPlayer player, final VehicleData ride, final EntityCache entity) {
-        final boolean drivesMountedBoat = ride.type == VehicleType.BOAT && ride.driver && entity != null && ride.mountedEntity == entity;
+        final boolean drivesMountedBoat = ride.type == VehicleType.BOAT && ride.driver && ride.isMountedEntity(entity);
         return drivesMountedBoat ? new BoatTakeoverTransition(player, entity) : null;
     }
 
-    // No check that player.getVehicleData() is the armed ride. Each arm() result is stored on the ride it was armed for
-    // (ServerEntityPackets.attachLateVehicle, VehiclePackets.updateDriver, VehiclePackets.applyVehicleSet). Both callers reach this object
-    // through player.getVehicleData().boatTakeover (EntityCache.captureBoatControlStartPose, UncertainRunner.boatTakeoverStart).
-    // A mark after tryUse changes nothing: tryUse returns false once spent.
     public void markHistoryStart(final BoarPlayer player, final EntityCache entity, final FollowerHistory history) {
         if (this.entity != entity || this.historyStartTick != Long.MIN_VALUE || history == null || history.isLocallyPredicted() || !history.hasTicked()) {
             return;

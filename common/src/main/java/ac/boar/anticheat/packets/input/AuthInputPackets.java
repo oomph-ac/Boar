@@ -38,7 +38,6 @@ import ac.boar.anticheat.prediction.vehicle.VehiclePredictionRunner;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.compensated.world.base.CompensatedWorld;
 import ac.boar.anticheat.player.data.VehicleData;
-import ac.boar.anticheat.teleport.TeleportUtil;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.Dimension;
 import ac.boar.anticheat.util.DimensionUtil;
@@ -85,11 +84,8 @@ public class AuthInputPackets extends TeleportHandler {
                 context.cancel("timer");
                 player.mobEffects.activeEffects.values().forEach(StatusEffect::refuseTick);
                 player.compensatedWorld.getEntities().values().forEach(entity -> entity.getHorseJumpEffect().invalidateClock());
-                // The client still ran this tick, so it stands where it got off, and a later seat offset must not seat the rider as at a link.
-                ExitVehicleSystem.endPendingExit(player);
-                if (player.getVehicleData() != null) {
-                    player.getVehicleData().seatedAtLink = false;
-                }
+                // The client still ran this tick.
+                runActorLinks(player);
                 if (reach != null) {
                     reach.invalidatePending();
                 }
@@ -115,8 +111,6 @@ public class AuthInputPackets extends TeleportHandler {
         PlayerInventoryPackets.onInputTransaction(player, context, packet);
         PlayerInventoryPackets.onInputRequest(player, context, packet);
 
-        // The clicks above came before the client's tick, so the client made them from the seat.
-        ExitVehicleSystem.endPendingExit(player);
         this.systems.tick(new InputTick(player, packet, prediction, reach));
         if (player.blockBreak != null) {
             player.blockBreak.endInput();
@@ -125,6 +119,7 @@ public class AuthInputPackets extends TeleportHandler {
 
     // The tick of one input, in the order it runs.
     private final TickSystems<InputTick> systems = new TickSystems<InputTick>()
+            .register("ActorLinkSystem", this::actorLinks)
             .register("Boar: ItemInUse.preTick", this::itemInUsePreTick)
             .register("Player::normalTick, the sleep", this::sleep)
             .register("Boar: the input of the packet", MovementInputSystems::readInput)
@@ -193,6 +188,20 @@ public class AuthInputPackets extends TeleportHandler {
             }
             return true;
         };
+    }
+
+    private boolean actorLinks(final InputTick tick) {
+        runActorLinks(tick.player);
+        return true;
+    }
+
+    // Runs the links that the client has since its last tick (ActorLinkSystem 10506da90).
+    private static void runActorLinks(final BoarPlayer player) {
+        Runnable link;
+        while ((link = player.actorLinks.poll()) != null) {
+            link.run();
+        }
+        player.leavePlace = null;
     }
 
     private boolean itemInUsePreTick(final InputTick tick) {
@@ -320,16 +329,22 @@ public class AuthInputPackets extends TeleportHandler {
         if (player.isPassenger()) {
             player.fallDistance.fallDistance = 0;
         }
-        if (player.getVehicleData() != null) {
+        final boolean linked = player.linkTick == player.tick;
+        if (player.getVehicleData() != null || linked) {
             player.standingInputs = 0;
             player.getTeleportUtil().tickRide();
             // A rider with its chunk has a movement tick, which uses up the tick of a teleport.
             if (!player.insideUnloadedChunk) {
                 player.getTeleportUtil().dropTeleportTick();
             }
-            player.getMovementTrace().log("path: vehicle");
-            new VehiclePredictionRunner(player).run();
-            player.getVehicleData().seatedAtLink = false;
+            if (player.getVehicleData() != null) {
+                player.getMovementTrace().log("path: vehicle");
+                new VehiclePredictionRunner(player).run();
+            } else {
+                player.getMovementTrace().log("path: got on and off a vehicle in this tick, no movement expected");
+                processSkipped(player);
+                boundAtRest(player, player.stateVector.velocity);
+            }
         } else if (this.processTeleport(player)) {
             player.getMovementTrace().log("path: teleport, skipped ordinary travel");
         } else if (player.staticSeat != null && player.staticSeat.prepare(player, packet)) {

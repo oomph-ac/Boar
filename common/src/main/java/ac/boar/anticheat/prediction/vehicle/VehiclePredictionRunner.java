@@ -21,12 +21,12 @@ public class VehiclePredictionRunner {
     public void run() {
         final VehicleData vehicle = this.player.getVehicleData();
         // Each tick of the ride uses up the rider's own velocity, with a knock-back and the push of the blocks around it. In the tick of its link the rider still counts as on foot and keeps it (measured on a real client).
-        if (vehicle.seatedAtLink) {
+        if (this.player.linkTick == this.player.tick) {
             this.player.bestPossibility = Vector.NONE;
         } else {
             this.player.clearMovementForImmobileInput();
         }
-        vehicle.riderPrevFeet = vehicle.riderSeat == null ? null : PositionPassenger.feet(this.player);
+        vehicle.riderPrevFeet = PositionPassenger.feet(this.player);
         // A sliding clear is proposed for one input only (VehicleData.pendingSlidingClear). Start this input without one.
         vehicle.pendingSlidingClear = false;
         final boolean awaitingBoatInput = vehicle.awaitingBoatFormatInput && vehicle.driver && vehicle.type == VehicleType.BOAT;
@@ -41,7 +41,7 @@ public class VehiclePredictionRunner {
             this.player.getMovementTrace().log("boat: invalid predicted vehicle identity or payload, kept server actor prediction");
         }
         final EntityCache lookedUp = this.player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId);
-        final EntityCache cache = vehicle.type == VehicleType.BOAT && !vehicle.matchesMountedEntity(lookedUp) ? null : lookedUp;
+        final EntityCache cache = vehicle.type == VehicleType.BOAT && !vehicle.isMountedEntity(lookedUp) ? null : lookedUp;
         if (cache != null) {
             vehicle.lastKnownEntity = cache;
             if (vehicle.needsVehicleRestart) {
@@ -66,7 +66,7 @@ public class VehiclePredictionRunner {
                 vehicle.body.setVelocity(motion.clone());
             }
         }
-        final EntityCache switchCache = cache != null ? cache : vehicle.matchesMountedEntity(vehicle.lastKnownEntity) ? vehicle.lastKnownEntity : null;
+        final EntityCache switchCache = cache != null ? cache : vehicle.isMountedEntity(vehicle.lastKnownEntity) ? vehicle.lastKnownEntity : null;
         if (awaitingBoatInput && vehicle.useDriverSwitchTick(this.player.tick) && switchCache != null && switchCache.getCurrent() != null) {
             this.runDriverSwitchTick(switchCache);
             return;

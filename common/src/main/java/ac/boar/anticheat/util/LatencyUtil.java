@@ -2,18 +2,13 @@ package ac.boar.anticheat.util;
 
 import ac.boar.anticheat.Boar;
 import ac.boar.anticheat.ack.Acknowledgment;
-import ac.boar.anticheat.ack.types.EntityInterpolateAck;
-import ac.boar.anticheat.ack.types.FollowerMoveAck;
 import ac.boar.anticheat.ack.types.PlayerMetadataAck;
 import ac.boar.anticheat.ack.types.UpdateAttributesAck;
-import ac.boar.anticheat.ack.types.VehicleClearAck;
 import ac.boar.anticheat.ack.types.VelocityAck;
 import ac.boar.anticheat.check.api.Check;
 import ac.boar.anticheat.check.api.impl.PingBasedCheck;
-import ac.boar.anticheat.compensated.cache.entity.EntityCache;
 import ac.boar.anticheat.fault.Fault;
 import ac.boar.anticheat.player.BoarPlayer;
-import ac.boar.anticheat.player.data.VehicleData;
 import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
@@ -273,9 +268,6 @@ public final class LatencyUtil {
             final List<Acknowledgment> snapshot = this.acknowledgments;
             this.acknowledgments = null;
             if (snapshot != null) {
-                final VehicleData rideAtListStart = player.getVehicleData();
-                final EntityCache drivenAtListStart = drivenVehicle(player, rideAtListStart);
-                boolean rideClearedInList = false;
                 final LatencyUtil latency = player.getLatencyUtil();
                 final Long previousHandleNs = latency.dispatchHandleNs;
                 final Long previousReply = latency.dispatchReplyNs;
@@ -293,26 +285,11 @@ public final class LatencyUtil {
                         if (player.takeVoided(ack)) {
                             continue;
                         }
-                        final VehicleData rideBeforeAck = player.getVehicleData();
-                        Acknowledgment dispatched = ack;
-                        // Act as if the client handled these acks back to back, but only inside this list. Never carry that over to another list.
-                        if (rideClearedInList && ack instanceof EntityInterpolateAck movement
-                                && movesDrivenAtListStart(player, drivenAtListStart, movement.ordinaryActorMove(), movement.entity())) {
-                            dispatched = movement.withRideClearedInList();
-                        }
-                        if (rideClearedInList && ack instanceof FollowerMoveAck movement
-                                && movesDrivenAtListStart(player, drivenAtListStart, movement.ordinaryActorMove(), movement.entity())) {
-                            dispatched = movement.withRideClearedInList();
-                        }
                         // A handler that throws must not skip the rest of the list. Each ack is independent; later teleport or velocity updates must still run.
                         try {
-                            dispatched.apply(player);
+                            ack.apply(player);
                         } catch (Throwable t) {
                             player.fault("acknowledgment " + ack.getClass().getSimpleName(), null, t, Fault.Action.STATE_LOST, true);
-                        }
-                        if (drivenAtListStart != null && ack instanceof VehicleClearAck && rideBeforeAck == rideAtListStart
-                                && player.getVehicleData() != rideAtListStart) {
-                            rideClearedInList = true;
                         }
                     }
                 } finally {
@@ -320,15 +297,6 @@ public final class LatencyUtil {
                     latency.dispatchReplyNs = previousReply;
                 }
             }
-        }
-
-        private static boolean movesDrivenAtListStart(final BoarPlayer player, final EntityCache drivenAtListStart, final boolean ordinaryActorMove, final EntityCache moved) {
-            return ordinaryActorMove && moved == drivenAtListStart && player.compensatedWorld.getEntity(drivenAtListStart.getRuntimeId()) == drivenAtListStart;
-        }
-
-        private static EntityCache drivenVehicle(final BoarPlayer player, final VehicleData ride) {
-            final EntityCache vehicle = ride == null ? null : player.compensatedWorld.getEntity(ride.vehicleRuntimeId);
-            return vehicle != null && VehicleData.ignoresServerMoves(player, ride, vehicle) ? vehicle : null;
         }
     }
 }
