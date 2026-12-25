@@ -517,7 +517,7 @@ public final class BoarPlayer extends PlayerData {
                 cache.setControlledBoatStep(null);
                 cache.setFollowerTickStart(cache.getCurrent() == null ? null : cache.actorPose(cache.getCurrent().getPos()));
                 if (cache.getCurrent() != null) {
-                    if (localBoat && (this.getVehicleData().ticks == 0 || this.getVehicleData().needsVehicleRestart)) {
+                    if (localBoat && this.getVehicleData().ticks == 0) {
                         cache.prepareBoatControlTick();
                     }
                     final int interpolationSteps = cache.tickCurrent();
@@ -540,7 +540,7 @@ public final class BoarPlayer extends PlayerData {
         try {
             for (final EntityCache cache : this.compensatedWorld.getEntities().values()) {
                 final FollowerHistory history = cache.getFollowerHistory();
-                final boolean riding = this.getVehicleData() != null && this.getVehicleData().vehicleRuntimeId == cache.getRuntimeId();
+                final boolean riding = this.getVehicleData() != null && this.getVehicleData().mountedEntity == cache;
                 // A far actor's moves are not ticked. They resync when it comes close.
                 final PredictedMovementComponent predictedMovement = cache.getPredictedMovement();
                 if (predictedMovement != null && predictedMovement.latestMoveDistanceSquared(position.x, position.y, position.z) <= PREDICTED_MOVEMENT_TICK_DISTANCE_SQUARED) {
@@ -563,7 +563,7 @@ public final class BoarPlayer extends PlayerData {
                         this.tickDriverSwitch(cache);
                         continue;
                     }
-                    if (this.getVehicleData().ticks == 0 || this.getVehicleData().needsVehicleRestart) {
+                    if (this.getVehicleData().ticks == 0) {
                         cache.captureBoatControlStartPose(history);
                     }
                     cache.resetToLocalControl(history);

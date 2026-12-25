@@ -244,7 +244,7 @@ public class CompensatedWorldImpl extends CompensatedWorld {
         final List<SolidEntity> entities = new ArrayList<>();
         // The vehicle the player rides, and anything riding it, never block the player.
         final VehicleData vehicle = this.getPlayer().getVehicleData();
-        final EntityCache ridden = vehicle == null ? null : this.getEntity(vehicle.vehicleRuntimeId);
+        final EntityCache ridden = vehicle == null ? null : vehicle.mountedEntity;
         try {
             for (final EntityCache cache : this.getEntities().values()) {
                 if (cache == null || ridden != null && this.isInRide(ridden, cache) || !this.collides(ridden, cache)) {

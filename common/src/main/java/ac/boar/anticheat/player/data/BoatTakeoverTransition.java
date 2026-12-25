@@ -28,7 +28,7 @@ public final class BoatTakeoverTransition {
     }
 
     public static BoatTakeoverTransition arm(final BoarPlayer player, final VehicleData ride, final EntityCache entity) {
-        final boolean drivesMountedBoat = ride.type == VehicleType.BOAT && ride.driver && ride.isMountedEntity(entity);
+        final boolean drivesMountedBoat = ride.type == VehicleType.BOAT && ride.driver && ride.mountedEntity == entity;
         return drivesMountedBoat ? new BoatTakeoverTransition(player, entity) : null;
     }
 
