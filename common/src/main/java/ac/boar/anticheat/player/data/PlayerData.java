@@ -302,6 +302,15 @@ public class PlayerData {
         this.bestPossibility = Vector.NONE;
     }
 
+    // Each tick of a ride uses up the rider's own velocity, with a knock-back and the push of the blocks around it. In the tick of its link the rider still counts as on foot and keeps it (measured on a real client).
+    public final void useUpRiderVelocity() {
+        if (this.linkTick == this.tick) {
+            this.bestPossibility = Vector.NONE;
+        } else {
+            this.clearMovementForImmobileInput();
+        }
+    }
+
     // As SprintTriggerSystem::setSprinting 104c78de8, nothing changes while the flag already has the value, also when the sprint speed does not match it.
     public final void setSprinting(boolean sprinting) {
         if (this.actorDataFlag.has(EntityFlag.SPRINTING) == sprinting) {

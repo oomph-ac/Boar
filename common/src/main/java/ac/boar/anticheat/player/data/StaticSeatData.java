@@ -37,12 +37,12 @@ public final class StaticSeatData {
         this.leaveRequested |= flags.contains(PlayerAuthInputData.JUMPING) || flags.contains(PlayerAuthInputData.START_JUMPING)
                 || flags.contains(PlayerAuthInputData.SNEAKING) || flags.contains(PlayerAuthInputData.START_SNEAKING);
         final boolean atSeatPosition = atSeatPosition(player, packet.getPosition());
-        hold(player);
         if (this.leaveRequested && !atSeatPosition) {
             final ExitVehicleSystem.Search search = this.exitSearch(player);
             this.leave(player, search, ExitVehicleSystem.beside(player, search));
             return false;
         }
+        hold(player);
         this.heldTick = player.tick;
         this.heldMismatch = !atSeatPosition;
         player.getMovementTrace().log("path: static seat, held mismatch=" + this.heldMismatch);
@@ -83,8 +83,8 @@ public final class StaticSeatData {
         player.setPos(new Vec3(origin.getX(), origin.getY() - player.getPlayerYOffset(), origin.getZ()));
         player.nativeOriginY = origin.getY();
         player.boxFromPosition = true;
-        player.clearMovementForImmobileInput();
-        player.lastTickFinalVelocity = Vec3.ZERO.clone();
+        player.useUpRiderVelocity();
+        player.lastTickFinalVelocity = player.stateVector.velocity.clone();
         player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, this.mountGround);
     }
 

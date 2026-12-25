@@ -88,8 +88,8 @@ public class AuthInputPackets extends TeleportHandler {
                 VehiclePackets.runLinks(player);
                 // It also used up the rider's own velocity, unless the ride began or ended with it.
                 final VehicleData ride = player.getVehicleData();
-                if (ride != null && player.linkTick != player.tick && !ride.pendingLeave) {
-                    player.clearMovementForImmobileInput();
+                if (ride != null && !ride.pendingLeave || player.staticSeat != null && !player.staticSeat.leaveRequested) {
+                    player.useUpRiderVelocity();
                 }
                 if (reach != null) {
                     reach.invalidatePending();
