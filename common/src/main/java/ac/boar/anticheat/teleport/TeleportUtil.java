@@ -10,6 +10,7 @@ import ac.boar.anticheat.data.vanilla.Attribute;
 import ac.boar.anticheat.data.vanilla.AttributeInstance;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.MovingBody;
+import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.player.data.VehicleType;
 import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.geyser.BoarChunk;
@@ -56,13 +57,15 @@ public class TeleportUtil {
     private TeleportData acceptedTeleport;
     private boolean skipTravel;
     private boolean applyTeleportInput;
+    // The client took a teleport in an input that came before its answer.
+    private boolean handledBeforeAnswer;
     @Getter
     private Vec3 pendingTeleportPosition;
     @Getter
     private int pendingTeleports;
     private long generation;
+    @Getter
     private TeleportData lastQueuedTeleport;
-    private long lastQueuedTick = -1;
     @Getter
     private Vec3 interpolationTarget;
     @Getter
@@ -87,9 +90,8 @@ public class TeleportUtil {
     }
 
     public void queue(TeleportData data) {
-        final TeleportAcceptAck ack = new TeleportAcceptAck(data, this.generation, this.lastQueuedTeleport, this.lastQueuedTick, this.pendingTeleportPosition);
+        final TeleportAcceptAck ack = new TeleportAcceptAck(data, this.generation, this.lastQueuedTeleport, this.pendingTeleportPosition);
         this.lastQueuedTeleport = data;
-        this.lastQueuedTick = this.player.tick;
         this.pendingTeleports++;
         this.pendingTeleportPosition = data.getPosition().clone();
         player.sendLatencyStack(ack);
@@ -105,14 +107,8 @@ public class TeleportUtil {
         }
         if (this.lastQueuedTeleport == ack.data()) {
             this.lastQueuedTeleport = ack.previous();
-            this.lastQueuedTick = ack.previousTick();
             this.pendingTeleportPosition = ack.previousPosition();
         }
-    }
-
-    // The last teleport sent at or after the given tick, null if none.
-    public TeleportData getLastTeleportSince(final long tick) {
-        return this.lastQueuedTick >= tick ? this.lastQueuedTeleport : null;
     }
 
     public void accept(TeleportData data, long generation) {
@@ -123,21 +119,36 @@ public class TeleportUtil {
             this.pendingTeleports--;
         }
 
-        // While riding, the vehicle holds the rider, so only save the teleport. It is applied later if it is the dismount teleport.
-        if (this.player.getVehicleData() != null) {
-            this.acceptedTeleport = data;
+        // For a mount that the packet names and the client has, the client only seats that mount's riders again.
+        if (this.player.compensatedWorld.getEntity(data.getRidingRuntimeEntityId()) != null || this.player.staticSeatTracker.isVisible(data.getRidingRuntimeEntityId())) {
             return;
         }
 
+        // A RespawnPacket and a ChangeDimensionPacket do not say whether the player is on the ground, and the client leaves it as it was.
+        if (data.getSource() != TeleportData.Source.RESPAWN && data.getSource() != TeleportData.Source.CHANGE_DIMENSION) {
+            this.player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, data.isOnGround());
+        }
+
+        final VehicleData ride = this.player.getVehicleData();
+        if (this.player.isPassenger() && data.getSource() != TeleportData.Source.MOVE_PLAYER_NORMAL) {
+            // The client takes a link in its next tick, which seats the player wherever a teleport put it. A move of mode RESPAWN does not end a ride either. Of both, only the lost speed stays (measured on a real client).
+            if (data.getSource() == TeleportData.Source.MOVE_PLAYER_RESPAWN || data.getSource() == TeleportData.Source.MOVE_PLAYER_TELEPORT && ride != null && ride.seatedAtLink) {
+                this.player.clearMovementForImmobileInput();
+                return;
+            }
+            // Any other teleport takes the rider off its vehicle at once: Player::teleportTo (109440fc4)
+            if (ride != null) {
+                ride.invalidateJumpInputUnlessLeaving(this.player);
+                this.player.setVehicleData(null);
+            }
+            this.player.staticSeat = null;
+            this.player.getMovementTrace().log("ride: a teleport ended it");
+        }
         this.apply(data);
     }
 
-    public void apply(TeleportData data) {
+    private void apply(TeleportData data) {
         this.acceptedTeleport = data;
-        // A RespawnPacket and a ChangeDimensionPacket do not say whether the player is on the ground, and the client leaves it as it was.
-        if (data.getSource() != TeleportData.Source.RESPAWN && data.getSource() != TeleportData.Source.CHANGE_DIMENSION) {
-            player.entityContext.addOrRemoveComponent(OnGroundFlagComponent.TYPE, data.isOnGround());
-        }
         if (data.getSource() == TeleportData.Source.MOVE_PLAYER_NORMAL) {
             final Vec3 origin = player.nativePosition();
             player.stateVector.velocity = data.getPosition().subtract(origin);
@@ -184,9 +195,34 @@ public class TeleportUtil {
         return apply;
     }
 
-    public void dropTeleportTick() {
+    // A tick of a ride uses up the teleport, since the ride seats the rider again.
+    public void tickRide() {
+        this.acceptedTeleport = null;
+        this.tickInterpolation();
+        // The client has no movement tick in a column it lacks, so the tick of the teleport is still to come there.
+        if (!this.player.insideUnloadedChunk) {
+            this.dropTeleportTick();
+        }
+    }
+
+    private void dropTeleportTick() {
         this.skipTravel = false;
         this.applyTeleportInput = false;
+    }
+
+    // Whether the client of a rider has taken a teleport that it has not answered yet. It says so in the input that takes it, and a driver claims its vehicle no more from there on.
+    public boolean takenBeforeAnswer(final boolean handles, final boolean leftVehicle) {
+        this.handledBeforeAnswer = this.pendingTeleports > 0 && (this.handledBeforeAnswer || handles);
+        return this.handledBeforeAnswer || this.pendingTeleports > 0 && leftVehicle;
+    }
+
+    // Whether the client spent the tick of the accepted teleport in an earlier input than this one.
+    public boolean takeTickBeforeAnswer(final boolean handles) {
+        if (this.acceptedTeleport == null || !this.handledBeforeAnswer) {
+            return false;
+        }
+        this.handledBeforeAnswer = false;
+        return !handles;
     }
 
     public void setPacketPosition(Vec3 position) {
@@ -219,6 +255,7 @@ public class TeleportUtil {
         // Ignore acknowledgments that arrive after a reset.
         this.generation++;
         this.acceptedTeleport = null;
+        this.handledBeforeAnswer = false;
         this.dropTeleportTick();
         this.pendingTeleports = 0;
         this.pendingTeleportPosition = null;

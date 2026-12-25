@@ -228,6 +228,11 @@ public final class StaticSeatTracker {
         }
     }
 
+    // Whether the client has a static seat with this runtime ID
+    public boolean isVisible(long runtimeId) {
+        return this.visibleRuntime.containsKey(runtimeId);
+    }
+
     private void retireVisible(BoarPlayer player, Actor actor) {
         if (actor == null) {
             return;
