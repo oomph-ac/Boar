@@ -20,8 +20,16 @@ import java.util.HashSet;
 import java.util.Set;
 
 public final class BoatBuoyancy {
+    // How the boat moves up and down while it floats, and how far that takes it down at least and at most, before the factors of its float speed (BuoyancySystem::tickBuoyancyFloatSystem 1050e6490)
     public enum Movement {
-        NONE, WAVES, BOBBING
+        NONE(0, 0), WAVES(0, 0.07F), BOBBING(0.1F, 1.1F);
+
+        public final float lowest, highest;
+
+        Movement(final float lowest, final float highest) {
+            this.lowest = lowest;
+            this.highest = highest;
+        }
     }
 
     // The boat makes this component before its spawn metadata arrives. So it starts with these defaults and no liquids.
