@@ -12,6 +12,7 @@ import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.prediction.GeyserBoost;
 import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.engine.data.Vector;
+import ac.boar.anticheat.prediction.SpinAttackSystem;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
 import ac.boar.anticheat.prediction.ticker.impl.PlayerTicker;
 import ac.boar.anticheat.teleport.TeleportUtil;
@@ -286,8 +287,8 @@ public class TeleportHandler {
             minY = Math.min(minY, Math.min(-0.56F * flySpeed, (velocity.y - 0.37F * flySpeed) * kept));
         }
         maxY = Math.max(maxY, lift);
-        if (player.startsSpinAttack()) {
-            final float launch = LivingTicker.riptideStrength(player) + 0.08F;
+        if (SpinAttackSystem.starts(player)) {
+            final float launch = SpinAttackSystem.strength(player) + 0.08F;
             maxY = Math.max(maxY, velocity.y + launch);
             minY = Math.min(minY, velocity.y - launch);
             maxLength = Math.max(maxLength, length + launch);
