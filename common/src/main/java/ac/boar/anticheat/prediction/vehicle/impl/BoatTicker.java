@@ -16,7 +16,7 @@ import ac.boar.anticheat.player.data.VehicleBody;
 import ac.boar.anticheat.player.data.VehicleData;
 import ac.boar.anticheat.prediction.TickRerun;
 import ac.boar.anticheat.prediction.UncertainRunner;
-import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
+import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
 import ac.boar.anticheat.util.MathUtil;
 import ac.boar.anticheat.util.math.Box;
@@ -281,7 +281,7 @@ public class BoatTicker extends VehicleTicker {
         // the client pushes first, then the step sets velocity to zero. In-game testing showed this order; it was not read in client code.
         final Vec3 push = this.serverStepApplied
                 ? new Vec3(0, 0, 0)
-                : new EntityTicker(this.player).fluidPushFor(this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions()));
+                : LiquidPhysicsSystem.push(this.player, this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions()));
         if (push.lengthSquared() > 0) {
             this.vehicle.body.setVelocity(this.vehicle.body.velocity().add(push));
             this.player.getMovementTrace().log("boat: liquid push " + push);

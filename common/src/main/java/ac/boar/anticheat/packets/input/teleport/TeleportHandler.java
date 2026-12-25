@@ -10,8 +10,8 @@ import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.PlayerData;
 import ac.boar.anticheat.prediction.GeyserBoost;
+import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.engine.data.Vector;
-import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
 import ac.boar.anticheat.prediction.ticker.impl.PlayerTicker;
 import ac.boar.anticheat.teleport.TeleportUtil;
@@ -70,7 +70,7 @@ public class TeleportHandler {
                 player.certainVelocity = null;
             }
             if (!standsForLoadingScreen(player)) {
-                if (applyInput && new EntityTicker(player).applyWaterPushAfterTeleport()) {
+                if (applyInput && LiquidPhysicsSystem.pushAfterTeleport(player)) {
                     new PlayerTicker(player).applyInputAfterTeleport();
                 }
                 GeyserBoost.push(player, player.aabbShape.boundingBox);

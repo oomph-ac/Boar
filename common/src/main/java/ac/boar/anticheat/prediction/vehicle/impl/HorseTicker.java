@@ -8,7 +8,7 @@ import ac.boar.anticheat.data.block.BoarBlockState;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.player.data.HorseGround;
 import ac.boar.anticheat.player.data.VehicleData;
-import ac.boar.anticheat.prediction.ticker.base.EntityTicker;
+import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.ticker.impl.LivingTicker;
 import ac.boar.anticheat.prediction.vehicle.FollowerEnvelope;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
@@ -73,7 +73,7 @@ public class HorseTicker extends VehicleTicker {
     private Immobile immobileTrial;
     private float travelYaw, travelPitch;
     private boolean invalidateJumpOnTravel;
-    // The client's WasInWaterFlag for this tick: the box at the start of the tick touches water (EntityTicker.touchesWater). Water travel then runs.
+    // The client's WasInWaterFlag for this tick: the box at the start of the tick touches water (LiquidPhysicsSystem.touchesWater). Water travel then runs.
     private boolean inWater;
     // HorseJumpBlocks.preventsJump at this tick's start box. Every trial starts from that box. null when a block is unknown.
     private Boolean jumpPrevented;
@@ -157,18 +157,18 @@ public class HorseTicker extends VehicleTicker {
         return true;
     }
 
-    private Box readBlocks(final EntityCache cache, final EntityTicker fluids) {
+    private Box readBlocks(final EntityCache cache) {
         final Box box = this.vehicle.boxAt(this.vehicle.body.position(), cache.getDimensions());
         this.jumpPrevented = HorseJumpBlocks.preventsJump(this.player, this.vehicle.body.position(), box);
         // Lava travel is not modeled: a horse in lava only gets the land path and the lava push.
-        this.inWater = fluids.touchesWater(box);
+        this.inWater = LiquidPhysicsSystem.touchesWater(this.player, box);
         return box;
     }
 
     // LiquidPhysicsSystem::_liquidBlockFetch (0x104aa22d8) pushes the horse along flowing water or lava before the travel systems, like a player or a driven boat.
     // A step towards a server move comes after the push and stops the horse (measured on a real client).
-    private Vec3 liquidPush(final EntityTicker fluids, final Box box) {
-        return this.serverStepApplied ? Vec3.ZERO : fluids.fluidPushFor(box);
+    private Vec3 liquidPush(final Box box) {
+        return this.serverStepApplied ? Vec3.ZERO : LiquidPhysicsSystem.push(this.player, box);
     }
 
     // One tick of horse travel. The class comment says how an unknown jump is handled.
@@ -188,12 +188,11 @@ public class HorseTicker extends VehicleTicker {
         final boolean steered = this.player.claim.vehicle();
         this.travelYaw = steered ? HorseJumpPhysics.turn(this.vehicle.actorRotation.yaw, this.player.actorRotation.yaw) : this.vehicle.actorRotation.yaw;
         this.travelPitch = steered ? MathUtil.wrapYaw(this.player.actorRotation.pitch * 0.5F) : this.vehicle.actorRotation.pitch;
-        final EntityTicker fluids = new EntityTicker(this.player);
-        Box box = this.readBlocks(cache, fluids);
-        Vec3 push = this.liquidPush(fluids, box);
+        Box box = this.readBlocks(cache);
+        Vec3 push = this.liquidPush(box);
         if (this.firstTick && steered && this.startWhereTheClientDrewIt(cache, box, this.vehicle.body.velocity().add(push))) {
-            box = this.readBlocks(cache, fluids);
-            push = this.liquidPush(fluids, box);
+            box = this.readBlocks(cache);
+            push = this.liquidPush(box);
         }
         if (push.lengthSquared() > 0) {
             this.vehicle.body.setVelocity(this.vehicle.body.velocity().add(push));

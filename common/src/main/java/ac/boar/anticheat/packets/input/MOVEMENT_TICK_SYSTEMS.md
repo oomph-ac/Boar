@@ -63,8 +63,8 @@ These are calls inside the tickers and the engines, in the order they run. They 
 
 | Boar code | Client system | Registered in | CMC |
 | --- | --- | --- | --- |
-| `EntityTicker.updateWaterState` | `LiquidBlocksFetch`, `InWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
-| `EntityTicker.updateHeadInWater` | `UnderWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
+| `LiquidPhysicsSystem.senseWater` | `LiquidBlocksFetch`, `InWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
+| `LiquidPhysicsSystem.senseEyes` | `UnderWaterSensingSystem` | `registerActorNormalTickSystems` 101603b70 | yes |
 | `EntityTicker.updateSwimming` | Boar. No client system found by name. | | |
 | `LivingTicker.tick`, the riptide start and end | `SpinAttackSystem` | `registerMovementInputSystems` 1015f4928 | mixed: yes for the start, after-damage and cleanup systems; no for fetching and damaging the nearby mobs |
 | `PlayerTicker.aiStep`, the sink when sneaking in water | `WaterSinkInputSystem` | `registerMovementInputSystems` 1015f4928 | yes |
