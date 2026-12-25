@@ -31,7 +31,7 @@ public final class StaticSeatTracker {
         public final float yaw;
         public boolean rotationChanged;
         private final long serial;
-        private boolean linked, moved;
+        private boolean moved;
 
         private Actor(long uniqueId, long runtimeId, Vector3f origin, float yaw, long epoch, long serial) {
             this.uniqueId = uniqueId;
@@ -192,21 +192,20 @@ public final class StaticSeatTracker {
         }
         switch (ack.kind()) {
             case LINK -> {
-                if (actor.linked || actor.moved || actor.rotationChanged && hasHorizontalSeatOffset(player)) {
+                if (player.staticSeat != null && player.staticSeat.actor == actor || actor.moved || actor.rotationChanged && hasHorizontalSeatOffset(player)) {
                     return;
                 }
-                actor.linked = true;
                 if (player.getVehicleData() != null) {
                     player.horseJumpInput.invalidate();
                 }
                 player.setVehicleData(null);
+                player.linkTick = player.tick;
                 player.staticSeat = new StaticSeatData(actor, player.entityContext.hasComponent(OnGroundFlagComponent.TYPE));
                 player.staticSeat.leaveRequested = player.leaveRequest != null && player.leaveRequest.vehicleRuntimeId() == actor.runtimeId;
                 // LocalPlayer::startRiding (1037c1f20) stops a flight in the base layer.
                 player.abilities.setBase(Ability.FLYING, false);
             }
             case UNLINK -> {
-                actor.linked = false;
                 if (player.staticSeat != null && player.staticSeat.actor == actor) {
                     player.staticSeat.end(player, ack.immediate(), ack.riderInitiated());
                 }

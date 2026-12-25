@@ -278,10 +278,14 @@ public class PlayerData {
         this.vehicleData = vehicle;
         if (previous != null && previous != vehicle) {
             this.entityRegistry.destroyEntity(previous.entity);
-            // The request is for the ride that ends here, not for a new one on the same vehicle.
-            if (this.leaveRequest != null && this.leaveRequest.vehicleRuntimeId() == previous.mountedEntity.getRuntimeId()) {
-                this.leaveRequest = null;
-            }
+            this.useUpLeaveRequest(previous.mountedEntity.getRuntimeId());
+        }
+    }
+
+    // The request is for the ride that ends, not for a new one on the same vehicle.
+    public void useUpLeaveRequest(final long vehicleRuntimeId) {
+        if (this.leaveRequest != null && this.leaveRequest.vehicleRuntimeId() == vehicleRuntimeId) {
+            this.leaveRequest = null;
         }
     }
 
@@ -300,6 +304,15 @@ public class PlayerData {
         this.stateVector.velocity = Vec3.ZERO.clone();
         this.certainVelocity = null;
         this.bestPossibility = Vector.NONE;
+    }
+
+    // Each tick of a ride uses up the rider's own velocity, with a knock-back and the push of the blocks around it. In the tick of its link the rider still counts as on foot and keeps it (measured on a real client).
+    public final void useUpRiderVelocity() {
+        if (this.linkTick == this.tick) {
+            this.bestPossibility = Vector.NONE;
+        } else {
+            this.clearMovementForImmobileInput();
+        }
     }
 
     // As SprintTriggerSystem::setSprinting 104c78de8, nothing changes while the flag already has the value, also when the sprint speed does not match it.

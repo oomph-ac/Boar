@@ -88,8 +88,8 @@ public class AuthInputPackets extends TeleportHandler {
                 VehiclePackets.runLinks(player);
                 // It also used up the rider's own velocity, unless the ride began or ended with it.
                 final VehicleData ride = player.getVehicleData();
-                if (ride != null && player.linkTick != player.tick && !ride.pendingLeave) {
-                    player.clearMovementForImmobileInput();
+                if (ride != null && !ride.pendingLeave || player.staticSeat != null && !player.staticSeat.leaveRequested) {
+                    player.useUpRiderVelocity();
                 }
                 if (reach != null) {
                     reach.invalidatePending();
@@ -326,20 +326,20 @@ public class AuthInputPackets extends TeleportHandler {
         if (player.isPassenger()) {
             player.fallDistance.fallDistance = 0;
         }
-        if (player.getVehicleData() != null || player.linkTick == player.tick && player.staticSeat == null) {
+        if (player.staticSeat != null && player.staticSeat.prepare(player, packet)) {
+            // Static seat does not move.
+            player.getTeleportUtil().tickRide();
+        } else if (player.getVehicleData() != null || player.linkTick == player.tick) {
             player.standingInputs = 0;
             player.getTeleportUtil().tickRide();
             if (player.getVehicleData() != null) {
                 player.getMovementTrace().log("path: vehicle");
                 new VehiclePredictionRunner(player).run();
             } else {
-                player.getMovementTrace().log("path: got on and off a vehicle in this tick, no movement expected");
+                player.getMovementTrace().log("path: rider, got on and off in this tick, no movement expected");
                 processSkipped(player);
                 boundAtRest(player, player.stateVector.velocity);
             }
-        } else if (player.staticSeat != null && player.staticSeat.prepare(player, packet)) {
-            // Static seat does not move.
-            player.getTeleportUtil().tickRide();
         } else if (this.processTeleport(player)) {
             player.getMovementTrace().log("path: teleport, skipped ordinary travel");
         } else if (player.insideUnloadedChunk && !player.inLoadingScreen) {
