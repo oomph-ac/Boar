@@ -18,6 +18,20 @@ public class Collider {
         return player.compensatedWorld.noCollision(probe) && player.compensatedWorld.missingColumns(probe).stream().noneMatch(probe::intersects);
     }
 
+    public static boolean canSneak(final BoarPlayer player) {
+        return hasRoom(player, 1.49F);
+    }
+
+    public static boolean canCrawl(final BoarPlayer player) {
+        return hasRoom(player, 0.6F);
+    }
+
+    // PlayerBoundingBoxStateUpdateSystem::tickPlayerBoundingBoxStateUpdateSystem (104b63fd0) looks only at blocks, and gives a scaled player the same heights.
+    private static boolean hasRoom(final BoarPlayer player, final float height) {
+        final Box box = player.aabbShape.boundingBox;
+        return player.compensatedWorld.collectColliders(List.of(), box.withMaxY(box.minY + height).contract(0.01F)).isEmpty();
+    }
+
     public static Vec3 maybeBackOffFromEdge(final BoarPlayer player, final Vec3 movement) {
         // yes, vanilla does use SNEAK_DOWN here - refer to SneakMovementSystem::tickSneakMovementSystem and SendPlayerInputPacketSystem::fillInputPacket
         if (!player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || !player.input.has(PlayerAuthInputData.SNEAK_DOWN)) {
