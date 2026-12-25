@@ -79,10 +79,10 @@ public class BoatTicker extends VehicleTicker {
             this.vehicle.actorRotation.pitch = this.vehicle.vehicleRotation.getX();
         }
         EntityCache cache = this.player.compensatedWorld.getEntity(this.vehicle.vehicleRuntimeId);
-        if (!this.vehicle.matchesMountedEntity(cache)) {
+        if (!this.vehicle.isMountedEntity(cache)) {
             cache = null;
         }
-        if (cache == null && this.vehicle.awaitingBoatFormatInput && this.vehicle.matchesMountedEntity(this.vehicle.lastKnownEntity)) {
+        if (cache == null && this.vehicle.awaitingBoatFormatInput && this.vehicle.isMountedEntity(this.vehicle.lastKnownEntity)) {
             // The boat is missing from the entity cache for now. Keep simulating the last known boat.
             // Never use the rider's position to restart it.
             cache = this.vehicle.lastKnownEntity;

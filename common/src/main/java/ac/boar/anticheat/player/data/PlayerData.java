@@ -33,10 +33,10 @@ import ac.boar.anticheat.data.vanilla.StatusEffect;
 import ac.boar.anticheat.entity.EntityContext;
 import ac.boar.anticheat.entity.EntityRegistry;
 import ac.boar.anticheat.prediction.engine.data.Vector;
-import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.util.math.Vec3;
 import lombok.RequiredArgsConstructor;
 import org.cloudburstmc.math.vector.Vector2f;
+import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
 import org.cloudburstmc.protocol.bedrock.data.InputMode;
@@ -45,7 +45,9 @@ import org.cloudburstmc.protocol.bedrock.data.attribute.AttributeOperation;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -79,8 +81,12 @@ public class PlayerData {
     public boolean inLoadingScreen;
     // The seat's move in the last tick of a ride that ended since the last input with the rider on its seat, else zero
     public Vec3 drawnMove = Vec3.ZERO;
-    // A ride that the server ended since the last input, with the rider still on its seat until the client's next tick. Else null
-    public ExitVehicleSystem.PendingExit pendingExit;
+    // The links that the client has since its last tick. It runs them at the start of its next one (ActorLinkSystem 10506da90).
+    public final Deque<Runnable> actorLinks = new ArrayDeque<>();
+    // The tick that ran the link of the player's last ride. In that tick the client does not move the player and keeps its velocity.
+    public long linkTick = Long.MIN_VALUE;
+    // The place that the client's request to leave its vehicle named since the last input, else null
+    public Vector3f leavePlace;
     // How many more inputs the client may stand after its last loading screen
     public int standingInputs;
     // The client changes its dimension and has not said yet that it is done.

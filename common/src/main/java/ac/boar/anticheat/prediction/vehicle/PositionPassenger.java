@@ -33,11 +33,10 @@ public final class PositionPassenger {
         return new Vec3(actor.x + MathUtil.sin(index) * lean, seat.y + stand * 0.15F, actor.z - lean * MathUtil.sin(index + 16384.0F));
     }
 
-    // Holds the rider on the vehicle as the client shows it: its render pose if its follower history ticked in this input (a history that stopped ticking far away
-    // holds an old pose), else its tracked pose before its last move. Returns the yaw used.
-    public static float holdOnShownVehicle(final BoarPlayer player, final EntityCache cache) {
+    // Holds the rider on the vehicle as the client shows it: its render pose if its follower history ticked in this tick (a history that stopped ticking far away holds an old pose), else its tracked pose before its last move. Returns the yaw used.
+    public static float holdOnShownVehicle(final BoarPlayer player, final EntityCache cache, final long tick) {
         final FollowerHistory history = cache.getFollowerHistory();
-        final boolean rendered = history != null && history.tickedAt(player.tick);
+        final boolean rendered = history != null && history.tickedAt(tick);
         final Vec3 actor = rendered
                 ? new Vec3(history.renderX(), history.renderY(), history.renderZ())
                 : cache.getCurrent().getPrevPos().add(0, cache.getYOffset(), 0);
@@ -46,10 +45,10 @@ public final class PositionPassenger {
         return yaw;
     }
 
-    // Where the player's box stands: under the seat once the ride has seated the rider, else at the position.
+    // Where the player's box stands: under the seat of a ride, else at the position.
     public static Vec3 feet(final BoarPlayer player) {
         final VehicleData vehicle = player.getVehicleData();
-        if (vehicle == null || vehicle.riderSeat == null) {
+        if (vehicle == null) {
             return player.stateVector.position;
         }
         return under(player, vehicle.riderSeat);
@@ -58,7 +57,7 @@ public final class PositionPassenger {
     // As feet, one input earlier.
     public static Vec3 prevFeet(final BoarPlayer player) {
         final VehicleData vehicle = player.getVehicleData();
-        if (vehicle == null || vehicle.riderSeat == null) {
+        if (vehicle == null) {
             return player.stateVector.prevPosition;
         }
         return vehicle.riderPrevFeet == null ? under(player, vehicle.riderSeat) : vehicle.riderPrevFeet;
