@@ -5,8 +5,10 @@ import ac.boar.anticheat.data.PlayerItemInUse;
 import ac.boar.anticheat.data.input.ReplayableActorInput;
 import ac.boar.anticheat.data.inventory.BoarItemStack;
 import ac.boar.anticheat.data.inventory.UnknownItem;
+import ac.boar.anticheat.entity.component.ActorHeadInWaterFlagComponent;
 import ac.boar.anticheat.entity.component.OnGroundFlagComponent;
 import ac.boar.anticheat.player.BoarPlayer;
+import ac.boar.anticheat.prediction.LiquidPhysicsSystem;
 import ac.boar.anticheat.prediction.SpinAttackSystem;
 import ac.boar.anticheat.util.InputUtil;
 import ac.boar.anticheat.util.math.Vec3;
@@ -19,7 +21,7 @@ import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 import java.util.EnumSet;
 import java.util.Set;
 
-// The client's systems that turn the keys of an input into the player's flags. The packet names the starts and stops that the client made. Boar follows them, and refuses those of a sprint, a flight, a glide, a riptide spin and the use of an item that the client could not make.
+// The client's systems that turn the keys of an input into the player's flags. The packet names the starts and stops that the client made. Boar follows them, and refuses those of a sprint, a swim, a flight, a glide, a riptide spin and the use of an item that the client could not make.
 final class MovementInputSystems {
     // The inputs that would move an immobile player up or down, which the client ignores while the player is immobile.
     private static final Set<PlayerAuthInputData> IMMOBILE_IGNORED = EnumSet.of(PlayerAuthInputData.JUMPING, PlayerAuthInputData.START_JUMPING,
@@ -275,10 +277,16 @@ final class MovementInputSystems {
 
     // SneakTriggerSystem::doActionTick (104c3aee4) sets all three flags, so the steps before this one see those of the last tick.
     static boolean sneakTrigger(final InputTick tick) {
-        followFlag(tick.player, EntityFlag.SNEAKING, PlayerAuthInputData.START_SNEAKING, PlayerAuthInputData.STOP_SNEAKING);
-        followFlag(tick.player, EntityFlag.SWIMMING, PlayerAuthInputData.START_SWIMMING, PlayerAuthInputData.STOP_SWIMMING);
+        final BoarPlayer player = tick.player;
+        followFlag(player, EntityFlag.SNEAKING, PlayerAuthInputData.START_SNEAKING, PlayerAuthInputData.STOP_SNEAKING);
+        followFlag(player, EntityFlag.SWIMMING, PlayerAuthInputData.START_SWIMMING, PlayerAuthInputData.STOP_SWIMMING);
+        // SwimTriggerSystem::doTick (104c7ca00) starts a swim only with the eyes in water, as the last tick found them. Boar does not look for that on a ride, on a loading screen or in the tick of a teleport, so eyes that are in water now count too.
+        if (player.input.has(PlayerAuthInputData.START_SWIMMING) && !player.entityContext.hasComponent(ActorHeadInWaterFlagComponent.TYPE) && !LiquidPhysicsSystem.eyesInWater(player)) {
+            player.actorDataFlag.set(EntityFlag.SWIMMING, false);
+            tick.refuse(PlayerAuthInputData.START_SWIMMING);
+        }
         // Boar does not validate a crawl: it gives little advantage, since it is slow and easy to get into.
-        followFlag(tick.player, EntityFlag.CRAWLING, PlayerAuthInputData.START_CRAWLING, PlayerAuthInputData.STOP_CRAWLING);
+        followFlag(player, EntityFlag.CRAWLING, PlayerAuthInputData.START_CRAWLING, PlayerAuthInputData.STOP_CRAWLING);
         return true;
     }
 
