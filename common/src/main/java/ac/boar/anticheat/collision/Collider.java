@@ -18,6 +18,12 @@ public class Collider {
         return player.compensatedWorld.noCollision(probe) && player.compensatedWorld.missingColumns(probe).stream().noneMatch(probe::intersects);
     }
 
+    // Whether the player has the room to sneak where it is (PlayerBoundingBoxStateUpdateSystem::tickPlayerBoundingBoxStateUpdateSystem 104b63fd0). Entities do not count.
+    public static boolean canSneak(final BoarPlayer player) {
+        final Box box = player.aabbShape.boundingBox;
+        return player.compensatedWorld.collectColliders(List.of(), box.withMaxY(box.minY + 1.49F).contract(0.01F)).isEmpty();
+    }
+
     public static Vec3 maybeBackOffFromEdge(final BoarPlayer player, final Vec3 movement) {
         // yes, vanilla does use SNEAK_DOWN here - refer to SneakMovementSystem::tickSneakMovementSystem and SendPlayerInputPacketSystem::fillInputPacket
         if (!player.entityContext.hasComponent(OnGroundFlagComponent.TYPE) || !player.input.has(PlayerAuthInputData.SNEAK_DOWN)) {
