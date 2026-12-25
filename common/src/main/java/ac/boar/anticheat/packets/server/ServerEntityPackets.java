@@ -19,7 +19,6 @@ import ac.boar.anticheat.prediction.vehicle.ExitVehicleSystem;
 import ac.boar.anticheat.prediction.vehicle.FollowerHistory;
 import ac.boar.anticheat.prediction.vehicle.PositionPassenger;
 import ac.boar.anticheat.prediction.vehicle.VehicleTicker;
-import ac.boar.anticheat.teleport.data.TeleportData;
 import ac.boar.anticheat.util.EntityMovementFlags;
 import ac.boar.anticheat.util.LatencyUtil;
 import ac.boar.anticheat.util.MathUtil;
@@ -59,13 +58,7 @@ public class ServerEntityPackets {
         if (player.serverVehicleId != null && player.serverVehicleId == packet.getUniqueEntityId()) {
             player.serverVehicleId = null;
         }
-        // Removing the ridden actor ends the ride, the same as a REMOVE link in VehiclePackets.
-        // A dismount teleport, if any, was sent during this ride, before the removal.
-        final VehicleData vehicle = player.getVehicleData();
-        final TeleportData lastTeleport = vehicle != null && vehicle.vehicleUniqueId == packet.getUniqueEntityId()
-                ? player.getTeleportUtil().getLastTeleportSince(vehicle.mountTick)
-                : null;
-        player.sendLatencyStack(new EntityRemoveAck(packet.getUniqueEntityId(), entity, lastTeleport));
+        player.sendLatencyStack(new EntityRemoveAck(packet.getUniqueEntityId(), entity));
     }
 
     public void onAdd(final BoarPlayer player, final BoarPacketContext context, final AddEntityPacket packet) {
@@ -380,7 +373,7 @@ public class ServerEntityPackets {
         if (ack.entity() != null && vehicle != null && vehicle.vehicleUniqueId == ack.uniqueEntityId()
                 && player.compensatedWorld.getEntity(vehicle.vehicleRuntimeId) == ack.entity()) {
             player.horseJumpInput.invalidate();
-            endRide(player, vehicle, ack.lastTeleport(), true, false);
+            endRide(player, vehicle, true, false);
         }
         if (ack.entity() != null) {
             ExitVehicleSystem.loseVehicle(player, ack.entity());
