@@ -36,7 +36,7 @@ import java.util.List;
 // Order per tick (simulate): liquid push, friction, paddles, turn and thrust, move and collide, blocks inside, gravity, float.
 // Client sources: BoatMoveFrictionSystem, BoatPaddleInputSystem, BoatMoveControlSystem, block slowdown, and the blocks the boat is inside
 // (bubble columns, cobweb, powder snow, honey, lily pads).
-// Not simulated: wave (bobbing) phase and liquid auto-step. Vanilla boats use movement_type none and no auto-step; in-game testing showed this.
+// Not simulated: liquid auto-step, which vanilla boats do not have; in-game testing showed this.
 // A leash only changes the air friction (see friction). Its pull runs on the server and skips a boat a player rides.
 public class BoatTicker extends VehicleTicker {
     // Lily pads the last simulate() run broke (see insideBlocks). Applied to the world once, for the run we keep, at the end of tick().
@@ -368,7 +368,7 @@ public class BoatTicker extends VehicleTicker {
         if (buoyancy.appliesGravity()) {
             vy = (vy - GRAVITY) * GRAVITY_DRAG;
         }
-        if (floating.resurface() || (floating.canFloat() && buoyancy.movement() == BoatBuoyancy.Movement.NONE)) {
+        if (floating.resurface() || floating.canFloat()) {
             vy = this.floatVelocity(buoyancy, floating, vy);
         }
         this.vehicle.body.setVelocity(new Vec3(vx, vy, vz));
@@ -513,9 +513,15 @@ public class BoatTicker extends VehicleTicker {
             }
         }
 
-        // movement_type none has no wave offset. Resurfacing ignores waves too.
-        final float target = (submerged + -0.1F) * 0.15F;
+        // Under the surface nothing moves the boat up and down. On it, only the client knows its wave, whose time jumps ahead at random (BuoyancySystem::increaseBuoyancyTimerSystem 1050adf48), so its claim picks one.
+        final BoatBuoyancy.Movement movement = floating.canFloat() ? buoyancy.movement() : BoatBuoyancy.Movement.NONE;
         final float limit = velocity * 0.7F + 0.05F;
+        final float fastest = floatVelocity(submerged - movement.lowest, limit);
+        return this.player.claim.vehicle() ? MathUtil.clamp(this.player.claim.delta().y, floatVelocity(submerged - movement.highest, limit), fastest) : fastest;
+    }
+
+    private static float floatVelocity(final float submerged, final float limit) {
+        final float target = (submerged + -0.1F) * 0.15F;
         return target < limit ? target : limit;
     }
 
