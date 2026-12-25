@@ -45,7 +45,7 @@ public class PostAuthInputPackets {
         if (vehicle != null && vehicle.mountedEntity != null && vehicle.mountedEntity.dropsRiders()) {
             player.getMovementTrace().log("ride: the mount died");
             vehicle.invalidateJumpInputUnlessLeaving(player);
-            VehiclePackets.endRide(player, vehicle, null, true, false);
+            VehiclePackets.endRide(player, vehicle, true, false);
         }
     }
 }
