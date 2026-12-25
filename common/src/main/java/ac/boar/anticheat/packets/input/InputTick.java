@@ -6,6 +6,10 @@ import ac.boar.anticheat.data.input.ClientClaim;
 import ac.boar.anticheat.player.BoarPlayer;
 import ac.boar.anticheat.prediction.MovementSnapshotComponent;
 import ac.boar.anticheat.prediction.PredictionRunner;
+import ac.boar.anticheat.prediction.engine.base.PredictionEngine;
+import ac.boar.anticheat.prediction.engine.data.BounceGravityCorrection;
+import ac.boar.anticheat.util.math.Box;
+import ac.boar.anticheat.util.math.Vec3;
 import org.cloudburstmc.protocol.bedrock.data.PlayerAuthInputData;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerAuthInputPacket;
 
@@ -21,6 +25,18 @@ final class InputTick {
     PredictionRunner runner;
     Runnable rerun;
     boolean claimedVelocity;
+
+    // Whether the player's box touches water, with lava or not.
+    boolean waterFound;
+    // The move keys after the slowdowns of the tick
+    Vec3 moveVector;
+    // The FrictionModifierOverrideComponent of this tick, from the vertical flight control, or null
+    Float frictionOverride;
+    // The player's box and height before it travels
+    Box startBox;
+    float startY;
+    PredictionEngine engine;
+    BounceGravityCorrection bounceCorrection;
 
     InputTick(final BoarPlayer player, final PlayerAuthInputPacket packet, final Prediction prediction, final Reach reach) {
         this.player = player;
