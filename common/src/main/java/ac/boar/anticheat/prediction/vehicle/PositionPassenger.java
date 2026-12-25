@@ -20,7 +20,6 @@ public final class PositionPassenger {
         vehicle.riderSeat = seat;
         player.setPos(under(player, seat));
         player.nativeOriginY = seat.y;
-        player.stateVector.velocity = Vec3.ZERO.clone();
     }
 
     // A rearing horse puts its rider at its own X and Z moved back along its yaw, and lifts the seat, by its stand amount (StandingVehiclePostPositionPassengerSystem::_impl, 0x104c79e50).
