@@ -76,8 +76,7 @@ public class MathUtil {
         return g;
     }
 
-    // The client's yaw wrap to [-180, 180). It rounds differently from wrapDegrees: it adds 180 before the modulo.
-    // Keep this float order. Horse turning and the follower angle steps depend on it.
+    // The client's yaw wrap to [-180, 180]. It rounds differently from wrapDegrees: it adds 180 before the modulo, so keep this float order.
     public static float wrapYaw(final float angle) {
         float value = (angle + 180.0F) % 360.0F;
         if (value < 0) {
