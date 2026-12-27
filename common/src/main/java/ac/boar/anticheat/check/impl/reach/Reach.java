@@ -81,7 +81,7 @@ public final class Reach extends BaseCheck implements PacketCheck {
             return;
         }
 
-        final boolean invalidTouchRotation = player.inputMode == InputMode.TOUCH && MathUtil.wrapDegrees(Math.abs(player.actorRotation.yaw - player.interactRotation.getY())) > 90;
+        final boolean invalidTouchRotation = player.inputMode == InputMode.TOUCH && Math.abs(MathUtil.wrapDegrees(player.actorRotation.yaw - player.interactRotation.getY())) > 90;
         if (invalidTouchRotation) {
             this.fail("invalid touch rotation, yaw=" + player.actorRotation.yaw + ", interactYaw=" + player.interactRotation.getY());
             if (!player.disableMitigations()) {
