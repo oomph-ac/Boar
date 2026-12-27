@@ -25,10 +25,11 @@ public final class BadPacketB extends BaseCheck implements PacketCheck {
             return;
         }
 
-        float wrappedY = MathUtil.wrapDegrees(packet.getRotation().getY());
+        float yaw = packet.getRotation().getY();
         float wrappedX = MathUtil.clamp(packet.getRotation().getX(), -90, 90);
-        if (wrappedY != packet.getRotation().getY()) { // While this is vanilla behaviour on Java, not the case with Bedrock.
-            fail("claimedYaw=" + packet.getRotation().getY() + ", wrappedYaw=" + wrappedY);
+        // Java sends an unwrapped yaw, Bedrock does not. Both -180 and 180 pass, since they are the same direction.
+        if (!(yaw >= -180 && yaw <= 180)) {
+            fail("claimedYaw=" + yaw + ", wrappedYaw=" + MathUtil.wrapDegrees(yaw));
         } else if (wrappedX != packet.getRotation().getX()) {
             fail("claimedPitch=" + packet.getRotation().getX() + ", wrappedPitch=" + wrappedX);
         } else {
